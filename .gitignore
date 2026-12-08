@@ -1,0 +1,15 @@
+node_modules
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+# Never commit real financial data. Test fixtures must be scrambled.
+*.ofx
+*.qfx
+!src/**/fixtures/**/*.ofx
+!src/**/fixtures/**/*.qfx

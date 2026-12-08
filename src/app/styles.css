@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark light;
+  --bg: #0b0d10;
+  --fg: #e8eaed;
+  --muted: #9aa0a6;
+  --accent: #8ab4f8;
+  --surface: #1a1d21;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --fg: #1f1f1f;
+    --muted: #5f6368;
+    --accent: #1a73e8;
+    --surface: #f1f3f4;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(1rem, env(safe-area-inset-left));
+}
+
+main {
+  flex: 1;
+}
+
+h1 {
+  margin: 1.5rem 0 0.25rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+footer {
+  font-size: 0.8rem;
+  padding-bottom: 1rem;
+}
+
+footer p {
+  margin: 0.25rem 0;
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.update-banner p {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+
+button {
+  font: inherit;
+  min-height: 44px; /* Apple's minimum touch target */
+  padding: 0 1.25rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
