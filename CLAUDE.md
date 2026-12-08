@@ -1,0 +1,58 @@
+# Monarchy
+
+Private, on-device personal finance tracker. A static PWA, used mainly on an
+iPhone and installed to the home screen. Financial data never leaves the device.
+
+Read `PLAN.md` first: it says what's done and what's next. Requirements live in
+`docs/requirements.md`; settled decisions in `docs/decisions/`.
+
+## Commands
+
+- `npm run check`: everything CI runs (format, lint, typecheck, unit, build, e2e). Must pass before every push.
+- `npm test` / `npm run test:watch`: unit tests (Vitest, jsdom)
+- `npm run e2e`: Playwright against the production build on an emulated iPhone. Needs `npm run build` first.
+- `npm run lint`, `npm run typecheck`, `npm run format`
+- `npm run dev`: dev server (no CSP in dev; the CSP is injected at build time)
+
+## Working agreement
+
+1. **Plan in chat first.** Post a short plan (about 5 lines) and wait for "go".
+2. **Tests first** for logic: write failing tests, then implement.
+3. Run `npm run check` until green.
+4. **Review happens in chat.** Summarize what changed, key excerpts, test results and open questions.
+5. **Push only after the user says "ship it".** Push to `main`, which deploys to GitHub Pages.
+6. Update `PLAN.md` (and a decision record if a decision was made) in the same change.
+
+Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`, `ci:`).
+
+## Security rules (non-negotiable)
+
+- **Never loosen the CSP** (`security/csp.ts`). `connect-src` stays `'self'`. No third-party
+  scripts, fonts, analytics or CDNs. `security/csp.test.ts` and `e2e/app.spec.ts` enforce this;
+  never edit those tests to make a change pass. A change needs a decision record and explicit user sign-off.
+- **Never auto-activate updates.** `registerType: 'prompt'`, `skipWaiting: false`.
+- **No real financial data in the repo.** Test fixtures must be scrambled. `*.ofx`/`*.qfx` are
+  gitignored outside `fixtures/` directories.
+- Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
+- Pin GitHub Actions to commit SHAs.
+
+## Code conventions
+
+- TypeScript strict, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any` and no `as` casts
+  without a comment saying why.
+- **Money is integer minor units (cents)**, never floats. Convert only when parsing and displaying.
+  See `docs/decisions/0006-money-as-integer-minor-units.md`.
+- Keep finance logic (money, parsing, dedup, categorization) as pure TypeScript with no DOM/React,
+  so it's easy to unit test. UI components stay thin.
+- Inject browser APIs (storage, fetch) as parameters with defaults, so tests can pass fakes.
+- Mobile first: 44px minimum touch targets, respect safe-area insets, no horizontal scroll.
+
+## Layout
+
+- `src/app/`: app shell and styles
+- `src/pwa/`: service worker registration and the tap-to-update banner
+- `src/storage/`: on-device persistence
+- `security/`: CSP definition and its tripwire tests
+- `build/`: build-time helpers (version info)
+- `e2e/`: Playwright tests (run against `vite preview`)
+- `docs/`: requirements and decision records
