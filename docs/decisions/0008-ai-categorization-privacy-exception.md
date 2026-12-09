@@ -44,6 +44,12 @@ account names or numbers, descriptions beyond the merchant, notes, or any other 
   compromised dependency or GitHub account), it could send data to `api.anthropic.com` using
   _the attacker's own_ API key, landing in the attacker's Anthropic account. The CSP can't tell
   keys apart. The safeguards above make injection hard but can't rule it out.
+- **Server-side tools.** The Anthropic API offers server-side tools such as web fetch and web
+  search. Injected code could ask the model to fetch an attacker's URL with data in it, even
+  using Ani's own key, so data would leave via Anthropic's servers. Our own requests never
+  enable tools, but the CSP can't stop injected code from doing so. Mitigation under discussion
+  (2026-12-09): a stateless proxy that enforces a fixed request shape, or disabling these tools
+  in the Anthropic Console if the account allows it.
 - **Stored key readable by same-origin code.** Any script running on the app's origin can read
   it (see 0009 for who shares the origin).
 - Merchant names and bank categories sent to Anthropic are subject to Anthropic's API data policies.

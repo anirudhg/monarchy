@@ -37,8 +37,9 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 
 - C1. Two levels: categories and sub-categories, seeded from Monarch's defaults plus the spec's
   Children additions (`src/domain/defaultCategories.ts`, research in `docs/research/categories.md`).
-- C1a. Users can create their own categories and sub-categories. Custom ones work everywhere
-  built-ins do: rules, corrections and reports (spec v1.1).
+- C1a. Users can create their own categories and sub-categories, and rename, archive or delete any
+  category or sub-category, built-ins included. Archiving hides it from pickers but keeps its
+  history in reports. Deleting asks where to move its transactions first (spec v1.1).
 - C2. College Savings (529) is a transfer: it counts as saving. No per-child tracking in v1.
 - C3. Order: (1) user rules: merchant, amount range, date range; (2) proposal: AI if enabled,
   otherwise the bank's category; (3) user correction, optionally saved as a rule; (4) a new or edited rule
