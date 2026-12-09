@@ -30,7 +30,8 @@ export interface MonarchySchema extends DBSchema {
     value: Transaction;
     indexes: {
       householdId_date: [Id, IsoDate];
-      householdId_dedupKey: [Id, string];
+      accountId_date: [Id, IsoDate];
+      accountId_dedupKey: [Id, string];
       accountId: Id;
       importId: Id;
     };
@@ -64,13 +65,27 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void)[] = 
 
     const transactions = db.createObjectStore('transactions', { keyPath: 'id' });
     transactions.createIndex('householdId_date', ['householdId', 'date']);
-    transactions.createIndex('householdId_dedupKey', ['householdId', 'dedupKey']);
+    // Shipped in v1 and replaced in v2. idb's types only know the current schema.
+    (transactions as unknown as IDBObjectStore).createIndex('householdId_dedupKey', [
+      'householdId',
+      'dedupKey',
+    ]);
     transactions.createIndex('accountId', 'accountId');
     transactions.createIndex('importId', 'importId');
 
     const imports = db.createObjectStore('imports', { keyPath: 'id' });
     imports.createIndex('householdId', 'householdId');
     imports.createIndex('accountId', 'accountId');
+  },
+
+  // v2: duplicate detection at import looks up an account's transactions by date range,
+  // and dedup keys are unique per account (not per household).
+  (_db, tx) => {
+    const transactions = tx.objectStore('transactions');
+    transactions.createIndex('accountId_date', ['accountId', 'date']);
+    transactions.createIndex('accountId_dedupKey', ['accountId', 'dedupKey']);
+    // idb's types only know the current schema; this index existed in v1.
+    (transactions as unknown as IDBObjectStore).deleteIndex('householdId_dedupKey');
   },
 ];
 

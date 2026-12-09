@@ -1,0 +1,155 @@
+import type {
+  CategorySource,
+  Id,
+  Import,
+  IsoDate,
+  StatementSource,
+  Transaction,
+} from '../domain/model';
+import type { CurrencyCode } from '../domain/money';
+import { daysBetween } from '../import/dates';
+import { NEAR_MATCH_DAYS, type ExistingTransaction, type PlannedRow } from '../import/plan';
+import { defaultDeps, type Deps } from './households';
+import type { MonarchyDb } from './schema';
+
+function shiftDate(date: IsoDate, days: number): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** An account's transactions near a date range: what duplicate detection compares against. */
+export async function transactionsNear(
+  db: MonarchyDb,
+  accountId: Id,
+  from: IsoDate,
+  to: IsoDate,
+): Promise<ExistingTransaction[]> {
+  const range = IDBKeyRange.bound(
+    [accountId, shiftDate(from, -NEAR_MATCH_DAYS)],
+    [accountId, shiftDate(to, NEAR_MATCH_DAYS)],
+  );
+  return db.getAllFromIndex('transactions', 'accountId_date', range);
+}
+
+/** All of a household's transactions, newest first. */
+export async function listTransactions(db: MonarchyDb, householdId: Id): Promise<Transaction[]> {
+  const range = IDBKeyRange.bound([householdId, ''], [householdId, '￿']);
+  const rows = await db.getAllFromIndex('transactions', 'householdId_date', range);
+  return rows.reverse();
+}
+
+export async function listImports(db: MonarchyDb, householdId: Id): Promise<Import[]> {
+  return db.getAllFromIndex('imports', 'householdId', householdId);
+}
+
+export interface ImportCommit {
+  householdId: Id;
+  accountId: Id;
+  source: StatementSource;
+  fileName: string;
+  currency: CurrencyCode;
+  coversFrom: IsoDate;
+  coversTo: IsoDate;
+  rowCount: number;
+  /** Rows to store: the plan's added rows plus any review rows the user chose to keep. */
+  rows: readonly PlannedRow[];
+  /** Rows skipped as duplicates, for the import's record. */
+  skippedCount: number;
+  /** Sub-category ids for built-in detection. */
+  categories: { cardPayment: Id | null; transfer: Id | null };
+}
+
+export interface ImportResult {
+  importRecord: Import;
+  added: number;
+  /** Rows that turned out to be stored already (e.g. imported in another tab meanwhile). */
+  alreadyStored: number;
+}
+
+/**
+ * Store an import in one transaction: the import record and its transactions
+ * land together or not at all. Re-checks every dedup key inside the
+ * transaction, so a concurrent import can't create duplicates.
+ */
+export async function commitImport(
+  db: MonarchyDb,
+  commit: ImportCommit,
+  deps: Deps = defaultDeps,
+): Promise<ImportResult> {
+  const tx = db.transaction(['imports', 'transactions'], 'readwrite');
+  const transactions = tx.objectStore('transactions');
+  const byKey = transactions.index('accountId_dedupKey');
+  const now = deps.clock.now().toISOString();
+  const importId = deps.ids.newId();
+
+  let added = 0;
+  let alreadyStored = 0;
+  for (const row of commit.rows) {
+    if ((await byKey.count([commit.accountId, row.dedupKey])) > 0) {
+      alreadyStored++;
+      continue;
+    }
+    let subcategoryId: Id | null = null;
+    let categorySource: CategorySource | null = null;
+    if (row.isCardPayment && commit.categories.cardPayment) {
+      subcategoryId = commit.categories.cardPayment;
+      categorySource = 'system';
+    } else if (row.isTransfer && commit.categories.transfer) {
+      subcategoryId = commit.categories.transfer;
+      categorySource = 'system';
+    }
+    const transaction: Transaction = {
+      id: deps.ids.newId(),
+      householdId: commit.householdId,
+      accountId: commit.accountId,
+      importId,
+      date: row.date,
+      amount: row.amount,
+      currency: commit.currency,
+      description: row.description,
+      merchant: row.merchant,
+      bankCategory: row.bankCategory,
+      subcategoryId,
+      categorySource,
+      oneOff: false,
+      note: null,
+      dedupKey: row.dedupKey,
+      createdAt: now,
+    };
+    await transactions.add(transaction);
+    added++;
+  }
+
+  const importRecord: Import = {
+    id: importId,
+    householdId: commit.householdId,
+    accountId: commit.accountId,
+    source: commit.source,
+    fileName: commit.fileName,
+    importedAt: now,
+    coversFrom: commit.coversFrom,
+    coversTo: commit.coversTo,
+    rowCount: commit.rowCount,
+    addedCount: added,
+    duplicateCount: commit.skippedCount + alreadyStored,
+  };
+  await tx.objectStore('imports').add(importRecord);
+  await tx.done;
+  return { importRecord, added, alreadyStored };
+}
+
+/** The date range an import covers: the export's requested range if known, else its transactions'. */
+export function importCoverage(
+  firstDate: IsoDate | null,
+  lastDate: IsoDate | null,
+  hinted: { from: IsoDate | null; to: IsoDate | null },
+): { coversFrom: IsoDate; coversTo: IsoDate } | null {
+  const from = [firstDate, hinted.from].filter((d): d is IsoDate => d !== null).sort()[0];
+  const to = [lastDate, hinted.to]
+    .filter((d): d is IsoDate => d !== null)
+    .sort()
+    .at(-1);
+  if (!from || !to || daysBetween(from, to) < 0) return null;
+  return { coversFrom: from, coversTo: to };
+}

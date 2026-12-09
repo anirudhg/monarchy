@@ -43,7 +43,7 @@ describe('openMonarchyDb', () => {
     );
     const tx = db.transaction('transactions');
     expect([...tx.store.indexNames].sort()).toEqual(
-      ['accountId', 'householdId_date', 'householdId_dedupKey', 'importId'].sort(),
+      ['accountId', 'accountId_date', 'accountId_dedupKey', 'householdId_date', 'importId'].sort(),
     );
   });
 

@@ -1,0 +1,258 @@
+import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
+import { afterEach, describe, expect, it } from 'vitest';
+import { minor } from '../domain/money';
+import type { StatementRow } from '../import/formats';
+import { keyRows, planImport } from '../import/plan';
+import { createAccount, listAccounts } from './accounts';
+import { openMonarchyDb } from './db';
+import { ensureHousehold, type Deps } from './households';
+import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb, type MonarchySchema } from './schema';
+import {
+  commitImport,
+  importCoverage,
+  listImports,
+  listTransactions,
+  transactionsNear,
+  type ImportCommit,
+} from './transactions';
+
+let counter = 0;
+const opened: MonarchyDb[] = [];
+
+function fakeDeps(): Deps {
+  let n = 0;
+  return {
+    clock: { now: () => new Date('2026-12-09T12:00:00Z') },
+    ids: { newId: () => `id-${String(++n)}` },
+  };
+}
+
+async function setup() {
+  const deps = fakeDeps();
+  const db = await openMonarchyDb(`imports-${String(++counter)}`);
+  opened.push(db);
+  const household = await ensureHousehold(db, deps);
+  const account = await createAccount(
+    db,
+    {
+      householdId: household.id,
+      name: 'Chase card ••1234',
+      institution: 'chase',
+      kind: 'credit_card',
+      last4: '1234',
+      currency: 'USD',
+    },
+    deps,
+  );
+  return { db, household, account, deps };
+}
+
+function row(date: string, amount: number, description: string, extra: Partial<StatementRow> = {}) {
+  return {
+    line: 2,
+    date,
+    amount: minor(amount),
+    description,
+    bankCategory: null,
+    bankType: null,
+    isCardPayment: false,
+    isTransfer: false,
+    ...extra,
+  } satisfies StatementRow;
+}
+
+function commitFor(
+  base: { householdId: string; accountId: string },
+  rows: ReturnType<typeof keyRows>,
+): ImportCommit {
+  return {
+    ...base,
+    source: 'chase-card',
+    fileName: 'Chase1234_Activity.CSV',
+    currency: 'USD',
+    coversFrom: '2026-11-01',
+    coversTo: '2026-11-30',
+    rowCount: rows.length,
+    rows,
+    skippedCount: 0,
+    categories: { cardPayment: 'sub-ccp', transfer: 'sub-transfer' },
+  };
+}
+
+afterEach(() => {
+  for (const db of opened.splice(0)) db.close();
+});
+
+describe('migrations', () => {
+  it('upgrades a v1 database to the current version without losing data', async () => {
+    const name = `migrate-${String(++counter)}`;
+    const v1 = await openDB<MonarchySchema>(name, 1, {
+      upgrade(db, _old, _new, tx) {
+        MIGRATIONS[0]?.(db, tx);
+      },
+    });
+    await v1.put('households', {
+      id: 'h1',
+      name: 'Our household',
+      currency: 'USD',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+    v1.close();
+
+    const db = await openMonarchyDb(name);
+    opened.push(db);
+    expect(db.version).toBe(SCHEMA_VERSION);
+    expect(await db.get('households', 'h1')).toMatchObject({ name: 'Our household' });
+    const indexes = [...db.transaction('transactions').store.indexNames];
+    expect(indexes).toContain('accountId_date');
+    expect(indexes).toContain('accountId_dedupKey');
+    expect(indexes).not.toContain('householdId_dedupKey');
+  });
+});
+
+describe('accounts', () => {
+  it('creates and lists accounts per household', async () => {
+    const { db, household, account } = await setup();
+    expect(await listAccounts(db, household.id)).toEqual([account]);
+    expect(await listAccounts(db, 'other')).toEqual([]);
+  });
+});
+
+describe('commitImport', () => {
+  it('stores transactions and the import record together', async () => {
+    const { db, household, account, deps } = await setup();
+    const rows = keyRows([
+      row('2026-11-03', -625, 'SQ *BLUE BOTTLE COFFEE', { bankCategory: 'Food & Drink' }),
+      row('2026-11-28', 125000, 'AUTOMATIC PAYMENT - THANK', { isCardPayment: true }),
+      row('2026-11-29', -50000, 'Online Transfer to SAV', { isTransfer: true }),
+    ]);
+    const result = await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+
+    expect(result.added).toBe(3);
+    const stored = await listTransactions(db, household.id);
+    expect(stored.map((t) => t.date)).toEqual(['2026-11-29', '2026-11-28', '2026-11-03']);
+    expect(stored[2]).toMatchObject({
+      merchant: 'Blue Bottle Coffee',
+      bankCategory: 'Food & Drink',
+      subcategoryId: null,
+      categorySource: null,
+      importId: result.importRecord.id,
+      householdId: household.id,
+    });
+    expect(stored[1]).toMatchObject({ subcategoryId: 'sub-ccp', categorySource: 'system' });
+    expect(stored[0]).toMatchObject({ subcategoryId: 'sub-transfer', categorySource: 'system' });
+
+    const imports = await listImports(db, household.id);
+    expect(imports).toEqual([result.importRecord]);
+    expect(result.importRecord).toMatchObject({
+      addedCount: 3,
+      duplicateCount: 0,
+      source: 'chase-card',
+    });
+  });
+
+  it('never stores the same dedup key twice, even if asked to', async () => {
+    const { db, household, account, deps } = await setup();
+    const rows = keyRows([row('2026-11-03', -625, 'COFFEE')]);
+    const base = { householdId: household.id, accountId: account.id };
+    await commitImport(db, commitFor(base, rows), deps);
+    const second = await commitImport(db, commitFor(base, rows), deps);
+    expect(second.added).toBe(0);
+    expect(second.alreadyStored).toBe(1);
+    expect(second.importRecord.duplicateCount).toBe(1);
+    expect(await listTransactions(db, household.id)).toHaveLength(1);
+  });
+
+  it('scopes dedup keys to the account: the same row in two accounts is stored twice', async () => {
+    const { db, household, account, deps } = await setup();
+    const other = await createAccount(
+      db,
+      {
+        householdId: household.id,
+        name: 'Chase checking',
+        institution: 'chase',
+        kind: 'checking',
+        last4: null,
+        currency: 'USD',
+      },
+      deps,
+    );
+    const rows = keyRows([row('2026-11-03', -500, 'TRANSFER')]);
+    await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+    const second = await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: other.id }, rows),
+      deps,
+    );
+    expect(second.added).toBe(1);
+    expect(await listTransactions(db, household.id)).toHaveLength(2);
+  });
+
+  it('round-trips with the planner: importing an overlapping file adds only new rows', async () => {
+    const { db, household, account, deps } = await setup();
+    const base = { householdId: household.id, accountId: account.id };
+    const november = [row('2026-11-01', -500, 'COFFEE'), row('2026-11-15', -8410, 'GROCERIES')];
+    const first = planImport(
+      account.id,
+      { rows: november, firstDate: '2026-11-01', lastDate: '2026-11-15' },
+      [],
+    );
+    await commitImport(db, commitFor(base, first.added), deps);
+
+    const overlap = [row('2026-11-15', -8410, 'GROCERIES'), row('2026-12-02', -1549, 'NETFLIX')];
+    const existing = await transactionsNear(db, account.id, '2026-11-15', '2026-12-02');
+    const second = planImport(
+      account.id,
+      { rows: overlap, firstDate: '2026-11-15', lastDate: '2026-12-02' },
+      existing,
+    );
+    expect(second.duplicates).toHaveLength(1);
+    expect(second.added.map((r) => r.description)).toEqual(['NETFLIX']);
+  });
+});
+
+describe('transactionsNear', () => {
+  it('returns only this account’s transactions within 3 days of the range', async () => {
+    const { db, household, account, deps } = await setup();
+    const rows = keyRows([
+      row('2026-10-28', -1, 'too early'),
+      row('2026-10-29', -1, 'edge early'),
+      row('2026-11-15', -1, 'inside'),
+      row('2026-12-03', -1, 'edge late'),
+      row('2026-12-04', -1, 'too late'),
+    ]);
+    await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+    const near = await transactionsNear(db, account.id, '2026-11-01', '2026-11-30');
+    expect(near.map((t) => t.description)).toEqual(['edge early', 'inside', 'edge late']);
+    expect(await transactionsNear(db, 'other-account', '2026-11-01', '2026-11-30')).toEqual([]);
+  });
+});
+
+describe('importCoverage', () => {
+  it('uses the wider of the file name range and the transactions’ range', () => {
+    expect(
+      importCoverage('2026-11-03', '2026-11-28', { from: '2026-11-01', to: '2026-11-30' }),
+    ).toEqual({
+      coversFrom: '2026-11-01',
+      coversTo: '2026-11-30',
+    });
+    expect(importCoverage('2026-11-03', '2026-11-28', { from: null, to: null })).toEqual({
+      coversFrom: '2026-11-03',
+      coversTo: '2026-11-28',
+    });
+    expect(importCoverage(null, null, { from: null, to: null })).toBeNull();
+  });
+});
