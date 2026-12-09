@@ -28,6 +28,7 @@ Spec: see `docs/requirements.md`.
 
 ## Milestone 3: categorization
 
+- [ ] Create your own categories and sub-categories (spec v1.1), in the Categories tab
 - [ ] Bank category → sub-category mapping
 - [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing
 - [ ] Transactions list with category editing

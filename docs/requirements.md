@@ -1,6 +1,6 @@
 # Requirements
 
-The source of truth is the product spec, **Monarchy product spec v1 (2026-12-09)**:
+The source of truth is the product spec, **Monarchy product spec v1.1 (2026-12-09)**:
 https://claude.ai/artifact/UvNkPeo1wQ2PGhdFVpENzC. This file summarizes it for day-to-day work,
 plus the technical requirements agreed in chat. If they disagree, the spec wins; then update this file.
 
@@ -37,6 +37,8 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 
 - C1. Two levels: categories and sub-categories, seeded from Monarch's defaults plus the spec's
   Children additions (`src/domain/defaultCategories.ts`, research in `docs/research/categories.md`).
+- C1a. Users can create their own categories and sub-categories. Custom ones work everywhere
+  built-ins do: rules, corrections and reports (spec v1.1).
 - C2. College Savings (529) is a transfer: it counts as saving. No per-child tracking in v1.
 - C3. Order: (1) user rules: merchant, amount range, date range; (2) proposal: AI if enabled,
   otherwise the bank's category; (3) user correction, optionally saved as a rule; (4) a new or edited rule
