@@ -21,6 +21,8 @@ export interface Household {
 
 export type Institution = 'chase' | 'amex';
 export type AccountKind = 'checking' | 'credit_card';
+/** Which bank export a file came from. */
+export type StatementSource = 'chase-card' | 'chase-checking' | 'amex';
 
 export interface Account {
   id: Id;
@@ -28,6 +30,8 @@ export interface Account {
   name: string;
   institution: Institution;
   kind: AccountKind;
+  /** Last 4 digits, when known (Chase puts them in export file names). */
+  last4: string | null;
   currency: CurrencyCode;
   createdAt: IsoDateTime;
 }
@@ -64,8 +68,11 @@ export interface Subcategory {
   archived: boolean;
 }
 
-/** Who decided a transaction's sub-category. */
-export type CategorySource = 'rule' | 'llm' | 'bank' | 'user';
+/**
+ * Who decided a transaction's sub-category:
+ * system = built-in detection at import (card payments, own-account transfers).
+ */
+export type CategorySource = 'system' | 'rule' | 'llm' | 'bank' | 'user';
 
 export interface Transaction {
   id: Id;
@@ -97,6 +104,7 @@ export interface Import {
   id: Id;
   householdId: Id;
   accountId: Id;
+  source: StatementSource;
   fileName: string;
   importedAt: IsoDateTime;
   /** Date range the file covers, used to show "not uploaded yet" gaps. */
