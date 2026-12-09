@@ -58,6 +58,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 - `src/app/`: app shell and styles
 - `src/pwa/`: service worker registration and the tap-to-update banner
 - `src/domain/`: pure finance logic and types (money, model, default categories). No DOM, no storage.
+- `src/import/`: pure CSV parsing, statement formats, merchant cleanup, dedup planning, coverage
 - `src/storage/`: IndexedDB schema, migrations and repositories
 - `security/`: CSP definition and its tripwire tests
 - `build/`: build-time helpers (version info)

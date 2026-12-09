@@ -17,22 +17,24 @@ Spec: see `docs/requirements.md`.
 - [x] Docs: requirements from spec, decisions 0007 (IndexedDB), 0008 (AI exception), 0009 (shared origin)
 - [ ] **Verify** the Monarch default list against Monarch's Settings → Categories (see docs/research/categories.md)
 
-## Milestone 2: import (next)
+## Milestone 2: import ✅
 
-- [ ] Need from Ani: scrambled sample CSVs for Chase checking, a Chase card and Amex
-- [ ] Parsers per source, with fixtures and tests
-- [ ] Merchant normalization
-- [ ] Duplicate detection across overlapping files (content key plus occurrence counter); uncertain matches go to review
-- [ ] Import screen: pick account, pick files (multi-select), summary of added and skipped
-- [ ] Coverage view: "not uploaded yet" gaps per account
+- [x] Parsers for Chase card, Chase checking and Amex (format detected from the header), with synthetic fixtures
+- [x] Merchant normalization
+- [x] Duplicate detection (decision 0010): exact keys plus occurrence counter; near matches go to review
+- [x] Card payments and transfers auto-tagged so they don't count as spending
+- [x] Import screen: multi-file, account picker (suggested from file name), preview, review, summary
+- [x] Home: per-account "uploaded through" and "not uploaded yet" months
+- [x] Transactions list (read-only), grouped by month
+- [ ] Check parsers against real exports on the phone (sign conventions are verified per file; warnings shown)
 
-## Milestone 3: categorization
+## Milestone 3: categorization (next)
 
 - [ ] Manage categories in the Categories tab (spec v1.1): create, rename, archive, and delete
       (with a "move transactions to…" step)
 - [ ] Bank category → sub-category mapping
 - [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing
-- [ ] Transactions list with category editing
+- [ ] Category editing in the Transactions list
 - [ ] Settings: flag toggles, AI on/off, API key
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
 
