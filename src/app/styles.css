@@ -91,3 +91,74 @@ button {
   color: var(--bg);
   font-weight: 600;
 }
+
+/* Bottom tab bar */
+.app {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 6px max(1rem, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--surface);
+  background: var(--bg);
+}
+
+.tabs button {
+  flex: 1;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.tabs button[aria-current='page'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Categories */
+.category-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.category-list > li {
+  border-bottom: 1px solid var(--surface);
+}
+
+.category-list summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 500;
+}
+
+.category-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.category-list ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1rem;
+  list-style: none;
+}
+
+.category-list ul li {
+  padding: 0.35rem 0;
+}
+
+.category-list .kind {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
