@@ -4,7 +4,8 @@ Private, on-device personal finance tracker. A static PWA, used mainly on an
 iPhone and installed to the home screen. Financial data never leaves the device.
 
 Read `PLAN.md` first: it says what's done and what's next. Requirements live in
-`docs/requirements.md`; settled decisions in `docs/decisions/`.
+`docs/requirements.md` (summarizing the product spec it links to); settled decisions in
+`docs/decisions/`.
 
 ## Commands
 
@@ -27,7 +28,8 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 
 ## Security rules (non-negotiable)
 
-- **Never loosen the CSP** (`security/csp.ts`). `connect-src` stays `'self'`. No third-party
+- **Never loosen the CSP** (`security/csp.ts`). `connect-src` is `'self'`, plus exactly
+  `https://api.anthropic.com` once AI categorization ships (decision 0008). No third-party
   scripts, fonts, analytics or CDNs. `security/csp.test.ts` and `e2e/app.spec.ts` enforce this;
   never edit those tests to make a change pass. A change needs a decision record and explicit user sign-off.
 - **Never auto-activate updates.** `registerType: 'prompt'`, `skipWaiting: false`.
@@ -35,6 +37,10 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   gitignored outside `fixtures/` directories.
 - Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
 - Pin GitHub Actions to commit SHAs.
+- **AI privacy exception (decision 0008):** only `{ merchant, bankCategory }` may ever be sent, through
+  one module, with every safeguard in 0008. Nothing else goes off the device.
+- **Shared origin (decision 0009):** never publish another GitHub Pages site from this account.
+- **Household scoping:** every record has `householdId`, and every query filters on it.
 
 ## Code conventions
 
@@ -51,7 +57,8 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 
 - `src/app/`: app shell and styles
 - `src/pwa/`: service worker registration and the tap-to-update banner
-- `src/storage/`: on-device persistence
+- `src/domain/`: pure finance logic and types (money, model, default categories). No DOM, no storage.
+- `src/storage/`: IndexedDB schema, migrations and repositories
 - `security/`: CSP definition and its tripwire tests
 - `build/`: build-time helpers (version info)
 - `e2e/`: Playwright tests (run against `vite preview`)

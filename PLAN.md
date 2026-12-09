@@ -1,34 +1,56 @@
 # Plan
 
 Status of the work. Update this in the same commit as the work.
+Spec: see `docs/requirements.md`.
 
-## Done
+## Milestone 0: setup ✅
 
-- [x] Project setup: Vite, React, strict TypeScript, ESLint, Prettier, Vitest, Playwright (iPhone)
-- [x] Content Security Policy blocking all off-origin requests, with unit and e2e tripwires
-- [x] PWA: installable, works offline, tap-to-update banner showing the pending version
-- [x] Requests persistent storage on launch and shows the status
-- [x] CI on every push; deploys to GitHub Pages from `main`
+- [x] Tooling, CI, GitHub Pages deploy, strict CSP with tripwires, offline PWA, tap-to-update, persistent storage
 
-## Next
+## Milestone 1: data foundation ✅
 
-- [ ] Gather requirements (see open questions in `docs/requirements.md`)
-- [ ] Collect scrambled sample statements (one per bank or card) as test fixtures
-- [ ] Storage engine: decide SQLite (WASM, OPFS, in a worker) vs IndexedDB, then write a decision record
-- [ ] Data model and migrations: accounts, transactions, categories
-- [ ] Money type (integer minor units), with parsing and formatting
-- [ ] CSV import (per-bank column mapping) and OFX import
-- [ ] Duplicate detection: FITID when present, plus a content key and occurrence counter; uncertain matches go to user review
-- [ ] Encrypted backup export and restore
-- [ ] First views (TBD by requirements)
+- [x] Money type: integer minor units, exact parsing, formatting
+- [x] Data model: households, accounts, categories, sub-categories, transactions, imports
+- [x] IndexedDB storage with append-only migrations; fails loudly, never falls back to memory
+- [x] Default categories (Monarch-based plus the spec's Children additions), seeded on first launch
+- [x] Categories screen and bottom tab bar
+- [x] Docs: requirements from spec, decisions 0007 (IndexedDB), 0008 (AI exception), 0009 (shared origin)
+- [ ] **Verify** the Monarch default list against Monarch's Settings → Categories (see docs/research/categories.md)
+
+## Milestone 2: import (next)
+
+- [ ] Need from Ani: scrambled sample CSVs for Chase checking, a Chase card and Amex
+- [ ] Parsers per source, with fixtures and tests
+- [ ] Merchant normalization
+- [ ] Duplicate detection across overlapping files (content key plus occurrence counter); uncertain matches go to review
+- [ ] Import screen: pick account, pick files (multi-select), summary of added and skipped
+- [ ] Coverage view: "not uploaded yet" gaps per account
+
+## Milestone 3: categorization
+
+- [ ] Bank category → sub-category mapping
+- [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing
+- [ ] Transactions list with category editing
+- [ ] Settings: flag toggles, AI on/off, API key
+- [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
+
+## Milestone 4: reports
+
+- [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
+- [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
+- [ ] Month exclusion and one-off tagging
+
+## Milestone 5: gentle flags
+
+- [ ] Double charges · free trial → paid · upcoming annual charges · category drift · untagged large one-offs
 
 ## Later / maybe
 
-- [ ] Encrypted sync between devices (decision record first)
-- [ ] Dropbox app-folder auto-import
+Bank sync · budgets · simulation · partner and friends' households · encrypted backups · per-child tags ·
+family costs / what matters / quarterly notes reports · more flags · custom domain (0009)
 
 ## Known issues
 
 - `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by
   `vite-plugin-pwa` → `workbox-build`. Build-time only; nothing ships to the device.
-  Revisit when `workbox-build` updates. CI audits runtime dependencies only.
+  CI audits runtime dependencies only.

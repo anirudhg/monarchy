@@ -1,41 +1,81 @@
 # Requirements
 
-Living document. Agreed items are firm; open questions block the features that depend on them.
+The source of truth is the product spec, **Monarchy product spec v1 (2026-12-09)**:
+https://claude.ai/artifact/UvNkPeo1wQ2PGhdFVpENzC. This file summarizes it for day-to-day work,
+plus the technical requirements agreed in chat. If they disagree, the spec wins; then update this file.
 
-## Agreed
+## Goal
 
-### Platform
+Produce a reliable baseline of **what a year of life costs and where the money goes**, calmly
+and without shame. Simulation (retirement, college, job changes) comes later.
 
-- R1. A web app (PWA), designed for iPhone first, usable on desktop.
-- R2. Installable to the home screen and fully usable offline.
+## Users
 
-### Data and privacy
+- v1: one user (Ani). Later: a partner in the same household; friends in separate households.
+- Every record belongs to a household from day one.
 
-- R3. All financial data stays on the device. No backend, no accounts, no third-party services.
-- R4. The app must not be able to send data off the device (enforced by CSP).
-- R5. The app asks the browser for persistent storage. iOS can evict data from sites that
-  aren't installed after 7 days without use.
-- R6. Encrypted backup export and restore, so data survives eviction or a lost phone.
+## Privacy
 
-### Import
+- P1. No financial data goes over the internet or into any server database. Everything lives on the device.
+- P2. **The one exception:** optional AI categorization may send _only the merchant name and the
+  bank's category_ to the Anthropic API. Off by default. See
+  [decision 0008](decisions/0008-ai-categorization-privacy-exception.md).
+- P3. Backups are out of scope for now. Losing data with a lost phone is accepted.
+- P4. The app's address is shared with any other GitHub Pages site on the account. See
+  [decision 0009](decisions/0009-shared-github-pages-origin.md).
 
-- R7. Import statements as CSV and OFX/QFX files via the file picker. On iPhone this reaches
-  iCloud Drive, Google Drive and Dropbox through the Files app.
-- R8. Imports roughly monthly. Data persists between sessions; nothing is re-imported on launch.
-- R9. Re-importing a file, or overlapping files, must not create duplicates. Selecting
-  "all files in the folder" must be safe. Uncertain matches are shown for review, never silently dropped.
+## Getting data in
 
-### Updates and security
+- D1. Manual CSV upload only, from Chase checking, Chase credit cards and Amex credit cards. One parser each.
+- D2. The first import covers about 2 years; after that, roughly monthly and irregular.
+- D3. Overlapping files never double-count. Duplicate detection is a core requirement.
+- D4. Coverage gaps show calmly as "not uploaded yet", never as an error.
+- D5. Income and spending are both tracked (for savings rate). Card payments and transfers between
+  your own accounts are excluded from both.
 
-- R10. New versions activate only when the user taps "Update", and the banner says what changed.
-- R11. Hosted as a static site on GitHub Pages from a public repo (the code is public; the data never is).
+## Categorization
 
-## Open questions
+- C1. Two levels: categories and sub-categories, seeded from Monarch's defaults plus the spec's
+  Children additions (`src/domain/defaultCategories.ts`, research in `docs/research/categories.md`).
+- C2. College Savings (529) is a transfer: it counts as saving. No per-child tracking in v1.
+- C3. Order: (1) user rules: merchant, amount range, date range; (2) proposal: AI if enabled,
+  otherwise the bank's category; (3) user correction, optionally saved as a rule; (4) a new or edited rule
+  offers to re-apply to existing transactions.
+- C4. If the AI can't be reached, the transaction stays uncategorized, the app says so calmly, and retries later.
 
-- Q1. Which accounts? (checking, savings, credit cards, investments, loans)
-- Q2. Which banks/cards, and what export formats does each offer? Need one scrambled sample of each.
-- Q3. Currency, or currencies?
-- Q4. Categories: your own list or a starter set? Rule-based auto-categorization (e.g. payee contains "UBER" → Transport)?
-- Q5. First views: monthly spending by category, cash flow, net worth, budgets?
-- Q6. Needed in the first version: split transactions? Detecting transfers between your own accounts?
-- Q7. Frustrations with other finance apps to avoid?
+## Reports: describe, don't grade
+
+- R1. Annual by default (calendar year; last 12 months one tap away). Monthly only when chosen.
+- R2. Whole months can be excluded from analysis, and are clearly marked.
+- R3. No red/green, no "over budget", no scores. Color means category only.
+- R4. Compare only to your own normal range. Lead with what's steady.
+- R5. No nagging, no push notifications.
+- R6. Every report is interactive: time range, include/exclude categories, accounts, months and
+  one-offs, and drill down to transactions. Filters carry across reports.
+- R7. One-off purchases can be tagged and excluded from trends.
+- MVP reports: **Your year**, **Inflow and outflow** (flow diagram), **Category breakdown**,
+  **Recurring and subscriptions**, **Trends** (smoothed line plus a "your normal" band).
+- MVP gentle flags (calm notes on open, each toggleable in Settings): double charges, free trials
+  turned paid, upcoming annual charges, category drift, untagged large one-offs.
+
+## Settings
+
+- S1. Flag on/off toggles, AI on/off, API key (stored only on the device).
+
+## Design
+
+- Easy to read, quick to grok, delightful. iPhone home-screen web app.
+
+## Technical (agreed in chat)
+
+- T1. Static PWA on GitHub Pages; works offline; installable.
+- T2. Strict CSP. The only allowed outside address is `https://api.anthropic.com`, used only
+  when AI is on (decision 0008).
+- T3. Updates activate only on tap (decision 0004).
+- T4. Persistent storage is requested on launch.
+
+## Success
+
+- After importing, Ani can quickly state the year's income and expenses.
+- The inflow and outflow view makes spending shares clear at a glance.
+- Ani never feels worse after opening the app.
