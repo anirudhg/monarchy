@@ -49,7 +49,9 @@ Spec: see `docs/requirements.md`.
 ## Later / maybe
 
 Bank sync · budgets · simulation · partner and friends' households · encrypted backups · per-child tags ·
-family costs / what matters / quarterly notes reports · more flags · custom domain (0009)
+family costs / what matters / quarterly notes reports · more flags · custom domain (0009) ·
+**AI proxy** (stateless Cloudflare Worker holding the key and enforcing a fixed request shape; closes the
+exfiltration risks in 0008)
 
 ## Known issues
 

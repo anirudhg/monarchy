@@ -47,12 +47,23 @@ account names or numbers, descriptions beyond the merchant, notes, or any other 
 - **Server-side tools.** The Anthropic API offers server-side tools such as web fetch and web
   search. Injected code could ask the model to fetch an attacker's URL with data in it, even
   using Ani's own key, so data would leave via Anthropic's servers. Our own requests never
-  enable tools, but the CSP can't stop injected code from doing so. Mitigation under discussion
-  (2026-12-09): a stateless proxy that enforces a fixed request shape, or disabling these tools
-  in the Anthropic Console if the account allows it.
+  enable tools, but the CSP can't stop injected code from doing so. Mitigation: see "Accepted for now" below.
 - **Stored key readable by same-origin code.** Any script running on the app's origin can read
   it (see 0009 for who shares the origin).
 - Merchant names and bank categories sent to Anthropic are subject to Anthropic's API data policies.
+
+## Accepted for now (2026-12-09)
+
+Ani plans to leave the AI on. The two exfiltration risks above (attacker's own key, server-side
+tools) are **accepted for now**, mitigated by making injection unlikely: few dependencies,
+Trusted Types, the strict CSP, a locked-down GitHub account, and a dedicated low-limit key.
+Ani should also check whether the Anthropic account can disable server-side tools (web
+fetch/search) for that key's workspace.
+
+**Possible future fix:** a stateless proxy (e.g. a Cloudflare Worker) holding the key and
+forwarding only a fixed request shape: fixed model and prompt, `{ merchant, bankCategory }` only,
+no tools, size limits, no storage. The CSP would then allow only the proxy, closing both routes.
+Tracked in PLAN.md under "Later / maybe".
 
 ## Consequences
 
