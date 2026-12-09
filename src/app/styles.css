@@ -162,3 +162,147 @@ button {
 .count {
   font-variant-numeric: tabular-nums;
 }
+
+/* Shared pieces */
+.small {
+  font-size: 0.85rem;
+}
+
+.section-title {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  margin: 0.75rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.card p {
+  margin: 0.35rem 0;
+}
+
+.card.notice {
+  border-left: 3px solid var(--muted);
+}
+
+button {
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.tabs button {
+  margin: 0;
+  padding: 0 0.25rem;
+  font-size: 0.85rem;
+}
+
+/* Import */
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0.5rem 0;
+  padding: 0 1.25rem;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+
+select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--muted);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.review-pair {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--bg);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.toggle input {
+  width: 22px;
+  height: 22px;
+}
+
+/* Transactions */
+.transactions li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--surface);
+}
+
+.tx-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tx-merchant {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Money in is distinguished by its + sign and weight, not by red/green (spec: color means category only). */
+.tx-amount.incoming {
+  font-weight: 600;
+}
+
+.tx-meta {
+  margin-top: 0.15rem;
+}

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { CategoriesScreen } from './CategoriesScreen';
+import { HomeScreen } from './HomeScreen';
+import { ImportScreen } from './ImportScreen';
+import { TransactionsScreen } from './TransactionsScreen';
 import { useStorage } from './useStorage';
 
 const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
@@ -10,12 +13,21 @@ const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
   unsupported: 'Storage: protection not supported by this browser',
 };
 
-type Tab = 'home' | 'categories';
+const TABS = [
+  ['home', 'Home'],
+  ['transactions', 'Transactions'],
+  ['import', 'Import'],
+  ['categories', 'Categories'],
+] as const;
+
+type Tab = (typeof TABS)[number][0];
 
 export function App() {
   const storage = useStorage();
   const [persistence, setPersistence] = useState<PersistenceStatus | null>(null);
   const [tab, setTab] = useState<Tab>('home');
+  // Bumped after data changes so screens reload.
+  const [dataVersion, setDataVersion] = useState(0);
 
   useEffect(() => {
     void requestPersistentStorage().then(setPersistence);
@@ -35,15 +47,41 @@ export function App() {
             </p>
           </section>
         )}
-        {storage.status === 'ready' && tab === 'home' && (
-          <section>
-            <h1>Monarchy</h1>
-            <p className="muted">Private, on-device personal finance tracker.</p>
-            <p>No statements yet. CSV import is coming next.</p>
-          </section>
-        )}
-        {storage.status === 'ready' && tab === 'categories' && (
-          <CategoriesScreen db={storage.db} household={storage.household} />
+        {storage.status === 'ready' && (
+          <>
+            {tab === 'home' && (
+              <HomeScreen
+                db={storage.db}
+                household={storage.household}
+                dataVersion={dataVersion}
+                onImport={() => {
+                  setTab('import');
+                }}
+              />
+            )}
+            {tab === 'transactions' && (
+              <TransactionsScreen
+                db={storage.db}
+                household={storage.household}
+                dataVersion={dataVersion}
+              />
+            )}
+            {tab === 'import' && (
+              <ImportScreen
+                db={storage.db}
+                household={storage.household}
+                onImported={() => {
+                  setDataVersion((v) => v + 1);
+                }}
+                onDone={() => {
+                  setTab('transactions');
+                }}
+              />
+            )}
+            {tab === 'categories' && (
+              <CategoriesScreen db={storage.db} household={storage.household} />
+            )}
+          </>
         )}
       </main>
       <footer className="muted">
@@ -54,38 +92,20 @@ export function App() {
       </footer>
       {storage.status === 'ready' && (
         <nav className="tabs" aria-label="Sections">
-          <TabButton current={tab} value="home" onSelect={setTab}>
-            Home
-          </TabButton>
-          <TabButton current={tab} value="categories" onSelect={setTab}>
-            Categories
-          </TabButton>
+          {TABS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={tab === value ? 'page' : undefined}
+              onClick={() => {
+                setTab(value);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </nav>
       )}
     </div>
-  );
-}
-
-function TabButton({
-  current,
-  value,
-  onSelect,
-  children,
-}: {
-  current: Tab;
-  value: Tab;
-  onSelect: (tab: Tab) => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-current={current === value ? 'page' : undefined}
-      onClick={() => {
-        onSelect(value);
-      }}
-    >
-      {children}
-    </button>
   );
 }
