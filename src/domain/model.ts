@@ -1,0 +1,108 @@
+import type { CurrencyCode, Minor } from './money';
+
+/**
+ * Core data model. Everything belongs to a household: v1 has one, but
+ * partners share a household and friends get their own, so every record
+ * carries householdId and every query filters on it.
+ */
+
+export type Id = string;
+/** Calendar date with no time zone: "YYYY-MM-DD". Bank statements are date-only. */
+export type IsoDate = string;
+/** Instant: ISO 8601 with time zone, e.g. new Date().toISOString(). */
+export type IsoDateTime = string;
+
+export interface Household {
+  id: Id;
+  name: string;
+  currency: CurrencyCode;
+  createdAt: IsoDateTime;
+}
+
+export type Institution = 'chase' | 'amex';
+export type AccountKind = 'checking' | 'credit_card';
+
+export interface Account {
+  id: Id;
+  householdId: Id;
+  name: string;
+  institution: Institution;
+  kind: AccountKind;
+  currency: CurrencyCode;
+  createdAt: IsoDateTime;
+}
+
+/**
+ * How a category counts in reports:
+ * - income: counts toward income
+ * - expense: counts toward spending
+ * - transfer: money moving between your own accounts (card payments, savings,
+ *   529 contributions). Excluded from both income and spending.
+ */
+export type CategoryKind = 'income' | 'expense' | 'transfer';
+
+/** Top level, e.g. "Food & Dining". Monarch calls this a group. */
+export interface Category {
+  id: Id;
+  householdId: Id;
+  /** Stable key for built-ins (e.g. "food"), so seeds and rules survive renames. Null for user-made. */
+  key: string | null;
+  name: string;
+  kind: CategoryKind;
+  sortOrder: number;
+  archived: boolean;
+}
+
+/** Second level, e.g. "Groceries". Transactions are filed under a sub-category. */
+export interface Subcategory {
+  id: Id;
+  householdId: Id;
+  categoryId: Id;
+  key: string | null;
+  name: string;
+  sortOrder: number;
+  archived: boolean;
+}
+
+/** Who decided a transaction's sub-category. */
+export type CategorySource = 'rule' | 'llm' | 'bank' | 'user';
+
+export interface Transaction {
+  id: Id;
+  householdId: Id;
+  accountId: Id;
+  importId: Id;
+  /** Date the transaction happened (the statement's posting or transaction date). */
+  date: IsoDate;
+  /** Signed: negative is money out, positive is money in. */
+  amount: Minor;
+  currency: CurrencyCode;
+  /** Description exactly as the bank wrote it. Never edited. */
+  description: string;
+  /** Cleaned-up merchant name used for rules, dedup and display. */
+  merchant: string;
+  /** The bank's own category, if the export has one. */
+  bankCategory: string | null;
+  subcategoryId: Id | null;
+  categorySource: CategorySource | null;
+  /** Explained one-off purchase (a crib, a hospital bill), excludable from trends. */
+  oneOff: boolean;
+  note: string | null;
+  /** Content fingerprint for duplicate detection; see the import module. */
+  dedupKey: string;
+  createdAt: IsoDateTime;
+}
+
+export interface Import {
+  id: Id;
+  householdId: Id;
+  accountId: Id;
+  fileName: string;
+  importedAt: IsoDateTime;
+  /** Date range the file covers, used to show "not uploaded yet" gaps. */
+  coversFrom: IsoDate;
+  coversTo: IsoDate;
+  rowCount: number;
+  addedCount: number;
+  duplicateCount: number;
+}

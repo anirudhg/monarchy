@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { formatMoney, minor, minorExponent, negate, parseAmount, sum, type Minor } from './money';
+
+function parsed(input: string, currency = 'USD'): Minor {
+  const result = parseAmount(input, currency);
+  if (!result.ok) throw new Error(result.error);
+  return result.value;
+}
+
+describe('parseAmount', () => {
+  it.each([
+    ['0', 0],
+    ['12', 1200],
+    ['12.3', 1230],
+    ['12.34', 1234],
+    ['.5', 50],
+    ['1,234.56', 123456],
+    ['1,234,567.89', 123456789],
+    ['-12.34', -1234],
+    ['+12.34', 1234],
+    ['12.34-', -1234],
+    ['(12.34)', -1234],
+    ['$1,000.00', 100000],
+    ['-$5.00', -500],
+    ['  42.10  ', 4210],
+    ['-0.00', 0],
+  ])('parses %j as %d cents', (input, expected) => {
+    expect(parsed(input)).toBe(expected);
+  });
+
+  it('never goes through floating point', () => {
+    // 0.1 + 0.2 style traps: these are exact as strings.
+    expect(parsed('0.10') + parsed('0.20')).toBe(30);
+    expect(parseAmount('1.005', 'USD').ok).toBe(false);
+    expect(parsed('19.99') * 3).toBe(5997);
+  });
+
+  it('respects the currency’s minor unit', () => {
+    expect(parsed('1234', 'JPY')).toBe(1234);
+    expect(parseAmount('12.5', 'JPY').ok).toBe(false);
+    expect(parsed('1.234', 'KWD')).toBe(1234);
+  });
+
+  it.each(['', 'abc', '1.2.3', '1,23.00', '--5', '-5-', '(-5)', '12,34', '.', '-', '1e5'])(
+    'rejects %j',
+    (input) => {
+      expect(parseAmount(input, 'USD').ok).toBe(false);
+    },
+  );
+
+  it('rejects amounts beyond the safe integer range', () => {
+    expect(parseAmount('900719925474099.99', 'USD').ok).toBe(false);
+  });
+
+  it('never returns negative zero', () => {
+    expect(Object.is(parsed('(0.00)'), -0)).toBe(false);
+  });
+});
+
+describe('arithmetic', () => {
+  it('sums exactly', () => {
+    expect(sum([parsed('0.10'), parsed('0.20'), parsed('-0.30')])).toBe(0);
+    expect(sum([])).toBe(0);
+  });
+
+  it('negates without negative zero', () => {
+    expect(negate(minor(500))).toBe(-500);
+    expect(Object.is(negate(minor(0)), -0)).toBe(false);
+  });
+
+  it('refuses non-integer minor units', () => {
+    expect(() => minor(1.5)).toThrow(RangeError);
+    expect(() => minor(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  });
+});
+
+describe('formatMoney', () => {
+  it('formats with the currency’s minor digits', () => {
+    expect(formatMoney(minor(123456), 'USD', { locale: 'en-US' })).toBe('$1,234.56');
+    expect(formatMoney(minor(-500), 'USD', { locale: 'en-US' })).toBe('-$5.00');
+    expect(formatMoney(minor(1234), 'JPY', { locale: 'en-US' })).toBe('¥1,234');
+  });
+
+  it('can drop cents for annual summaries and show signs', () => {
+    expect(formatMoney(minor(123456), 'USD', { locale: 'en-US', whole: true })).toBe('$1,235');
+    expect(formatMoney(minor(500), 'USD', { locale: 'en-US', signed: true })).toBe('+$5.00');
+    expect(formatMoney(minor(0), 'USD', { locale: 'en-US', signed: true })).toBe('$0.00');
+  });
+
+  it('knows minor exponents', () => {
+    expect(minorExponent('USD')).toBe(2);
+    expect(minorExponent('JPY')).toBe(0);
+  });
+});
