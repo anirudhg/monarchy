@@ -30,11 +30,12 @@ Spec: see `docs/requirements.md`.
 
 ## Milestone 3: categorization (next)
 
-- [ ] Manage categories in the Categories tab (spec v1.1): create, rename, archive, and delete
-      (with a "move transactions to…" step)
+- [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete
+      (with a "move transactions to…" step). Names are unique within their level, ignoring case.
 - [ ] Bank category → sub-category mapping
-- [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing
-- [ ] Category editing in the Transactions list
+- [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing.
+      Never overwrite `categorySource: 'user'` (hand-filed, or moved by a delete).
+- [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
 
