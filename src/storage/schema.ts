@@ -30,6 +30,7 @@ export interface MonarchySchema extends DBSchema {
     value: Transaction;
     indexes: {
       householdId_date: [Id, IsoDate];
+      householdId_subcategoryId: [Id, Id];
       accountId_date: [Id, IsoDate];
       accountId_dedupKey: [Id, string];
       accountId: Id;
@@ -86,6 +87,15 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void)[] = 
     transactions.createIndex('accountId_dedupKey', ['accountId', 'dedupKey']);
     // idb's types only know the current schema; this index existed in v1.
     (transactions as unknown as IDBObjectStore).deleteIndex('householdId_dedupKey');
+  },
+
+  // v3: moving a sub-category's transactions when it's deleted (and, later, reports by category).
+  // Uncategorized transactions (subcategoryId null) aren't in this index.
+  (_db, tx) => {
+    tx.objectStore('transactions').createIndex('householdId_subcategoryId', [
+      'householdId',
+      'subcategoryId',
+    ]);
   },
 ];
 

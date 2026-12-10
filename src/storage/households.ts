@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORIES } from '../domain/defaultCategories';
+import type { CategoryTree } from '../domain/categories';
 import type { Category, Household, Id, Subcategory } from '../domain/model';
 import type { MonarchyDb } from './schema';
 
@@ -76,10 +77,7 @@ export async function ensureHousehold(
   return household;
 }
 
-export interface CategoryTree {
-  category: Category;
-  subcategories: Subcategory[];
-}
+export type { CategoryTree };
 
 /** All categories for a household, in display order, with their sub-categories. */
 export async function listCategoryTree(db: MonarchyDb, householdId: Id): Promise<CategoryTree[]> {
