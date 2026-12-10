@@ -38,22 +38,40 @@ Spec: see `docs/requirements.md`.
 - [ ] Settings: flag toggles, AI on/off, API key
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
 
-## Milestone 4: reports
+## Milestone 4: paycheck breakdown (spec v1.2)
+
+- [ ] RSU Sales income sub-category (seeded, and added to existing households by a migration)
+- [ ] Pay stub template from ADP: gross pay and each deduction, with saving vs cost categories
+- [ ] Match payroll deposits in checking; show each as gross income minus deductions
+- [ ] Mismatch note when a deposit differs from the template
+- [ ] Year-to-date check-in that spreads differences over paychecks since the last one
+
+## Milestone 5: reports
 
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging
 
-## Milestone 5: gentle flags
+## Milestone 6: gentle flags
 
 - [ ] Double charges · free trial → paid · upcoming annual charges · category drift · untagged large one-offs
 
-## Later / maybe
+## Backlog
 
-Bank sync · budgets · simulation · partner and friends' households · encrypted backups · per-child tags ·
-family costs / what matters / quarterly notes reports · more flags · custom domain (0009) ·
-**AI proxy** (stateless Cloudflare Worker holding the key and enforcing a fixed request shape; closes the
-exfiltration risks in 0008)
+Future improvements, not scheduled.
+
+- RSU vests: taxes withheld in shares (never reach the bank)
+- Bank sync
+- Budgets
+- Simulation (retirement, college, job changes)
+- Partner and friends' households
+- Encrypted backups
+- Per-child tags
+- Reports: family costs, what matters, quarterly notes
+- More flags
+- Custom domain (decision 0009)
+- **AI proxy:** a stateless Cloudflare Worker holding the key and enforcing a fixed request shape;
+  closes the exfiltration risks in decision 0008
 
 ## Known issues
 

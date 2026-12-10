@@ -63,7 +63,7 @@ fetch/search) for that key's workspace.
 **Possible future fix:** a stateless proxy (e.g. a Cloudflare Worker) holding the key and
 forwarding only a fixed request shape: fixed model and prompt, `{ merchant, bankCategory }` only,
 no tools, size limits, no storage. The CSP would then allow only the proxy, closing both routes.
-Tracked in PLAN.md under "Later / maybe".
+Tracked in PLAN.md under "Backlog".
 
 ## Consequences
 
