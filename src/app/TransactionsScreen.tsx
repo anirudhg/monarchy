@@ -7,6 +7,7 @@ import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { formatDate, formatMonth } from './format';
+import { TransactionSheet } from './TransactionSheet';
 import { useAsync } from './useAsync';
 
 const MONTHS_PER_PAGE = 3;
@@ -19,21 +20,28 @@ interface Props {
 
 export function TransactionsScreen({ db, household, dataVersion }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
-  const data = useAsync(async () => {
-    const [transactions, accounts, tree] = await Promise.all([
-      listTransactions(db, household.id),
-      listAccounts(db, household.id),
-      listCategoryTree(db, household.id),
-    ]);
-    const accountName = new Map(accounts.map((a) => [a.id, a.name]));
-    const subcategoryName = new Map(
-      tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
-    );
-    return { transactions, accountName, subcategoryName };
-  }, [db, household.id, dataVersion]);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  // Bumped after an edit, to reload without losing the list.
+  const [version, setVersion] = useState(0);
+  const data = useAsync(
+    async () => {
+      const [transactions, accounts, tree] = await Promise.all([
+        listTransactions(db, household.id),
+        listAccounts(db, household.id),
+        listCategoryTree(db, household.id),
+      ]);
+      const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+      const subcategoryName = new Map(
+        tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
+      );
+      return { transactions, accountName, subcategoryName, tree };
+    },
+    [db, household.id, dataVersion, version],
+    { keepPrevious: true },
+  );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accountName, subcategoryName } = data.value;
+  const { transactions, accountName, subcategoryName, tree } = data.value;
 
   if (transactions.length === 0) {
     return (
@@ -62,18 +70,26 @@ export function TransactionsScreen({ db, household, dataVersion }: Props) {
           <ul className="plain-list transactions">
             {(byMonth.get(month) ?? []).map((t) => (
               <li key={t.id}>
-                <div className="tx-main">
-                  <span className="tx-merchant">{t.merchant}</span>
-                  <span className={t.amount > 0 ? 'tx-amount incoming' : 'tx-amount'}>
-                    {formatMoney(t.amount, t.currency, { signed: t.amount > 0 })}
+                <button
+                  type="button"
+                  className="tx-row"
+                  onClick={() => {
+                    setEditing(t);
+                  }}
+                >
+                  <span className="tx-main">
+                    <span className="tx-merchant">{t.merchant}</span>
+                    <span className={t.amount > 0 ? 'tx-amount incoming' : 'tx-amount'}>
+                      {formatMoney(t.amount, t.currency, { signed: t.amount > 0 })}
+                    </span>
                   </span>
-                </div>
-                <div className="tx-meta muted small">
-                  {formatDate(t.date)} · {accountName.get(t.accountId) ?? 'Account'} ·{' '}
-                  {t.subcategoryId
-                    ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
-                    : 'Uncategorized'}
-                </div>
+                  <span className="tx-meta muted small">
+                    {formatDate(t.date)} · {accountName.get(t.accountId) ?? 'Account'} ·{' '}
+                    {t.subcategoryId
+                      ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
+                      : 'Uncategorized'}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
@@ -89,6 +105,19 @@ export function TransactionsScreen({ db, household, dataVersion }: Props) {
         >
           Show earlier months
         </button>
+      )}
+      {editing && (
+        <TransactionSheet
+          db={db}
+          household={household}
+          tree={tree}
+          transaction={editing}
+          accountName={accountName.get(editing.accountId) ?? 'Account'}
+          onClose={(changed) => {
+            setEditing(null);
+            if (changed) setVersion((v) => v + 1);
+          }}
+        />
       )}
     </section>
   );

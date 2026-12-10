@@ -12,9 +12,14 @@ function sameDeps(a: DependencyList, b: DependencyList): boolean {
 /**
  * Run an async load when deps change. Results are tagged with the deps they
  * were loaded for, so a stale result is never shown: while a newer load is
- * running, the state is 'loading'.
+ * running, the state is 'loading'. With `keepPrevious`, the last result stays
+ * on screen instead (for reloading after an edit without a flash).
  */
-export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): AsyncState<T> {
+export function useAsync<T>(
+  load: () => Promise<T>,
+  deps: DependencyList,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+): AsyncState<T> {
   const [result, setResult] = useState<{ deps: DependencyList; state: Settled<T> } | null>(null);
 
   useEffect(() => {
@@ -35,6 +40,9 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  if (!result || !sameDeps(result.deps, deps)) return { status: 'loading' };
+  if (!result) return { status: 'loading' };
+  if (!sameDeps(result.deps, deps) && !(keepPrevious && result.state.status === 'ready')) {
+    return { status: 'loading' };
+  }
   return result.state;
 }
