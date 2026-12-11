@@ -101,6 +101,31 @@ export interface Transaction {
   createdAt: IsoDateTime;
 }
 
+/** Which text a rule looks at: the cleaned-up merchant, or the bank's description as written. */
+export type RuleField = 'merchant' | 'description';
+export type TextMatch = 'contains' | 'startsWith' | 'endsWith';
+
+/** What a rule matches. Text ignores case and extra spaces; bounds are inclusive. */
+export interface RuleCriteria {
+  field: RuleField;
+  match: TextMatch;
+  text: string;
+  /** Compared with the amount's size, ignoring sign: "under $100" means either direction. */
+  minAmount: Minor | null;
+  maxAmount: Minor | null;
+  fromDate: IsoDate | null;
+  toDate: IsoDate | null;
+}
+
+/** Files matching transactions under a sub-category, at import and when you choose to apply it. */
+export interface Rule extends RuleCriteria {
+  id: Id;
+  householdId: Id;
+  subcategoryId: Id;
+  /** When it was created or last edited. When two rules match, the newest wins. */
+  savedAt: IsoDateTime;
+}
+
 export interface Import {
   id: Id;
   householdId: Id;

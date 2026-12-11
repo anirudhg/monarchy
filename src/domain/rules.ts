@@ -1,0 +1,234 @@
+import type { CategorySource, Id, Rule, RuleCriteria, Transaction } from './model';
+
+/**
+ * Rules: matching, which rule wins, and what saving or editing one would
+ * change. Pure: the UI shows these summaries and storage applies the changes.
+ * Design: docs/decisions/0011-rules.md.
+ */
+
+/** The parts of a transaction rules look at. */
+export type RuleTarget = Pick<
+  Transaction,
+  'id' | 'merchant' | 'description' | 'amount' | 'date' | 'subcategoryId' | 'categorySource'
+>;
+
+/** A transaction's new category. */
+export interface CategoryChange {
+  transactionId: Id;
+  subcategoryId: Id | null;
+  source: CategorySource | null;
+}
+
+/** What to do with past matches you didn't file by hand, and those you did. */
+export type ApplyChoice = 'all' | 'allButHandFiled' | 'none';
+
+/** Another rule that matches some of the same transactions but files them elsewhere. */
+export interface Clash {
+  rule: Rule;
+  count: number;
+}
+
+export const MAX_RULE_TEXT_LENGTH = 100;
+
+function normalize(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** Why these criteria can't be saved, or null if they can. */
+export function checkCriteria(c: RuleCriteria): string | null {
+  const text = normalize(c.text);
+  if (!text) return 'Enter the text to match.';
+  if (text.length > MAX_RULE_TEXT_LENGTH) {
+    return `Keep the text to ${String(MAX_RULE_TEXT_LENGTH)} characters or fewer.`;
+  }
+  if ((c.minAmount !== null && c.minAmount < 0) || (c.maxAmount !== null && c.maxAmount < 0)) {
+    return 'Enter amounts without a minus sign.';
+  }
+  if (c.minAmount !== null && c.maxAmount !== null && c.minAmount > c.maxAmount) {
+    return 'The lowest amount is more than the highest.';
+  }
+  if (c.fromDate !== null && c.toDate !== null && c.fromDate > c.toDate) {
+    return 'The start date is after the end date.';
+  }
+  return null;
+}
+
+export function matches(
+  c: RuleCriteria,
+  t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
+): boolean {
+  const haystack = normalize(c.field === 'merchant' ? t.merchant : t.description);
+  const needle = normalize(c.text);
+  const textOk =
+    c.match === 'contains'
+      ? haystack.includes(needle)
+      : c.match === 'startsWith'
+        ? haystack.startsWith(needle)
+        : haystack.endsWith(needle);
+  if (!textOk) return false;
+  const size = Math.abs(t.amount);
+  if (c.minAmount !== null && size < c.minAmount) return false;
+  if (c.maxAmount !== null && size > c.maxAmount) return false;
+  if (c.fromDate !== null && t.date < c.fromDate) return false;
+  if (c.toDate !== null && t.date > c.toDate) return false;
+  return true;
+}
+
+function isNewer(a: Rule, b: Rule): boolean {
+  return a.savedAt === b.savedAt ? a.id > b.id : a.savedAt > b.savedAt;
+}
+
+/** The rule that files this transaction: the most recently saved one that matches. */
+export function newestMatch(
+  rules: readonly Rule[],
+  t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
+): Rule | undefined {
+  let best: Rule | undefined;
+  for (const r of rules) if (matches(r, t) && (!best || isNewer(r, best))) best = r;
+  return best;
+}
+
+function clashes(rule: Rule, others: readonly Rule[], candidates: readonly RuleTarget[]): Clash[] {
+  const counts = new Map<Id, Clash>();
+  const rivals = others.filter((o) => o.id !== rule.id && o.subcategoryId !== rule.subcategoryId);
+  for (const t of candidates) {
+    for (const o of rivals) {
+      if (!matches(o, t)) continue;
+      const clash = counts.get(o.id) ?? { rule: o, count: 0 };
+      clash.count++;
+      counts.set(o.id, clash);
+    }
+  }
+  return [...counts.values()];
+}
+
+/** Past matches not already in the rule's category, split by whether you filed them by hand. */
+function split(rule: Rule, candidates: readonly RuleTarget[]) {
+  const toMove: RuleTarget[] = [];
+  const handFiled: RuleTarget[] = [];
+  for (const t of candidates) {
+    if (t.subcategoryId === rule.subcategoryId) continue;
+    (t.categorySource === 'user' ? handFiled : toMove).push(t);
+  }
+  return { toMove, handFiled };
+}
+
+const ids = (ts: readonly RuleTarget[]) => ts.map((t) => t.id);
+
+export interface NewRuleSummary {
+  /** Matches filed some other way (or not at all) that would move to the rule's category. */
+  toMove: Id[];
+  /** Matches you filed by hand into another category. */
+  handFiled: Id[];
+  clashes: Clash[];
+}
+
+/** What saving a new rule could change, for the summary shown before you confirm. */
+export function summarizeNewRule(
+  rule: Rule,
+  transactions: readonly RuleTarget[],
+  otherRules: readonly Rule[],
+): NewRuleSummary {
+  const { toMove, handFiled } = split(
+    rule,
+    transactions.filter((t) => matches(rule, t)),
+  );
+  return {
+    toMove: ids(toMove),
+    handFiled: ids(handFiled),
+    clashes: clashes(rule, otherRules, [...toMove, ...handFiled]),
+  };
+}
+
+function fileUnder(rule: Rule, transactionIds: readonly Id[]): CategoryChange[] {
+  return transactionIds.map((transactionId) => ({
+    transactionId,
+    subcategoryId: rule.subcategoryId,
+    source: 'rule',
+  }));
+}
+
+function chosen(group: { toMove: Id[]; handFiled: Id[] }, choice: ApplyChoice): Id[] {
+  if (choice === 'none') return [];
+  return choice === 'all' ? [...group.toMove, ...group.handFiled] : group.toMove;
+}
+
+export function newRuleChanges(
+  rule: Rule,
+  summary: NewRuleSummary,
+  choice: ApplyChoice,
+): CategoryChange[] {
+  return fileUnder(rule, chosen(summary, choice));
+}
+
+export interface RuleEditSummary {
+  /**
+   * Filed by the old version (still in its category) and still matching: they
+   * move to the new category. Empty when the category didn't change.
+   */
+  moving: Id[];
+  /** Filed by the old version but no longer matching, with where they'd go if re-filed. */
+  noLongerMatch: CategoryChange[];
+  /** Matching only now (or filed some other way): the same choice as a new rule. */
+  newlyMatch: { toMove: Id[]; handFiled: Id[] };
+  clashes: Clash[];
+}
+
+/**
+ * What editing a rule could change. Transactions don't record which rule filed
+ * them, so the old version's matches still in its category count as its own.
+ */
+export function summarizeEdit(
+  before: Rule,
+  after: Rule,
+  transactions: readonly RuleTarget[],
+  otherRules: readonly Rule[],
+): RuleEditSummary {
+  const others = otherRules.filter((r) => r.id !== after.id);
+  const moving: RuleTarget[] = [];
+  const noLongerMatch: CategoryChange[] = [];
+  const fresh: RuleTarget[] = [];
+  for (const t of transactions) {
+    const own = t.subcategoryId === before.subcategoryId && matches(before, t);
+    const matchesNow = matches(after, t);
+    if (own && matchesNow) {
+      if (after.subcategoryId !== before.subcategoryId) moving.push(t);
+    } else if (own) {
+      const next = newestMatch(others, t);
+      noLongerMatch.push({
+        transactionId: t.id,
+        subcategoryId: next?.subcategoryId ?? null,
+        source: next ? 'rule' : null,
+      });
+    } else if (matchesNow) {
+      fresh.push(t);
+    }
+  }
+  const newlyMatch = split(after, fresh);
+  return {
+    moving: ids(moving),
+    noLongerMatch,
+    newlyMatch: { toMove: ids(newlyMatch.toMove), handFiled: ids(newlyMatch.handFiled) },
+    clashes: clashes(after, others, [...moving, ...newlyMatch.toMove, ...newlyMatch.handFiled]),
+  };
+}
+
+export interface EditChoices {
+  /** Move the old version's matches to the new category. */
+  move: boolean;
+  /** Re-file the ones that no longer match (default: keep their category). */
+  refile: boolean;
+  newlyMatch: ApplyChoice;
+}
+
+export function editChanges(
+  after: Rule,
+  summary: RuleEditSummary,
+  choices: EditChoices,
+): CategoryChange[] {
+  return [
+    ...(choices.move ? fileUnder(after, summary.moving) : []),
+    ...(choices.refile ? summary.noLongerMatch : []),
+    ...fileUnder(after, chosen(summary.newlyMatch, choices.newlyMatch)),
+  ];
+}
