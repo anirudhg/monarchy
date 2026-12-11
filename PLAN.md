@@ -59,6 +59,10 @@ Spec: see `docs/requirements.md`.
 - [ ] Settings: flag toggles, AI on/off, API key. Turning AI on asks, with a count, whether to apply it
       to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
+- [ ] Offer AI once, right after the first import: "Let AI file these 46? Only merchant names are
+      sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
+      quiet line on the transactions list ("38 uncategorized · Let AI file them") and the switch in
+      Settings.
 
 ## Milestone 4: paycheck breakdown (spec v1.2)
 
