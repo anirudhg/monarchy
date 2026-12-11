@@ -8,6 +8,7 @@ import {
   newestMatch,
   newRuleChanges,
   summarizeEdit,
+  suggestRule,
   summarizeNewRule,
   type RuleTarget,
 } from './rules';
@@ -251,5 +252,33 @@ describe('performance', () => {
     const started = performance.now();
     summarizeNewRule(rule('new', 'store', 'shopping'), transactions, rules);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('suggestRule', () => {
+  it('suggests the merchant for ordinary spending', () => {
+    expect(suggestRule(txn('t1', 'Blue Bottle Coffee'), 'expense')).toEqual(
+      criteria('Blue Bottle Coffee'),
+    );
+  });
+
+  it('suggests the start of the description, before any numbers, for transfers', () => {
+    const payment = txn('t1', 'Payment To Chase Card', null, null, {
+      description: 'Payment to Chase card ending in 1234 12/01',
+    });
+    expect(suggestRule(payment, 'transfer')).toEqual(
+      criteria('Payment to Chase card ending in', { field: 'description', match: 'startsWith' }),
+    );
+    const thanks = txn('t2', 'Payment Thank You', null, null, {
+      description: 'Payment Thank You - Web',
+    });
+    expect(suggestRule(thanks, 'transfer')).toEqual(
+      criteria('Payment Thank You - Web', { field: 'description', match: 'startsWith' }),
+    );
+  });
+
+  it('falls back to the whole description when it starts with a number', () => {
+    const odd = txn('t1', 'X', null, null, { description: '1234 TRANSFER' });
+    expect(suggestRule(odd, 'transfer').text).toBe('1234 TRANSFER');
   });
 });

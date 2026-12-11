@@ -1,4 +1,4 @@
-import type { CategorySource, Id, Rule, RuleCriteria, Transaction } from './model';
+import type { CategoryKind, CategorySource, Id, Rule, RuleCriteria, Transaction } from './model';
 
 /**
  * Rules: matching, which rule wins, and what saving or editing one would
@@ -231,4 +231,27 @@ export function editChanges(
     ...(choices.refile ? summary.noLongerMatch : []),
     ...fileUnder(after, chosen(summary.newlyMatch, choices.newlyMatch)),
   ];
+}
+
+/**
+ * The rule offered after you file a transaction by hand. Moves between your
+ * own accounts match the start of the bank's description, before any card
+ * number or date ("Payment to Chase card ending in"); anything else matches
+ * the merchant.
+ */
+export function suggestRule(
+  t: Pick<RuleTarget, 'merchant' | 'description'>,
+  kind: CategoryKind,
+): RuleCriteria {
+  const base = { minAmount: null, maxAmount: null, fromDate: null, toDate: null };
+  if (kind !== 'transfer')
+    return { ...base, field: 'merchant', match: 'contains', text: t.merchant };
+  const description = t.description.trim().replace(/\s+/g, ' ');
+  const beforeNumbers = description.replace(/\s*[#*]?\d.*$/, '').trim();
+  return {
+    ...base,
+    field: 'description',
+    match: 'startsWith',
+    text: beforeNumbers || description,
+  };
 }
