@@ -14,10 +14,12 @@ simple.
 1. **Import runs once per new transaction:** your rules, then AI if on, then the bank's category
    (a fixed table inside the app, never shown), else uncategorized. Existing transactions are never
    re-filed by an import.
-2. **A rule** matches the cleaned merchant or the bank's description with contains, starts with or
-   ends with (ignoring case and extra spaces), plus an optional amount range (by size, ignoring
-   sign) and date range. There are no default rules and no built-in card-payment detection: the app
-   only suggests rules.
+2. **A rule** matches the cleaned merchant with contains, starts with or ends with (ignoring case
+   and extra spaces), plus an optional amount range (by size, ignoring sign) and date range. The
+   merchant cleanup already drops card and account numbers ("Payment to Chase Card Ending in"). The
+   engine can also match the bank's description, but the app doesn't offer it or show the
+   description for now; it comes back if the merchant misses real cases. There are no default rules
+   and no built-in card-payment detection: the app only suggests rules.
 3. **Newest wins:** when two rules match, the most recently saved wins; saving an edit makes a rule
    the newest. Before saving, the summary warns when past matches also fit another rule that would
    file them differently, with a count per rule.

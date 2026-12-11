@@ -268,29 +268,22 @@ describe('performance', () => {
 });
 
 describe('suggestRule', () => {
-  it('suggests the merchant for ordinary spending', () => {
+  it('suggests “merchant contains” for ordinary spending', () => {
     expect(suggestRule(txn('t1', 'Blue Bottle Coffee'), 'expense')).toEqual(
       criteria('Blue Bottle Coffee'),
     );
   });
 
-  it('suggests the start of the description, before any numbers, for transfers', () => {
-    const payment = txn('t1', 'Payment To Chase Card', null, null, {
-      description: 'Payment to Chase card ending in 1234 12/01',
-    });
-    expect(suggestRule(payment, 'transfer')).toEqual(
-      criteria('Payment to Chase card ending in', { field: 'description', match: 'startsWith' }),
+  it('suggests the start of the merchant, before any word with a number, for transfers', () => {
+    const suggest = (merchant: string) => suggestRule(txn('t1', merchant), 'transfer');
+    expect(suggest('Payment to Chase Card Ending in')).toEqual(
+      criteria('Payment to Chase Card Ending in', { match: 'startsWith' }),
     );
-    const thanks = txn('t2', 'Payment Thank You', null, null, {
-      description: 'Payment Thank You - Web',
-    });
-    expect(suggestRule(thanks, 'transfer')).toEqual(
-      criteria('Payment Thank You - Web', { field: 'description', match: 'startsWith' }),
-    );
+    expect(suggest('Amex Epayment ACH Pmt W1234').text).toBe('Amex Epayment ACH Pmt');
+    expect(suggest('Online Transfer to Sav ...4321').text).toBe('Online Transfer to Sav');
   });
 
-  it('falls back to the whole description when it starts with a number', () => {
-    const odd = txn('t1', 'X', null, null, { description: '1234 TRANSFER' });
-    expect(suggestRule(odd, 'transfer').text).toBe('1234 TRANSFER');
+  it('falls back to the whole merchant when it starts with a number', () => {
+    expect(suggestRule(txn('t1', '1234 Transfer'), 'transfer').text).toBe('1234 Transfer');
   });
 });

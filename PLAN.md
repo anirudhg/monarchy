@@ -42,11 +42,11 @@ Spec: see `docs/requirements.md`.
       "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the
       rule's old and new versions (old matches still in the old category count as the rule's own);
-      transactions store no rule id. Rules can match the bank's description text, not just the cleaned
-      merchant, with contains, starts with or ends with (case-insensitive), so "starts with Payment to
-      Chase card ending in" catches every card number. No default rules: import-time card-payment
-      detection is removed, and when you file a card payment or transfer by hand, the "Make a rule from
-      this?" prompt suggests a description rule that you save as a normal rule. When two rules match,
+      transactions store no rule id. Rules match the cleaned merchant with contains, starts with or ends
+      with (case-insensitive); the cleanup drops card numbers, so "starts with Payment to Chase Card
+      Ending in" catches every card. No default rules: import-time card-payment detection is removed,
+      and when you file a card payment or transfer by hand, the "Make a rule from this?" prompt
+      suggests a "starts with" rule that you save as a normal rule. When two rules match,
       the most recently saved wins (saving an edit makes a rule the newest). Before saving, if past
       matches also fit another rule that files them differently, warn with counts per rule and confirm.
       Decision 0011. Rules live under Categories → Rules.
@@ -91,6 +91,8 @@ Future improvements, not scheduled.
   counts to a server to learn usage patterns. Breaks "nothing leaves the device" (decision 0001) and
   needs a server, a CSP change and a decision record with explicit sign-off before any work. Counts
   only (never merchants, amounts or dates), off by default, opt-in per person, viewable before sending.
+- Matching the bank's description in rules, and showing it on the transaction sheet (both hidden for
+  now; the engine supports it). Bring back if the cleaned merchant misses real cases.
 - Overhaul filing a transaction (prototype UX today): tapping anywhere on a row is surprising and
   not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
   search, recent picks, and a clearer affordance.

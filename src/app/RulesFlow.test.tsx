@@ -41,7 +41,8 @@ describe('rules', () => {
     // File one Trader Joe's and make a rule: it offers to file the other one too.
     const [traderJoes] = await screen.findAllByRole('button', { name: /^Trader Joe's/ });
     if (traderJoes) await user.click(traderJoes);
-    expect(within(sheet()).getByText(/TRADER JOE'S #123/)).toBeVisible();
+    // Only the merchant is shown, not the bank's description or category.
+    expect(within(sheet()).queryByText(/TRADER JOE'S #123/)).not.toBeInTheDocument();
     expect(within(sheet()).queryByText(/Bank category/)).not.toBeInTheDocument();
     await user.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
     await fileFirst(user, /^Trader Joe's/, 'Groceries');
@@ -56,11 +57,11 @@ describe('rules', () => {
       expect(screen.getAllByRole('button', { name: /Trader Joe's.*Groceries/ })).toHaveLength(2);
     });
 
-    // A card payment suggests matching the start of the bank's description.
+    // A card payment suggests matching the start of the merchant.
     await fileFirst(user, /^Automatic Payment/, 'Account Transfer');
     expect(
       within(sheet()).getByText(
-        'Description starts with “AUTOMATIC PAYMENT - THANK” → Account Transfer',
+        'Merchant starts with “Automatic Payment - Thank” → Account Transfer',
       ),
     ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Not now' }));

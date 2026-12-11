@@ -245,24 +245,21 @@ export function editChanges(
 }
 
 /**
- * The rule offered after you file a transaction by hand. Moves between your
- * own accounts match the start of the bank's description, before any card
- * number or date ("Payment to Chase card ending in"); anything else matches
- * the merchant.
+ * The rule offered after you file a transaction by hand: "merchant contains"
+ * the merchant. For moves between your own accounts, "starts with" the
+ * merchant up to any word with a number in it, so it covers every card or
+ * account number ("Payment to Chase Card Ending in").
  */
-export function suggestRule(
-  t: Pick<RuleTarget, 'merchant' | 'description'>,
-  kind: CategoryKind,
-): RuleCriteria {
-  const base = { minAmount: null, maxAmount: null, fromDate: null, toDate: null };
-  if (kind !== 'transfer')
-    return { ...base, field: 'merchant', match: 'contains', text: t.merchant };
-  const description = t.description.trim().replace(/\s+/g, ' ');
-  const beforeNumbers = description.replace(/\s*[#*]?\d.*$/, '').trim();
-  return {
-    ...base,
-    field: 'description',
-    match: 'startsWith',
-    text: beforeNumbers || description,
-  };
+export function suggestRule(t: Pick<RuleTarget, 'merchant'>, kind: CategoryKind): RuleCriteria {
+  const base = {
+    field: 'merchant',
+    minAmount: null,
+    maxAmount: null,
+    fromDate: null,
+    toDate: null,
+  } as const;
+  const merchant = t.merchant.trim().replace(/\s+/g, ' ');
+  if (kind !== 'transfer') return { ...base, match: 'contains', text: merchant };
+  const beforeNumbers = merchant.replace(/\s*\S*\d.*$/, '').trim();
+  return { ...base, match: 'startsWith', text: beforeNumbers || merchant };
 }

@@ -1,6 +1,6 @@
 import { useState, type SyntheticEvent } from 'react';
 import type { CategoryTree } from '../domain/categories';
-import type { Household, Id, Rule, RuleCriteria, RuleField, TextMatch } from '../domain/model';
+import type { Household, Id, Rule, RuleCriteria, TextMatch } from '../domain/model';
 import { formatMoney, parseAmount, type Minor } from '../domain/money';
 import {
   checkCriteria,
@@ -62,7 +62,9 @@ function parseOptionalAmount(text: string, currency: string): Minor | null | 'in
 export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) {
   const initial = task.kind === 'edit' ? task.rule : task.draft;
   const currency = household.currency;
-  const [field, setField] = useState<RuleField>(initial.field);
+  // New rules match the merchant. The engine can also match the bank's description,
+  // which isn't offered for now (PLAN.md backlog); an older rule keeps its field.
+  const field = initial.field;
   const [match, setMatch] = useState<TextMatch>(initial.match);
   const [text, setText] = useState(initial.text);
   const [minText, setMinText] = useState(amountInput(initial.minAmount, currency));
@@ -347,25 +349,9 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   return (
     <Sheet title={title} onClose={close}>
       <form onSubmit={(e) => void next(e)}>
-        <div className="field-row">
+        <div className="field-row rule-text-row">
           <label className="field">
-            <span className="muted small">Look at</span>
-            <select
-              value={field}
-              onChange={(e) => {
-                // The options are exactly the RuleField values.
-                setField(e.target.value as RuleField);
-              }}
-            >
-              {Object.entries(FIELD_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span className="muted small">How</span>
+            <span className="muted small">{FIELD_LABEL[field]}</span>
             <select
               value={match}
               onChange={(e) => {
@@ -380,17 +366,17 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
               ))}
             </select>
           </label>
+          <label className="field">
+            <span className="muted small">Text</span>
+            <input
+              value={text}
+              autoComplete="off"
+              onChange={(e) => {
+                setText(e.target.value);
+              }}
+            />
+          </label>
         </div>
-        <label className="field">
-          <span className="muted small">Text</span>
-          <input
-            value={text}
-            autoComplete="off"
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
-          />
-        </label>
         <details className="rule-ranges" open={hasRanges}>
           <summary>Amount or dates (optional)</summary>
           <div className="field-row">
