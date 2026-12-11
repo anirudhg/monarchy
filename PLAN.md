@@ -33,6 +33,9 @@ Spec: see `docs/requirements.md`.
 - [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete.
       Deleting leaves its transactions uncategorized unless you pick one sub-category to file them under.
       Duplicate names are refused (unique within their level, ignoring case).
+- [ ] One "Account Transfer" sub-category for every move between your own accounts (card payments
+      included), so it nets to about zero. Replaces "Transfer" and "Credit Card Payment": a migration
+      moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
 - [ ] Bank category → sub-category mapping
 - [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
       matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
@@ -66,6 +69,8 @@ Spec: see `docs/requirements.md`.
 ## Milestone 6: gentle flags
 
 - [ ] Double charges · free trial → paid · upcoming annual charges · category drift · untagged large one-offs
+- [ ] Account transfers don't net to zero over a period (a statement not uploaded yet, or a mis-filed
+      transaction), shown calmly with the leftover amount
 
 ## Backlog
 
