@@ -65,9 +65,12 @@ Spec: see `docs/requirements.md`.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
       up to about 50 past filings as examples). What's sent is listed once, in the README.
       The answer is one sub-category or "unsure" (unsure stays uncategorized); the bank's category
-      is a hint; each merchant is asked once and the answer reused (AI accuracy doc).
-- [ ] One-line definitions with examples for every sub-category ("Groceries: supermarkets,
-      Costco"), sent with each request. Claude drafts them; the user reviews and edits.
+      is a hint; each merchant is asked once and the answer reused (AI accuracy doc). Your past
+      filings override the built-in definitions: when an example conflicts with one, AI follows
+      the example.
+- [x] One-line definitions with examples for every built-in sub-category, to send with each
+      request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
+      every household; sub-categories you make go to AI by name only.
 - [ ] Accuracy check in Settings, not the main flow: AI files transactions already filed by you,
       without changing them, and shows how often it agreed and said unsure, against the target
       (keep 9 in 10 picks, unsure under 1 in 5). Start with the cheapest model; offer a stronger one
