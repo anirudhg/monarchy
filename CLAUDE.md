@@ -37,8 +37,9 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   gitignored outside `fixtures/` directories.
 - Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
 - Pin GitHub Actions to commit SHAs.
-- **AI privacy exception (decision 0008):** only `{ merchant, bankCategory }` may ever be sent, through
-  one module, with every safeguard in 0008. Nothing else goes off the device.
+- **AI privacy exception (decisions 0008, 0012):** only what the README's "What AI sees" lists may ever
+  be sent, through one module, with every safeguard in 0008 and 0012. Nothing else goes off the device.
+  Adding to that list needs a decision record and explicit user sign-off.
 - **Shared origin (decision 0009):** never publish another GitHub Pages site from this account.
 - **Household scoping:** every record has `householdId`, and every query filters on it.
 

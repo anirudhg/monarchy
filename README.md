@@ -8,6 +8,19 @@ A private personal finance tracker that runs entirely on your device.
 - **Updates only when you tap "Update".**
 - Imports CSV/OFX statement exports. _(in progress)_
 
+## What AI sees
+
+AI filing is optional and off by default. When it's on, the app sends only this to the Anthropic
+API, using your own API key:
+
+- **Sent:** each new merchant name, with the bank's category for it; up to about 50 of your
+  filed merchants with their sub-categories, as examples; the category list with its definitions.
+- **Never sent:** amounts, dates, raw bank descriptions, accounts, notes, or anything else.
+
+This is the one list. Adding anything to it needs a decision record and sign-off first
+(decisions [0008](docs/decisions/0008-ai-categorization-privacy-exception.md) and
+[0012](docs/decisions/0012-ai-past-filings-as-examples.md)).
+
 Live app: https://anirudhg.github.io/monarchy/
 
 ## Development

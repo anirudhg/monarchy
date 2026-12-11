@@ -58,7 +58,8 @@ Spec: see `docs/requirements.md`.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key. Turning AI on asks, with a count, whether to apply it
       to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
-- [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
+- [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
+      up to about 50 past filings as examples). What's sent is listed once, in the README.
 - [ ] Offer AI once, right after the first import: "Let AI file these 46? Only merchant names are
       sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
       quiet line on the transactions list ("38 uncategorized · Let AI file them") and the switch in
@@ -114,7 +115,7 @@ Future improvements, not scheduled.
 - Revisit rule clashes ("newest saved rule wins, warn and confirm") after using it for a while:
   check it's predictable in practice.
 - AI-suggested rules from patterns in descriptions and amounts (e.g. "these 12 look like your
-  rent"). Sending descriptions or amounts goes beyond decision 0008's `{ merchant, bankCategory }`, so
+  rent"). Sending descriptions or amounts goes beyond the README's "What AI sees" list, so
   either find the patterns on the device or write a new decision record with explicit sign-off first.
 - RSU vests: taxes withheld in shares (never reach the bank)
 - Bank sync

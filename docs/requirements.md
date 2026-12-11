@@ -17,9 +17,11 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 ## Privacy
 
 - P1. No financial data goes over the internet or into any server database. Everything lives on the device.
-- P2. **The one exception:** optional AI categorization may send _only the merchant name and the
-  bank's category_ to the Anthropic API. Off by default. See
-  [decision 0008](decisions/0008-ai-categorization-privacy-exception.md).
+- P2. **The one exception:** optional AI categorization may send _only what the README's
+  [What AI sees](../README.md#what-ai-sees) lists_ (merchant names, the bank's category, and past
+  filings as examples) to the Anthropic API. Off by default. See decisions
+  [0008](decisions/0008-ai-categorization-privacy-exception.md) and
+  [0012](decisions/0012-ai-past-filings-as-examples.md).
 - P3. Backups are out of scope for now. Losing data with a lost phone is accepted.
 - P4. The app's address is shared with any other GitHub Pages site on the account. See
   [decision 0009](decisions/0009-shared-github-pages-origin.md).

@@ -1,6 +1,7 @@
 # 0008. Privacy exception: optional AI categorization via the Anthropic API
 
 **Status:** Accepted (2026-12-09), product decision by Ani. Implementation is planned for milestone 3.
+Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent as examples.
 
 ## ⚠️ What this changes
 
