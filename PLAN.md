@@ -102,7 +102,15 @@ Future improvements, not scheduled.
   now; the engine supports it). Bring back if the cleaned merchant misses real cases.
 - Overhaul filing a transaction (prototype UX today): tapping anywhere on a row is surprising and
   not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
-  search, recent picks, and a clearer affordance.
+  search, recent picks, and a clearer affordance. Ideas in the categories doc: guesses first,
+  on-device search by related words, "+ New" from search, reports rolled up by category.
+- Picker search: start with on-device word lists per sub-category, then decide whether true
+  semantic search is worth it (it means sending typed text to the AI, needing a new decision record,
+  or shipping a large model). The goal is no scrolling: the guesses or search should find it. Log
+  on-device counts only, never the typed text: picks from guesses, from search, from scrolling after a
+  search (search missed), and from scrolling without searching (guesses missed); searches with no
+  pick; and the rank of the result picked. After a few weeks of use, interview the user with those
+  counts before deciding.
 - Revisit rule clashes ("newest saved rule wins, warn and confirm") after using it for a while:
   check it's predictable in practice.
 - AI-suggested rules from patterns in descriptions and amounts (e.g. "these 12 look like your
