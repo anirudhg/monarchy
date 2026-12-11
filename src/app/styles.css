@@ -429,3 +429,84 @@ select {
   color: var(--fg);
   font-weight: 600;
 }
+
+/* Rules */
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.75rem;
+}
+
+.field-row .field,
+.field-row input {
+  min-width: 0;
+}
+
+.rule-ranges {
+  margin: 0.5rem 0;
+}
+
+.rule-ranges summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+.choices {
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.rule-list li {
+  border-bottom: 1px solid var(--surface);
+}
+
+.rule-list .row-button {
+  padding: 0.5rem 0;
+}
+
+.rule-list .row-button > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.link-button.danger {
+  display: block;
+  min-height: 44px;
+  margin-top: 0.5rem;
+}
+
+.usage {
+  margin-top: 1.5rem;
+}
+
+.usage summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+.usage dl {
+  margin: 0;
+}
+
+.usage-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--surface);
+}
+
+.usage-row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

@@ -83,6 +83,7 @@ describe('managing categories', () => {
     await user.click(await screen.findByRole('button', { name: /Blue Bottle Coffee/ }));
     await choose(user, 'Category', 'Coffee & Tea');
     await user.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    await user.click(await within(sheet()).findByRole('button', { name: 'Not now' }));
     expect(
       await screen.findByRole('button', { name: /Blue Bottle Coffee.*Coffee & Tea/ }),
     ).toBeInTheDocument();

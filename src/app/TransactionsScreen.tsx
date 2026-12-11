@@ -4,6 +4,7 @@ import { formatMoney } from '../domain/money';
 import { monthOf } from '../import/dates';
 import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
+import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { formatDate, formatMonth } from './format';
@@ -25,23 +26,24 @@ export function TransactionsScreen({ db, household, dataVersion }: Props) {
   const [version, setVersion] = useState(0);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree] = await Promise.all([
+      const [transactions, accounts, tree, rules] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
+        listRules(db, household.id),
       ]);
       const accountName = new Map(accounts.map((a) => [a.id, a.name]));
       const subcategoryName = new Map(
         tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
       );
-      return { transactions, accountName, subcategoryName, tree };
+      return { transactions, accountName, subcategoryName, tree, rules };
     },
     [db, household.id, dataVersion, version],
     { keepPrevious: true },
   );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accountName, subcategoryName, tree } = data.value;
+  const { transactions, accountName, subcategoryName, tree, rules } = data.value;
 
   if (transactions.length === 0) {
     return (
@@ -111,6 +113,7 @@ export function TransactionsScreen({ db, household, dataVersion }: Props) {
           db={db}
           household={household}
           tree={tree}
+          rules={rules}
           transaction={editing}
           accountName={accountName.get(editing.accountId) ?? 'Account'}
           onClose={(changed) => {
