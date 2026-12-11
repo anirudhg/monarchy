@@ -120,6 +120,9 @@ Future improvements, not scheduled.
   not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
   search, recent picks, and a clearer affordance. Ideas in the categories doc: guesses first,
   on-device search by related words, "+ New" from search, reports rolled up by category.
+- Overhaul the Categories page: too many taps today. Make it a list you type into directly (rename
+  in place, a new line adds one) instead of opening sheets, and let sub-categories move to another
+  category.
 - Picker search: start with on-device word lists per sub-category, then decide whether true
   semantic search is worth it (it means sending typed text to the AI, needing a new decision record,
   or shipping a large model). The goal is no scrolling: the guesses or search should find it. Log
