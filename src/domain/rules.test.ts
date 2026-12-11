@@ -3,10 +3,12 @@ import type { CategorySource, Rule, RuleCriteria } from './model';
 import { minor } from './money';
 import {
   checkCriteria,
+  defaultChoice,
   editChanges,
   matches,
   newestMatch,
   newRuleChanges,
+  offersAllButHandFiled,
   summarizeEdit,
   suggestRule,
   summarizeNewRule,
@@ -168,6 +170,16 @@ describe('summarizeNewRule', () => {
     expect(newRuleChanges(amazon, summary, 'all')).toEqual([filed('t1'), filed('t2'), filed('t3')]);
     expect(newRuleChanges(amazon, summary, 'allButHandFiled')).toEqual([filed('t1'), filed('t2')]);
     expect(newRuleChanges(amazon, summary, 'none')).toEqual([]);
+  });
+});
+
+describe('defaultChoice', () => {
+  it('never pre-selects overwriting what you filed by hand', () => {
+    expect(defaultChoice({ toMove: ['a'], handFiled: [] })).toBe('all');
+    expect(defaultChoice({ toMove: ['a'], handFiled: ['b'] })).toBe('allButHandFiled');
+    expect(defaultChoice({ toMove: [], handFiled: ['b'] })).toBe('none');
+    expect(offersAllButHandFiled({ toMove: [], handFiled: ['b'] })).toBe(false);
+    expect(offersAllButHandFiled({ toMove: ['a'], handFiled: ['b'] })).toBe(true);
   });
 });
 

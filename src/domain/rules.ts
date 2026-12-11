@@ -148,6 +148,17 @@ function fileUnder(rule: Rule, transactionIds: readonly Id[]): CategoryChange[] 
   }));
 }
 
+/** Whether "all but hand-filed" is a real third option: some, but not all, were filed by hand. */
+export function offersAllButHandFiled(group: { toMove: Id[]; handFiled: Id[] }): boolean {
+  return group.handFiled.length > 0 && group.toMove.length > 0;
+}
+
+/** The choice selected at first: never overwrite what you filed by hand unless you say so. */
+export function defaultChoice(group: { toMove: Id[]; handFiled: Id[] }): ApplyChoice {
+  if (group.handFiled.length === 0) return 'all';
+  return group.toMove.length > 0 ? 'allButHandFiled' : 'none';
+}
+
 function chosen(group: { toMove: Id[]; handFiled: Id[] }, choice: ApplyChoice): Id[] {
   if (choice === 'none') return [];
   return choice === 'all' ? [...group.toMove, ...group.handFiled] : group.toMove;

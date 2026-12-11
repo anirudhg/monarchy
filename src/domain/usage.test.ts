@@ -18,6 +18,13 @@ describe('usageForNewRule', () => {
     });
   });
 
+  it('doesn’t count “all but hand-filed” as offered when every match was filed by hand', () => {
+    expect(usageForNewRule({ ...empty, handFiled: ['b'] }, 'none')).toEqual({
+      'rule.created': 1,
+      'rule.choice.none': 1,
+    });
+  });
+
   it('counts no choice when nothing matched', () => {
     expect(usageForNewRule(empty, 'all')).toEqual({ 'rule.created': 1 });
   });

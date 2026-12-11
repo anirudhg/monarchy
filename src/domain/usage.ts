@@ -1,4 +1,10 @@
-import type { ApplyChoice, EditChoices, NewRuleSummary, RuleEditSummary } from './rules';
+import {
+  offersAllButHandFiled,
+  type ApplyChoice,
+  type EditChoices,
+  type NewRuleSummary,
+  type RuleEditSummary,
+} from './rules';
 
 /**
  * On-device usage counts, to learn whether the rule options earn their place
@@ -41,11 +47,11 @@ export const USAGE_LABELS: readonly (readonly [UsageEvent, string])[] = [
   ['rulePrompt.accepted', '“Make a rule?” accepted'],
 ];
 
-function choiceCounts(group: { toMove: unknown[]; handFiled: unknown[] }, choice: ApplyChoice) {
+function choiceCounts(group: { toMove: string[]; handFiled: string[] }, choice: ApplyChoice) {
   const counts: UsageCounts = {};
   if (group.toMove.length + group.handFiled.length === 0) return counts;
   counts[`rule.choice.${choice}`] = 1;
-  if (group.handFiled.length > 0) counts['rule.handFiledOffered'] = 1;
+  if (offersAllButHandFiled(group)) counts['rule.handFiledOffered'] = 1;
   return counts;
 }
 
