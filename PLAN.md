@@ -60,6 +60,17 @@ Spec: see `docs/requirements.md`.
       to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
       up to about 50 past filings as examples). What's sent is listed once, in the README.
+      The answer is one sub-category or "unsure" (unsure stays uncategorized); the bank's category
+      is a hint; each merchant is asked once and the answer reused (AI accuracy doc).
+- [ ] One-line definitions with examples for every sub-category ("Groceries: supermarkets,
+      Costco"), sent with each request. Claude drafts them; the user reviews and edits.
+- [ ] Accuracy check in Settings, not the main flow: AI files transactions already filed by you,
+      without changing them, and shows how often it agreed and said unsure, against the target
+      (keep 9 in 10 picks, unsure under 1 in 5). Start with the cheapest model; offer a stronger one
+      only if it misses, and only with the user's OK. Usage counts add AI picks changed and unsure.
+- [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
+      Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
+      once renames every transaction with the same bank text.
 - [ ] Offer AI once, right after the first import: "Let AI file these 46? Only merchant names are
       sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
       quiet line on the transactions list ("38 uncategorized · Let AI file them") and the switch in
