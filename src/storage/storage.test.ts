@@ -67,6 +67,7 @@ describe('openMonarchyDb', () => {
         'imports',
         'meta',
         'rules',
+        'settings',
         'subcategories',
         'transactions',
         'usage',

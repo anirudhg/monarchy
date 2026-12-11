@@ -66,16 +66,19 @@ describe('rules', () => {
     ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Not now' }));
 
-    // The rule is listed, with usage counts.
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
-    const rule = await screen.findByRole('button', { name: /Merchant contains “Trader Joe's”/ });
-    await user.click(screen.getByText('Usage counts'));
+    // Usage counts, in Settings.
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByText('Usage counts'));
     const count = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
     expect(count('Rules created')).toBe('1');
     expect(count('“Make a rule?” asked')).toBe('2');
     expect(count('“Make a rule?” accepted')).toBe('1');
     expect(count('Applied to all past matches')).toBe('1');
+
+    // The rule is listed.
+    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    const rule = await screen.findByRole('button', { name: /Merchant contains “Trader Joe's”/ });
 
     // Edit it to another category: what it filed moves along, once confirmed.
     await user.click(rule);

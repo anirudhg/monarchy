@@ -58,10 +58,13 @@ Spec: see `docs/requirements.md`.
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
       hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
       version's matches moved with it or no longer matched. Counts only, no merchants or amounts.
-      Stored in IndexedDB, never sent anywhere. Shown under Rules for now; moves to Settings when it exists.
+      Stored in IndexedDB, never sent anywhere. Shown in Settings.
 - [x] Category editing in the Transactions list (tap a transaction)
-- [ ] Settings: flag toggles, AI on/off, API key. Turning AI on asks, with a count, whether to apply it
-      to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
+- [x] Settings tab: AI on/off (needs a key) and the API key (stored per household, shown only as its
+      last 4 characters, removing it turns AI off), plus the usage counts. Built; ships with the AI
+      step so the switch never does nothing.
+- [ ] With the AI step: turning AI on asks, with a count, whether to apply it to past transactions
+      too: all of them (except ones filed by you or a rule) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
       up to about 50 past filings as examples). What's sent is listed once, in the README.
       The answer is one sub-category or "unsure" (unsure stays uncategorized); the bank's category
@@ -103,6 +106,7 @@ Spec: see `docs/requirements.md`.
 ## Milestone 6: gentle flags
 
 - [ ] Double charges · free trial → paid · upcoming annual charges · category drift · untagged large one-offs
+- [ ] Flag on/off toggles in Settings
 - [ ] Account transfers don't net to zero over a period (a statement not uploaded yet, or a mis-filed
       transaction), shown calmly with the leftover amount
 

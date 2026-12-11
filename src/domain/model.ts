@@ -127,6 +127,16 @@ export interface Rule extends RuleCriteria {
   savedAt: IsoDateTime;
 }
 
+/**
+ * One household's app settings. The API key stays on the phone and is only ever sent to
+ * the Anthropic API, with every safeguard in decision 0008.
+ */
+export interface Settings {
+  householdId: Id;
+  aiEnabled: boolean;
+  apiKey: string | null;
+}
+
 export interface Import {
   id: Id;
   householdId: Id;

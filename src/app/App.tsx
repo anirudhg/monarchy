@@ -5,6 +5,7 @@ import { requestPersistentStorage, type PersistenceStatus } from '../storage/per
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
 import { ImportScreen } from './ImportScreen';
+import { SettingsScreen } from './SettingsScreen';
 import { TransactionsScreen } from './TransactionsScreen';
 import { useStorage } from './useStorage';
 
@@ -19,6 +20,7 @@ const TABS = [
   ['transactions', 'Transactions'],
   ['import', 'Import'],
   ['categories', 'Categories'],
+  ['settings', 'Settings'],
 ] as const;
 
 type Tab = (typeof TABS)[number][0];
@@ -95,6 +97,7 @@ export function App() {
             {tab === 'categories' && (
               <CategoriesScreen db={storage.db} household={storage.household} />
             )}
+            {tab === 'settings' && <SettingsScreen db={storage.db} household={storage.household} />}
           </>
         )}
       </main>

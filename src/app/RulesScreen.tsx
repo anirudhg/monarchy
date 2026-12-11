@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household } from '../domain/model';
-import { USAGE_LABELS } from '../domain/usage';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
-import { listUsage } from '../storage/usage';
 import { RuleSheet, type RuleTask } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
@@ -23,7 +21,7 @@ const BLANK: RuleTask = {
   },
 };
 
-/** Every rule, newest first (the order they win in), with on-device usage counts. */
+/** Every rule, newest first (the order they win in). */
 export function RulesScreen({
   db,
   household,
@@ -38,13 +36,7 @@ export function RulesScreen({
   const [version, setVersion] = useState(0);
   const [task, setTask] = useState<RuleTask | null>(null);
   const data = useAsync(
-    async () => {
-      const [rules, usage] = await Promise.all([
-        listRules(db, household.id),
-        listUsage(db, household.id),
-      ]);
-      return { rules, usage };
-    },
+    async () => ({ rules: await listRules(db, household.id) }),
     [db, household.id, version],
     { keepPrevious: true },
   );
@@ -100,22 +92,6 @@ export function RulesScreen({
           >
             + Rule
           </button>
-
-          <details className="usage">
-            <summary>Usage counts</summary>
-            <p className="muted small">
-              Counted on this phone only and never sent anywhere. They show which rule options get
-              used.
-            </p>
-            <dl>
-              {USAGE_LABELS.map(([event, label]) => (
-                <div key={event} className="usage-row">
-                  <dt>{label}</dt>
-                  <dd>{data.value.usage[event] ?? 0}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
 
           {task && (
             <RuleSheet

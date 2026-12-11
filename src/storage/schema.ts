@@ -10,6 +10,7 @@ import type {
   Import,
   IsoDate,
   Rule,
+  Settings,
   Subcategory,
   Transaction,
 } from '../domain/model';
@@ -44,6 +45,7 @@ export interface MonarchySchema extends DBSchema {
   imports: { key: Id; value: Import; indexes: { householdId: Id; accountId: Id } };
   rules: { key: Id; value: Rule; indexes: { householdId: Id } };
   usage: { key: [Id, UsageEvent]; value: UsageCount };
+  settings: { key: Id; value: Settings };
 }
 
 /** One on-device usage counter (see domain/usage.ts). */
@@ -133,6 +135,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
 
   // v7: start categories fresh with the approved default list; every transaction uncategorized.
   (_db, tx) => startCategoriesFresh(tx),
+
+  // v8: per-household settings (AI on/off, API key).
+  (db) => {
+    db.createObjectStore('settings', { keyPath: 'householdId' });
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
