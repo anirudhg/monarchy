@@ -150,6 +150,10 @@ Future improvements, not scheduled.
 - Custom domain (decision 0009)
 - **AI proxy:** a stateless Cloudflare Worker holding the key and enforcing a fixed request shape;
   closes the exfiltration risks in decision 0008
+- **Security audit** by a strong model (e.g. Fable) once AI filing ships: CSP, dependencies, the AI
+  module and decision 0008's safeguards. Include whether the API key is stored the best way a PWA
+  can. Today it sits in IndexedDB, readable by any script on the origin; encrypting it there adds
+  little. The candidate upgrade: encrypt it with a passkey (WebAuthn PRF), so Face ID unlocks it.
 
 ## Known issues
 
