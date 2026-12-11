@@ -406,10 +406,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.tx-description {
-  overflow-wrap: anywhere;
-}
-
 input {
   font: inherit;
   font-size: max(16px, 1rem); /* below 16px, iOS Safari zooms in on focus */
@@ -440,6 +436,10 @@ select {
 .field-row .field,
 .field-row input {
   min-width: 0;
+}
+
+.rule-text-row {
+  grid-template-columns: auto 1fr;
 }
 
 .rule-ranges {
