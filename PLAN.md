@@ -93,6 +93,9 @@ Future improvements, not scheduled.
   only (never merchants, amounts or dates), off by default, opt-in per person, viewable before sending.
 - Revisit rule clashes ("newest saved rule wins, warn and confirm") after using it for a while:
   check it's predictable in practice.
+- AI-suggested rules from patterns in descriptions and amounts (e.g. "these 12 look like your
+  rent"). Sending descriptions or amounts goes beyond decision 0008's `{ merchant, bankCategory }`, so
+  either find the patterns on the device or write a new decision record with explicit sign-off first.
 - RSU vests: taxes withheld in shares (never reach the bank)
 - Bank sync
 - Budgets
