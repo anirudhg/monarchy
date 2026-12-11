@@ -1,0 +1,46 @@
+# 0011. Rules: how transactions get and change categories
+
+**Status:** Accepted (2026-12-11)
+
+## Context
+
+Most transactions repeat (the same coffee shop, the same rent). Filing each by hand doesn't scale,
+but anything that changes categories on its own erodes trust. The design was worked out on a
+flowchart page in chat, with these goals: nothing changes behind your back, and the interface stays
+simple.
+
+## Decision
+
+1. **Import runs once per new transaction:** your rules, then AI if on, then the bank's category
+   (a fixed table inside the app, never shown), else uncategorized. Existing transactions are never
+   re-filed by an import.
+2. **A rule** matches the cleaned merchant or the bank's description with contains, starts with or
+   ends with (ignoring case and extra spaces), plus an optional amount range (by size, ignoring
+   sign) and date range. There are no default rules and no built-in card-payment detection: the app
+   only suggests rules.
+3. **Newest wins:** when two rules match, the most recently saved wins; saving an edit makes a rule
+   the newest. Before saving, the summary warns when past matches also fit another rule that would
+   file them differently, with a count per rule.
+4. **Saving a rule** shows how many past transactions match (excluding ones already in its
+   category) and how many of those you filed by hand, and offers: all, all but hand-filed, or none.
+   Only "all" or "none" when nothing was filed by hand.
+5. **Editing a rule** compares its old and new versions. Transactions store how they were filed
+   (`categorySource`) but not which rule filed them; the old version's matches still in its
+   category count as its own. Its own that still match move only if the category changed (you
+   confirm); its own that no longer match keep their category by default, or are re-filed through
+   the other rules; new matches get the same choice as a new rule.
+6. **Deleting a rule** moves nothing. Deleting a sub-category points its rules at the one you move
+   its transactions to, or deletes them.
+7. **Bank category and AI** only fill uncategorized transactions, except that turning AI on offers
+   to apply it to past transactions not filed by you or a rule.
+8. **Account Transfer** is the one sub-category for moves between your own accounts (card payments
+   included), so it nets to about zero. It replaced Transfer and Credit Card Payment (schema v4).
+
+## Consequences
+
+- No rule id on transactions means no bookkeeping when rules change, but a transaction you filed by
+  hand into the same category as a rule counts as that rule's own on edit.
+- Until you make a card-payment rule, card payments arrive uncategorized (or via AI or the bank).
+- The choices on save and edit add UI; an on-device usage log counts which ones are used, and the
+  backlog has an item to drop "all but hand-filed" if it's rarely picked, and to revisit "newest
+  wins" after real use.

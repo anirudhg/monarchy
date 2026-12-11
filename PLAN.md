@@ -22,7 +22,7 @@ Spec: see `docs/requirements.md`.
 - [x] Parsers for Chase card, Chase checking and Amex (format detected from the header), with synthetic fixtures
 - [x] Merchant normalization
 - [x] Duplicate detection (decision 0010): exact keys plus occurrence counter; near matches go to review
-- [x] Card payments and transfers auto-tagged so they don't count as spending
+- [x] Card payments and transfers auto-tagged so they don't count as spending (removed in milestone 3: rules replace it)
 - [x] Import screen: multi-file, account picker (suggested from file name), preview, review, summary
 - [x] Home: per-account "uploaded through" and "not uploaded yet" months
 - [x] Transactions list (read-only), grouped by month
@@ -33,7 +33,7 @@ Spec: see `docs/requirements.md`.
 - [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete.
       Deleting leaves its transactions uncategorized unless you pick one sub-category to file them under.
       Duplicate names are refused (unique within their level, ignoring case).
-- [ ] One "Account Transfer" sub-category for every move between your own accounts (card payments
+- [x] One "Account Transfer" sub-category for every move between your own accounts (card payments
       included), so it nets to about zero. Replaces "Transfer" and "Credit Card Payment": a migration
       moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
 - [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
@@ -49,7 +49,7 @@ Spec: see `docs/requirements.md`.
       this?" prompt suggests a description rule that you save as a normal rule. When two rules match,
       the most recently saved wins (saving an edit makes a rule the newest). Before saving, if past
       matches also fit another rule that files them differently, warn with counts per rule and confirm.
-      Design: the flowchart page in chat; a decision record comes with this work.
+      Decision 0011. Done: matching, summaries, storage, and rules at import. Next: the screens.
 - [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
       hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
