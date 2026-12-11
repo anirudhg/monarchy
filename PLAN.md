@@ -28,7 +28,7 @@ Spec: see `docs/requirements.md`.
 - [x] Transactions list (read-only), grouped by month
 - [ ] Check parsers against real exports on the phone (sign conventions are verified per file; warnings shown)
 
-## Milestone 3: categorization (next)
+## Milestone 3: categorization (in progress)
 
 - [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete.
       Deleting leaves its transactions uncategorized unless you pick one sub-category to file them under.
@@ -38,7 +38,7 @@ Spec: see `docs/requirements.md`.
       moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
 - [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
       AI's ongoing use, it only fills in uncategorized transactions and never overwrites one.
-- [ ] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
+- [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
       "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the
       rule's old and new versions (old matches still in the old category count as the rule's own);
@@ -49,12 +49,12 @@ Spec: see `docs/requirements.md`.
       this?" prompt suggests a description rule that you save as a normal rule. When two rules match,
       the most recently saved wins (saving an edit makes a rule the newest). Before saving, if past
       matches also fit another rule that files them differently, warn with counts per rule and confirm.
-      Decision 0011. Done: matching, summaries, storage, and rules at import. Next: the screens.
-- [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
+      Decision 0011. Rules live under Categories → Rules.
+- [x] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
       hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
       version's matches moved with it or no longer matched. Counts only, no merchants or amounts.
-      Stored in IndexedDB, shown in Settings, never sent anywhere. Ships with rules.
+      Stored in IndexedDB, never sent anywhere. Shown under Rules for now; moves to Settings when it exists.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key. Turning AI on asks, with a count, whether to apply it
       to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
