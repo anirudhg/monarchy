@@ -40,6 +40,7 @@ describe('openMonarchyDb', () => {
         'rules',
         'subcategories',
         'transactions',
+        'usage',
       ].sort(),
     );
     const tx = db.transaction('transactions');

@@ -1,4 +1,5 @@
 import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
+import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
 import type {
   Account,
@@ -41,6 +42,14 @@ export interface MonarchySchema extends DBSchema {
   };
   imports: { key: Id; value: Import; indexes: { householdId: Id; accountId: Id } };
   rules: { key: Id; value: Rule; indexes: { householdId: Id } };
+  usage: { key: [Id, UsageEvent]; value: UsageCount };
+}
+
+/** One on-device usage counter (see domain/usage.ts). */
+export interface UsageCount {
+  householdId: Id;
+  event: UsageEvent;
+  count: number;
 }
 
 export type MonarchyDb = IDBPDatabase<MonarchySchema>;
@@ -114,6 +123,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   // v5: rules.
   (db) => {
     db.createObjectStore('rules', { keyPath: 'id' }).createIndex('householdId', 'householdId');
+  },
+
+  // v6: on-device usage counts.
+  (db) => {
+    db.createObjectStore('usage', { keyPath: ['householdId', 'event'] });
   },
 ];
 
