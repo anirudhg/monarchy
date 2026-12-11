@@ -37,7 +37,9 @@ Spec: see `docs/requirements.md`.
 - [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
       matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
       versions (old matches still in the old category count as the rule's own); no rule id is stored.
-      Design: the flowchart page in chat; a decision record comes with this work.
+      Rules can match the bank's description text, not just the cleaned merchant. Card payments and
+      transfers become default rules seeded for you (replacing import-time built-in detection), visible
+      and editable like any rule. Design: the flowchart page in chat; a decision record comes with this work.
 - [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
       hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
