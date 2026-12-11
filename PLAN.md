@@ -33,8 +33,13 @@ Spec: see `docs/requirements.md`.
 - [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete
       (with a "move transactions to…" step). Names are unique within their level, ignoring case.
 - [ ] Bank category → sub-category mapping
-- [ ] Rules (merchant, amount range, date range); correction → rule; re-apply to existing.
-      Never overwrite `categorySource: 'user'` (hand-filed, or moved by a delete).
+- [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
+      matches and offer: apply to all, all but hand-filed, or none. Edits also handle transactions the
+      rule filed (store the rule id on each transaction). Design: the flowchart page in chat; a decision
+      record comes with this work.
+- [ ] On-device usage log: count how often each rule choice is picked (all / all but hand-filed / none),
+      to learn whether "all but hand-filed" earns its place. Counts only, stored in IndexedDB, shown in
+      Settings; never sent anywhere. Ships with rules so the counts start from day one.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
