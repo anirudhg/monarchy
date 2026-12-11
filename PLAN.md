@@ -37,7 +37,7 @@ Spec: see `docs/requirements.md`.
       included), so it nets to about zero. Replaces "Transfer" and "Credit Card Payment": a migration
       moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
 - [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
-      AI, it only fills in uncategorized transactions and never overwrites one.
+      AI's ongoing use, it only fills in uncategorized transactions and never overwrites one.
 - [ ] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
       "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
@@ -52,7 +52,8 @@ Spec: see `docs/requirements.md`.
       version's matches moved with it or no longer matched. Counts only, no merchants or amounts.
       Stored in IndexedDB, shown in Settings, never sent anywhere. Ships with rules.
 - [x] Category editing in the Transactions list (tap a transaction)
-- [ ] Settings: flag toggles, AI on/off, API key
+- [ ] Settings: flag toggles, AI on/off, API key. Turning AI on asks, with a count, whether to apply it
+      to past transactions too: all of them (except ones filed by you or a rule) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
 
 ## Milestone 4: paycheck breakdown (spec v1.2)
