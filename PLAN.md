@@ -37,8 +37,9 @@ Spec: see `docs/requirements.md`.
       included), so it nets to about zero. Replaces "Transfer" and "Credit Card Payment": a migration
       moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
 - [ ] Bank category → sub-category mapping
-- [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
-      matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
+- [ ] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
+      "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
+      count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
       versions (old matches still in the old category count as the rule's own); no rule id is stored.
       Rules can match the bank's description text, not just the cleaned merchant, with contains,
       starts with or ends with (case-insensitive), so "starts with Payment to Chase card ending in"
