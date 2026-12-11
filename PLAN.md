@@ -91,6 +91,9 @@ Future improvements, not scheduled.
   counts to a server to learn usage patterns. Breaks "nothing leaves the device" (decision 0001) and
   needs a server, a CSP change and a decision record with explicit sign-off before any work. Counts
   only (never merchants, amounts or dates), off by default, opt-in per person, viewable before sending.
+- Overhaul filing a transaction (prototype UX today): tapping anywhere on a row is surprising and
+  not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
+  search, recent picks, and a clearer affordance.
 - Revisit rule clashes ("newest saved rule wins, warn and confirm") after using it for a while:
   check it's predictable in practice.
 - AI-suggested rules from patterns in descriptions and amounts (e.g. "these 12 look like your
