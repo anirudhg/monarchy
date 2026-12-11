@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Rule } from '../domain/model';
 import { minor } from '../domain/money';
 import type { StatementRow } from '../import/formats';
 import { keyRows, planImport } from '../import/plan';
@@ -74,6 +75,7 @@ function commitFor(
     rowCount: rows.length,
     rows,
     skippedCount: 0,
+    rules: [],
   };
 }
 
@@ -149,6 +151,44 @@ describe('commitImport', () => {
       duplicateCount: 0,
       source: 'chase-card',
     });
+  });
+
+  it('files new transactions with the newest matching rule', async () => {
+    const { db, household, account, deps } = await setup();
+    const rule = (id: string, text: string, subcategoryId: string, savedAt: string): Rule => ({
+      id,
+      householdId: household.id,
+      field: 'description',
+      match: 'startsWith',
+      text,
+      minAmount: null,
+      maxAmount: null,
+      fromDate: null,
+      toDate: null,
+      subcategoryId,
+      savedAt,
+    });
+    const rows = keyRows([
+      row('2026-11-28', 125000, 'Payment Thank You - Web'),
+      row('2026-11-03', -625, 'SQ *BLUE BOTTLE COFFEE'),
+    ]);
+    await commitImport(
+      db,
+      {
+        ...commitFor({ householdId: household.id, accountId: account.id }, rows),
+        rules: [
+          rule('old', 'payment', 'sub-old', '2026-12-01T00:00:00Z'),
+          rule('new', 'payment thank you', 'sub-transfer', '2026-12-05T00:00:00Z'),
+        ],
+      },
+      deps,
+    );
+
+    const [coffee, payment] = await listTransactions(db, household.id).then((ts) =>
+      [...ts].sort((a, b) => a.date.localeCompare(b.date)),
+    );
+    expect(payment).toMatchObject({ subcategoryId: 'sub-transfer', categorySource: 'rule' });
+    expect(coffee).toMatchObject({ subcategoryId: null, categorySource: null });
   });
 
   it('never stores the same dedup key twice, even if asked to', async () => {

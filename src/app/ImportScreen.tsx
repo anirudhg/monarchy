@@ -16,6 +16,7 @@ import {
 import { FORMAT_LABEL, type ParsedStatement } from '../import/formats';
 import type { ExistingTransaction, PlannedRow } from '../import/plan';
 import { createAccount, listAccounts } from '../storage/accounts';
+import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { commitImport, importCoverage, transactionsNear } from '../storage/transactions';
 import { formatDate } from './format';
@@ -422,6 +423,7 @@ async function save(
     }
   }
 
+  const rules = await listRules(db, household.id);
   let added = 0;
   let skipped = 0;
   for (const [i, { file, choice }] of selected.entries()) {
@@ -441,6 +443,7 @@ async function save(
       rowCount: file.statement.rows.length,
       rows: [...plan.added, ...kept],
       skippedCount: plan.duplicates.length + plan.review.length - kept.length,
+      rules,
     });
     added += result.added;
     skipped += result.importRecord.duplicateCount;

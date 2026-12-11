@@ -1,4 +1,5 @@
-import type { Id, Import, IsoDate, StatementSource, Transaction } from '../domain/model';
+import type { Id, Import, IsoDate, Rule, StatementSource, Transaction } from '../domain/model';
+import { newestMatch } from '../domain/rules';
 import type { CurrencyCode } from '../domain/money';
 import { daysBetween } from '../import/dates';
 import { NEAR_MATCH_DAYS, type ExistingTransaction, type PlannedRow } from '../import/plan';
@@ -49,6 +50,8 @@ export interface ImportCommit {
   rows: readonly PlannedRow[];
   /** Rows skipped as duplicates, for the import's record. */
   skippedCount: number;
+  /** The household's rules: each new transaction is filed by the newest one that matches. */
+  rules: readonly Rule[];
 }
 
 export interface ImportResult {
@@ -81,6 +84,7 @@ export async function commitImport(
       alreadyStored++;
       continue;
     }
+    const rule = newestMatch(commit.rules, row);
     const transaction: Transaction = {
       id: deps.ids.newId(),
       householdId: commit.householdId,
@@ -92,8 +96,8 @@ export async function commitImport(
       description: row.description,
       merchant: row.merchant,
       bankCategory: row.bankCategory,
-      subcategoryId: null,
-      categorySource: null,
+      subcategoryId: rule?.subcategoryId ?? null,
+      categorySource: rule ? 'rule' : null,
       oneOff: false,
       note: null,
       dedupKey: row.dedupKey,
