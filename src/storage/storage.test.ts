@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CATEGORIES } from '../domain/defaultCategories';
-import { openMonarchyDb, StorageUnavailableError } from './db';
+import { openDB } from 'idb';
+import { MigrationFailedError, openMonarchyDb, StorageUnavailableError } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
-import { SCHEMA_VERSION, type MonarchyDb } from './schema';
+import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb } from './schema';
 
 let counter = 0;
 const opened: MonarchyDb[] = [];
@@ -27,6 +28,34 @@ afterEach(() => {
 });
 
 describe('openMonarchyDb', () => {
+  it('reports a failed update and leaves the data at its old version', async () => {
+    const name = `failed-update-${String(++counter)}`;
+    const v1 = await openMonarchyDb(name, MIGRATIONS.slice(0, 1));
+    await v1.put('households', {
+      id: 'h1',
+      name: 'Our household',
+      currency: 'USD',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+    v1.close();
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = [
+      ...MIGRATIONS.slice(0, 1),
+      () => {
+        throw new Error('boom');
+      },
+    ];
+    const attempt = openMonarchyDb(name, failing);
+    await expect(attempt).rejects.toThrow(MigrationFailedError);
+    await expect(attempt).rejects.toMatchObject({ fromVersion: 1 });
+
+    const raw = await openDB(name);
+    expect(raw.version).toBe(1);
+    expect(await raw.get('households', 'h1')).toMatchObject({ name: 'Our household' });
+    raw.close();
+  });
+
   it('creates every store at the current schema version', async () => {
     const db = await freshDb();
     expect(db.version).toBe(SCHEMA_VERSION);

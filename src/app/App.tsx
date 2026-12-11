@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
+import { MigrationFailedError } from '../storage/db';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
@@ -37,7 +38,20 @@ export function App() {
     <div className="app">
       <UpdateBanner />
       <main>
-        {storage.status === 'error' && (
+        {storage.status === 'error' && storage.error instanceof MigrationFailedError && (
+          <section role="alert">
+            <h1>Couldn’t update your data</h1>
+            <p>
+              This version of Monarchy needed to update the data on this phone, and the update
+              didn’t work. Your data is unchanged. Close Monarchy and open it again.
+            </p>
+            <p className="muted small">
+              If this keeps happening, note this: v{__BUILD_INFO__.version} ·{' '}
+              {__BUILD_INFO__.commit} · from data v{storage.error.fromVersion}
+            </p>
+          </section>
+        )}
+        {storage.status === 'error' && !(storage.error instanceof MigrationFailedError) && (
           <section role="alert">
             <h1>Can’t open storage</h1>
             <p>
