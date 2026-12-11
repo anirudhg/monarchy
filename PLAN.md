@@ -35,13 +35,13 @@ Spec: see `docs/requirements.md`.
       Duplicate names are refused (unique within their level, ignoring case).
 - [ ] Bank category → sub-category mapping
 - [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
-      matches and offer: apply to all, all but hand-filed, or none. Edits also handle transactions the
-      rule filed (store the rule id on each transaction). Design: the flowchart page in chat; a decision
-      record comes with this work.
+      matches and offer: apply to all, all but hand-filed, or none. Edits compare the rule's old and new
+      versions (old matches still in the old category count as the rule's own); no rule id is stored.
+      Design: the flowchart page in chat; a decision record comes with this work.
 - [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
-      hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many matches the
-      rule had filed (moved with it, or no longer matching). Counts only, no merchants or amounts.
+      hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
+      version's matches moved with it or no longer matched. Counts only, no merchants or amounts.
       Stored in IndexedDB, shown in Settings, never sent anywhere. Ships with rules.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key
