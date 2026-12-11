@@ -16,7 +16,6 @@ import {
 import { FORMAT_LABEL, type ParsedStatement } from '../import/formats';
 import type { ExistingTransaction, PlannedRow } from '../import/plan';
 import { createAccount, listAccounts } from '../storage/accounts';
-import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { commitImport, importCoverage, transactionsNear } from '../storage/transactions';
 import { formatDate } from './format';
@@ -423,13 +422,6 @@ async function save(
     }
   }
 
-  const tree = await listCategoryTree(db, household.id);
-  const subByKey = new Map(tree.flatMap((t) => t.subcategories.map((s) => [s.key, s.id] as const)));
-  const categories = {
-    cardPayment: subByKey.get('credit-card-payment') ?? null,
-    transfer: subByKey.get('transfer') ?? null,
-  };
-
   let added = 0;
   let skipped = 0;
   for (const [i, { file, choice }] of selected.entries()) {
@@ -449,7 +441,6 @@ async function save(
       rowCount: file.statement.rows.length,
       rows: [...plan.added, ...kept],
       skippedCount: plan.duplicates.length + plan.review.length - kept.length,
-      categories,
     });
     added += result.added;
     skipped += result.importRecord.duplicateCount;

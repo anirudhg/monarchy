@@ -69,8 +69,9 @@ export interface Subcategory {
 }
 
 /**
- * Who decided a transaction's sub-category:
- * system = built-in detection at import (card payments, own-account transfers).
+ * Who decided a transaction's sub-category.
+ * system = built-in card-payment detection at import, removed in v0.5 (rules replace it);
+ * kept because older transactions carry it.
  */
 export type CategorySource = 'system' | 'rule' | 'llm' | 'bank' | 'user';
 

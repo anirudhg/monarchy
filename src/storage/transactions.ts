@@ -1,11 +1,4 @@
-import type {
-  CategorySource,
-  Id,
-  Import,
-  IsoDate,
-  StatementSource,
-  Transaction,
-} from '../domain/model';
+import type { Id, Import, IsoDate, StatementSource, Transaction } from '../domain/model';
 import type { CurrencyCode } from '../domain/money';
 import { daysBetween } from '../import/dates';
 import { NEAR_MATCH_DAYS, type ExistingTransaction, type PlannedRow } from '../import/plan';
@@ -56,8 +49,6 @@ export interface ImportCommit {
   rows: readonly PlannedRow[];
   /** Rows skipped as duplicates, for the import's record. */
   skippedCount: number;
-  /** Sub-category ids for built-in detection. */
-  categories: { cardPayment: Id | null; transfer: Id | null };
 }
 
 export interface ImportResult {
@@ -90,15 +81,6 @@ export async function commitImport(
       alreadyStored++;
       continue;
     }
-    let subcategoryId: Id | null = null;
-    let categorySource: CategorySource | null = null;
-    if (row.isCardPayment && commit.categories.cardPayment) {
-      subcategoryId = commit.categories.cardPayment;
-      categorySource = 'system';
-    } else if (row.isTransfer && commit.categories.transfer) {
-      subcategoryId = commit.categories.transfer;
-      categorySource = 'system';
-    }
     const transaction: Transaction = {
       id: deps.ids.newId(),
       householdId: commit.householdId,
@@ -110,8 +92,8 @@ export async function commitImport(
       description: row.description,
       merchant: row.merchant,
       bankCategory: row.bankCategory,
-      subcategoryId,
-      categorySource,
+      subcategoryId: null,
+      categorySource: null,
       oneOff: false,
       note: null,
       dedupKey: row.dedupKey,

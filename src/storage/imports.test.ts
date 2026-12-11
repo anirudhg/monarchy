@@ -56,8 +56,6 @@ function row(date: string, amount: number, description: string, extra: Partial<S
     description,
     bankCategory: null,
     bankType: null,
-    isCardPayment: false,
-    isTransfer: false,
     ...extra,
   } satisfies StatementRow;
 }
@@ -76,7 +74,6 @@ function commitFor(
     rowCount: rows.length,
     rows,
     skippedCount: 0,
-    categories: { cardPayment: 'sub-ccp', transfer: 'sub-transfer' },
   };
 }
 
@@ -89,7 +86,7 @@ describe('migrations', () => {
     const name = `migrate-${String(++counter)}`;
     const v1 = await openDB<MonarchySchema>(name, 1, {
       upgrade(db, _old, _new, tx) {
-        MIGRATIONS[0]?.(db, tx);
+        void MIGRATIONS[0]?.(db, tx);
       },
     });
     await v1.put('households', {
@@ -124,8 +121,8 @@ describe('commitImport', () => {
     const { db, household, account, deps } = await setup();
     const rows = keyRows([
       row('2026-11-03', -625, 'SQ *BLUE BOTTLE COFFEE', { bankCategory: 'Food & Drink' }),
-      row('2026-11-28', 125000, 'AUTOMATIC PAYMENT - THANK', { isCardPayment: true }),
-      row('2026-11-29', -50000, 'Online Transfer to SAV', { isTransfer: true }),
+      row('2026-11-28', 125000, 'AUTOMATIC PAYMENT - THANK'),
+      row('2026-11-29', -50000, 'Online Transfer to SAV'),
     ]);
     const result = await commitImport(
       db,
@@ -144,8 +141,6 @@ describe('commitImport', () => {
       importId: result.importRecord.id,
       householdId: household.id,
     });
-    expect(stored[1]).toMatchObject({ subcategoryId: 'sub-ccp', categorySource: 'system' });
-    expect(stored[0]).toMatchObject({ subcategoryId: 'sub-transfer', categorySource: 'system' });
 
     const imports = await listImports(db, household.id);
     expect(imports).toEqual([result.importRecord]);

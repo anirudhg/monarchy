@@ -40,10 +40,9 @@ describe('import flow', () => {
     await user.click(screen.getByRole('button', { name: 'Import 11 transactions' }));
     expect(await screen.findByText('Added 11 transactions.')).toBeInTheDocument();
 
-    // Transactions list: merchant names cleaned up; card payments filed as transfers.
+    // Transactions list: merchant names cleaned up.
     await user.click(screen.getByRole('button', { name: 'See transactions' }));
     expect(await screen.findByText('Blue Bottle Coffee')).toBeInTheDocument();
-    expect(screen.getAllByText(/Credit Card Payment/)).toHaveLength(2);
 
     // Home: accounts with coverage. The Chase file name says Nov–Dec.
     await user.click(screen.getByRole('button', { name: 'Home' }));

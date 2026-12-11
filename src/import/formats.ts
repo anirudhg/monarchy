@@ -20,10 +20,6 @@ export interface StatementRow {
   description: string;
   bankCategory: string | null;
   bankType: string | null;
-  /** Paying a credit card (from either side). Excluded from income and spending. */
-  isCardPayment: boolean;
-  /** Moving money between your own accounts. Excluded from income and spending. */
-  isTransfer: boolean;
 }
 
 export interface ParsedStatement {
@@ -62,12 +58,6 @@ type SignCheck =
 
 // Amex payment descriptions: "AUTOPAY PAYMENT - THANK YOU", "ONLINE PAYMENT - THANK YOU", ...
 const AMEX_PAYMENT = /PAYMENT\s*-\s*THANK YOU|AUTOPAY PAYMENT|ONLINE PAYMENT|MOBILE PAYMENT/i;
-// Checking-side payments to a card: "CHASE CREDIT CRD AUTOPAY", "Payment to Chase card ending in 1234",
-// "AMERICAN EXPRESS ACH PMT", "AMEX EPAYMENT".
-const CHECKING_CARD_PAYMENT =
-  /CHASE CREDIT CRD|PAYMENT TO CHASE CARD|AMERICAN EXPRESS|AMEX E-?PAYMENT/i;
-// Checking-side moves between your own accounts.
-const CHECKING_OWN_TRANSFER = /ONLINE TRANSFER (TO|FROM)|^TRANSFER (TO|FROM)/i;
 
 type Field<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -94,8 +84,6 @@ const SPECS: readonly FormatSpec[] = [
         description: get('description').trim(),
         bankCategory: get('category').trim() || null,
         bankType: type || null,
-        isCardPayment: type.toLowerCase() === 'payment',
-        isTransfer: false,
       };
     },
     checkSigns(rows) {
@@ -127,8 +115,6 @@ const SPECS: readonly FormatSpec[] = [
         description,
         bankCategory: null,
         bankType: type || null,
-        isCardPayment: amount.value < 0 && CHECKING_CARD_PAYMENT.test(description),
-        isTransfer: type.toUpperCase() === 'ACCT_XFER' || CHECKING_OWN_TRANSFER.test(description),
       };
     },
     checkSigns(rows) {
@@ -159,8 +145,6 @@ const SPECS: readonly FormatSpec[] = [
         description,
         bankCategory: get('category').trim() || null, // only in the extended export
         bankType: null,
-        isCardPayment: AMEX_PAYMENT.test(description),
-        isTransfer: false,
       };
     },
     checkSigns(rows) {

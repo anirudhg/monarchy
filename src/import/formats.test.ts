@@ -61,14 +61,13 @@ describe('Chase credit card export', () => {
       description: 'SQ *BLUE BOTTLE COFFEE',
       bankCategory: 'Food & Drink',
       bankType: 'Sale',
-      isCardPayment: false,
     });
     expect(statement.rows.find((r) => r.bankType === 'Return')?.amount).toBe(1999);
   });
 
-  it('marks card payments', () => {
+  it('keeps card payments as money in on the card', () => {
     const payment = statement.rows.find((r) => r.bankType === 'Payment');
-    expect(payment).toMatchObject({ amount: 125000, isCardPayment: true, bankCategory: null });
+    expect(payment).toMatchObject({ amount: 125000, bankCategory: null });
   });
 
   it('keeps genuinely identical rows', () => {
@@ -93,21 +92,9 @@ describe('Chase checking export', () => {
       amount: 450000,
       bankType: 'ACH_CREDIT',
       bankCategory: null,
-      isCardPayment: false,
-      isTransfer: false,
     });
-  });
-
-  it('marks payments to Chase and Amex cards, and transfers between own accounts', () => {
     const byType = (desc: string) => statement.rows.find((r) => r.description.startsWith(desc));
-    expect(byType('CHASE CREDIT CRD')?.isCardPayment).toBe(true);
-    expect(byType('AMEX EPAYMENT')?.isCardPayment).toBe(true);
-    expect(byType('Online Transfer')?.isTransfer).toBe(true);
-    expect(byType('PG&E')).toMatchObject({
-      isCardPayment: false,
-      isTransfer: false,
-      amount: -14237,
-    });
+    expect(byType('PG&E')?.amount).toBe(-14237);
   });
 });
 
@@ -121,7 +108,7 @@ describe('Amex export', () => {
   });
 
   it('marks card payments as money in on the card', () => {
-    const payment = statement.rows.find((r) => r.isCardPayment);
+    const payment = statement.rows.find((r) => r.description.includes('PAYMENT'));
     expect(payment).toMatchObject({ description: 'AUTOPAY PAYMENT - THANK YOU', amount: 80000 });
   });
 

@@ -12,8 +12,6 @@ function row(date: string, amount: number, description: string): StatementRow {
     description,
     bankCategory: null,
     bankType: null,
-    isCardPayment: false,
-    isTransfer: false,
   };
 }
 

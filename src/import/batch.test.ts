@@ -115,8 +115,6 @@ function statement(rows: [string, number, string][]): ParsedStatement {
     description,
     bankCategory: null,
     bankType: null,
-    isCardPayment: false,
-    isTransfer: false,
   }));
   const dates = parsed.map((r) => r.date).sort();
   return {
