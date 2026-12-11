@@ -185,8 +185,9 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     name: 'Transfers',
     kind: 'transfer',
     subcategories: [
-      ['transfer', 'Transfer'],
-      ['credit-card-payment', 'Credit Card Payment'],
+      // Every move between your own accounts, card payments included: nets to about zero.
+      // ("credit-card-payment" was merged into it in schema v4; never reuse that key.)
+      ['transfer', 'Account Transfer'],
       ['balance-adjustments', 'Balance Adjustments'],
       // Monarchy addition: counts as saving, not spending (product spec v1).
       ['college-savings-529', 'College Savings (529)'],

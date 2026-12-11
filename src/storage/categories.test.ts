@@ -270,7 +270,7 @@ describe('migration v3', () => {
     const name = `migrate-v3-${String(++counter)}`;
     const v2 = await openDB<MonarchySchema>(name, 2, {
       upgrade(db, oldVersion, _new, tx) {
-        for (let v = oldVersion; v < 2; v++) MIGRATIONS[v]?.(db, tx);
+        for (let v = oldVersion; v < 2; v++) void MIGRATIONS[v]?.(db, tx);
       },
     });
     await v2.add('transactions', transaction('t1', 'h1', 's1'));

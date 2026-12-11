@@ -1,4 +1,5 @@
 import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
+import { mergeAccountTransfer } from './accountTransfer';
 import type {
   Account,
   Category,
@@ -41,7 +42,11 @@ export interface MonarchySchema extends DBSchema {
 }
 
 export type MonarchyDb = IDBPDatabase<MonarchySchema>;
-type UpgradeTx = IDBPTransaction<MonarchySchema, StoreNames<MonarchySchema>[], 'versionchange'>;
+export type UpgradeTx = IDBPTransaction<
+  MonarchySchema,
+  StoreNames<MonarchySchema>[],
+  'versionchange'
+>;
 
 /**
  * Schema migrations, applied in order. Migration N upgrades the database to
@@ -49,9 +54,12 @@ type UpgradeTx = IDBPTransaction<MonarchySchema, StoreNames<MonarchySchema>[], '
  *
  * Rules: never edit or reorder a shipped migration (users' phones already ran
  * it); append a new one instead. Each migration must work from the previous
- * version's exact shape. Add a test in schema.test.ts for each one.
+ * version's exact shape. Add a test for each one.
+ *
+ * A migration that moves data returns a promise; it may only await requests on
+ * `tx` (awaiting anything else lets the upgrade transaction commit early).
  */
-export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void)[] = [
+export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Promise<void>)[] = [
   // v1: initial schema
   (db) => {
     db.createObjectStore('meta', { keyPath: 'key' });
@@ -97,6 +105,9 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void)[] = 
       'subcategoryId',
     ]);
   },
+
+  // v4: one Account Transfer sub-category replaces Transfer and Credit Card Payment.
+  (_db, tx) => mergeAccountTransfer(tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

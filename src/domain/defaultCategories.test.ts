@@ -19,11 +19,11 @@ describe('DEFAULT_CATEGORIES', () => {
     expect(kinds.filter((k) => k === 'transfer')).toHaveLength(1);
   });
 
-  it('files college savings and card payments as transfers, not spending', () => {
+  it('files college savings and account transfers as transfers, not spending', () => {
     const transfers = DEFAULT_CATEGORIES.find((c) => c.kind === 'transfer');
-    const keys = transfers?.subcategories.map(([key]) => key);
-    expect(keys).toContain('college-savings-529');
-    expect(keys).toContain('credit-card-payment');
+    expect(transfers?.subcategories).toContainEqual(['transfer', 'Account Transfer']);
+    expect(transfers?.subcategories.map(([key]) => key)).toContain('college-savings-529');
+    expect(subKeys).not.toContain('credit-card-payment');
   });
 
   it('includes the spec’s Children additions', () => {
