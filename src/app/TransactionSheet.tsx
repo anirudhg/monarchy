@@ -142,10 +142,7 @@ export function TransactionSheet({
       <p className="muted small">
         {formatDate(t.date)} · {accountName}
       </p>
-      <p className="muted small tx-description">
-        On the statement: {t.description}
-        {t.bankCategory && <> · Bank category: {t.bankCategory}</>}
-      </p>
+      <p className="muted small tx-description">On the statement: {t.description}</p>
       <CategorySelect label="Category" tree={tree} value={choice} onChange={setChoice} allowNone />
       {error && (
         <p className="form-error" role="alert">

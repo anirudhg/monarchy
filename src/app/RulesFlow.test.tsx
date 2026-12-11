@@ -39,6 +39,11 @@ describe('rules', () => {
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
 
     // File one Trader Joe's and make a rule: it offers to file the other one too.
+    const [traderJoes] = await screen.findAllByRole('button', { name: /^Trader Joe's/ });
+    if (traderJoes) await user.click(traderJoes);
+    expect(within(sheet()).getByText(/TRADER JOE'S #123/)).toBeVisible();
+    expect(within(sheet()).queryByText(/Bank category/)).not.toBeInTheDocument();
+    await user.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
     await fileFirst(user, /^Trader Joe's/, 'Groceries');
     expect(within(sheet()).getByText("Merchant contains “Trader Joe's” → Groceries")).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
