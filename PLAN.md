@@ -36,6 +36,10 @@ Spec: see `docs/requirements.md`.
 - [x] One "Account Transfer" sub-category for every move between your own accounts (card payments
       included), so it nets to about zero. Replaces "Transfer" and "Credit Card Payment": a migration
       moves existing transactions and keeps any name you've changed. College Savings (529) stays separate.
+- [x] Trimmed default categories (15 categories, 52 sub-categories; categories doc) and a Saving type
+      (types: Income, Spending, Saving, Other). Schema v7 starts fresh: deletes all categories,
+      sub-categories and rules, leaves every transaction uncategorized, and seeds the new list.
+      Decision 0013.
 - [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
       AI's ongoing use, it only fills in uncategorized transactions and never overwrites one.
 - [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
@@ -81,7 +85,7 @@ Spec: see `docs/requirements.md`.
 
 ## Milestone 4: paycheck breakdown (spec v1.2)
 
-- [ ] RSU Sales income sub-category (seeded, and added to existing households by a migration)
+- [x] RSU Income sub-category (in the default list since schema v7)
 - [ ] Pay stub template from ADP: gross pay and each deduction, with saving vs cost categories
 - [ ] Match payroll deposits in checking; show each as gross income minus deductions
 - [ ] Mismatch note when a deposit differs from the template

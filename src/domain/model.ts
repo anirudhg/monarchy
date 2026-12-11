@@ -37,13 +37,14 @@ export interface Account {
 }
 
 /**
- * How a category counts in reports:
+ * How a category counts in reports. Shown as Income, Spending, Saving and Other.
  * - income: counts toward income
  * - expense: counts toward spending
- * - transfer: money moving between your own accounts (card payments, savings,
- *   529 contributions). Excluded from both income and spending.
+ * - saving: money put away (529, retirement, brokerage). Not spending.
+ * - transfer ("Other"): money moving between your own accounts, card payments
+ *   included. Excluded from income, spending and saving.
  */
-export type CategoryKind = 'income' | 'expense' | 'transfer';
+export type CategoryKind = 'income' | 'expense' | 'saving' | 'transfer';
 
 /** Top level, e.g. "Food & Dining". Monarch calls this a group. */
 export interface Category {

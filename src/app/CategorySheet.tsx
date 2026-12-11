@@ -35,7 +35,8 @@ interface Props {
 const KIND_LABEL: Record<CategoryKind, string> = {
   expense: 'Spending',
   income: 'Income',
-  transfer: 'Transfer (not income or spending)',
+  saving: 'Saving',
+  transfer: 'Other (not income, spending or saving)',
 };
 
 /** What a task is about, looked up in the tree. Null if it's gone. */

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
-import type { Household, Id } from '../domain/model';
+import type { CategoryKind, Household, Id } from '../domain/model';
 import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { CategorySheet, type CategoryTask } from './CategorySheet';
 import { RulesScreen } from './RulesScreen';
 import { useAsync } from './useAsync';
 
-const KIND_NOTE = {
+const KIND_NOTE: Record<CategoryKind, string | null> = {
   income: 'Counts as income',
-  transfer: 'Not income or spending',
+  saving: 'Counts as saving',
+  transfer: 'Not income, spending or saving',
   expense: null,
-} as const;
+};
 
 export function CategoriesScreen({ db, household }: { db: MonarchyDb; household: Household }) {
   const [version, setVersion] = useState(0);

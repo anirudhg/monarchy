@@ -4,42 +4,50 @@ import { DEFAULT_CATEGORIES } from './defaultCategories';
 describe('DEFAULT_CATEGORIES', () => {
   const categoryKeys = DEFAULT_CATEGORIES.map((c) => c.key);
   const subKeys = DEFAULT_CATEGORIES.flatMap((c) => c.subcategories.map(([key]) => key));
+  const subNames = DEFAULT_CATEGORIES.flatMap((c) => c.subcategories.map(([, name]) => name));
 
-  it('has unique, slug-shaped keys', () => {
+  it('has unique, slug-shaped keys and unique sub-category names', () => {
     expect(new Set(categoryKeys).size).toBe(categoryKeys.length);
     expect(new Set(subKeys).size).toBe(subKeys.length);
+    expect(new Set(subNames).size).toBe(subNames.length);
     for (const key of [...categoryKeys, ...subKeys])
       expect(key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it('matches the spec: 13 expense groups, plus income and transfers', () => {
-    const kinds = DEFAULT_CATEGORIES.map((c) => c.kind);
-    expect(kinds.filter((k) => k === 'expense')).toHaveLength(13);
-    expect(kinds.filter((k) => k === 'income')).toHaveLength(1);
-    expect(kinds.filter((k) => k === 'transfer')).toHaveLength(1);
+  it('is the approved list: 15 categories, 52 sub-categories', () => {
+    expect(DEFAULT_CATEGORIES).toHaveLength(15);
+    expect(subKeys).toHaveLength(52);
   });
 
-  it('files college savings and account transfers as transfers, not spending', () => {
+  it('has one Income, one Saving and one Other category; the rest are Spending', () => {
+    const byKind = (kind: string) =>
+      DEFAULT_CATEGORIES.filter((c) => c.kind === kind).map((c) => c.name);
+    expect(byKind('income')).toEqual(['Income']);
+    expect(byKind('saving')).toEqual(['Savings']);
+    expect(byKind('transfer')).toEqual(['Transfers']);
+    expect(byKind('expense')).toHaveLength(12);
+  });
+
+  it('keeps the Account Transfer key, and never reuses retired keys', () => {
     const transfers = DEFAULT_CATEGORIES.find((c) => c.kind === 'transfer');
-    expect(transfers?.subcategories).toContainEqual(['transfer', 'Account Transfer']);
-    expect(transfers?.subcategories.map(([key]) => key)).toContain('college-savings-529');
-    expect(subKeys).not.toContain('credit-card-payment');
+    expect(transfers?.subcategories).toEqual([['transfer', 'Account Transfer']]);
+    for (const retired of [
+      'credit-card-payment',
+      'mortgage',
+      'rent',
+      'furniture-housewares',
+      'check',
+      'balance-adjustments',
+    ])
+      expect(subKeys).not.toContain(retired);
   });
 
-  it('includes the spec’s Children additions', () => {
-    const children = DEFAULT_CATEGORIES.find((c) => c.key === 'children');
-    expect(children?.subcategories.map(([, name]) => name)).toEqual(
-      expect.arrayContaining([
-        'Child Care',
-        'Child Activities',
-        'Diapers & Baby Supplies',
-        'Formula & Baby Food',
-        'Baby Gear & Nursery',
-        'Kids’ Clothing',
-        'Toys & Books',
-        'Kids’ Medical',
-        'Pregnancy & Birth',
-      ]),
-    );
+  it('files college, retirement and brokerage as saving', () => {
+    const savings = DEFAULT_CATEGORIES.find((c) => c.kind === 'saving');
+    expect(savings?.subcategories.map(([, name]) => name)).toEqual([
+      'College Savings (529)',
+      'Retirement',
+      'Brokerage',
+    ]);
   });
 });

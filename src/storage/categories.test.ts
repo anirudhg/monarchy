@@ -128,10 +128,12 @@ describe('renaming and archiving', () => {
   it('archives and restores', async () => {
     const { db, household, find } = await setup();
     await setCategoryArchived(db, household.id, find('food-dining'), true);
-    await setSubcategoryArchived(db, household.id, find('rent'), true);
+    await setSubcategoryArchived(db, household.id, find('hoa-fees'), true);
     let tree = await listCategoryTree(db, household.id);
     expect(tree.find((t) => t.category.key === 'food-dining')?.category.archived).toBe(true);
-    expect(tree.flatMap((t) => t.subcategories).find((s) => s.key === 'rent')?.archived).toBe(true);
+    expect(tree.flatMap((t) => t.subcategories).find((s) => s.key === 'hoa-fees')?.archived).toBe(
+      true,
+    );
 
     await setCategoryArchived(db, household.id, find('food-dining'), false);
     tree = await listCategoryTree(db, household.id);
@@ -143,9 +145,9 @@ describe('renaming and archiving', () => {
     await expect(renameCategory(db, 'someone-else', find('food-dining'), 'Mine')).rejects.toThrow(
       CategoryChangeError,
     );
-    await expect(setSubcategoryArchived(db, 'someone-else', find('rent'), true)).rejects.toThrow(
-      CategoryChangeError,
-    );
+    await expect(
+      setSubcategoryArchived(db, 'someone-else', find('hoa-fees'), true),
+    ).rejects.toThrow(CategoryChangeError);
   });
 });
 
@@ -192,18 +194,18 @@ describe('deleting', () => {
 
   it('needs no destination when nothing is filed there', async () => {
     const { db, household, find } = await setup();
-    expect(await deleteSubcategory(db, household.id, find('rent'), null)).toBe(0);
+    expect(await deleteSubcategory(db, household.id, find('hoa-fees'), null)).toBe(0);
   });
 
   it('leaves transactions uncategorized when no destination is chosen', async () => {
     const { db, household, find } = await setup();
-    await db.add('transactions', transaction('t1', household.id, find('rent')));
-    expect(await deleteSubcategory(db, household.id, find('rent'), null)).toBe(1);
+    await db.add('transactions', transaction('t1', household.id, find('hoa-fees')));
+    expect(await deleteSubcategory(db, household.id, find('hoa-fees'), null)).toBe(1);
     expect(await db.get('transactions', 't1')).toMatchObject({
       subcategoryId: null,
       categorySource: null,
     });
-    expect(await db.get('subcategories', find('rent'))).toBeUndefined();
+    expect(await db.get('subcategories', find('hoa-fees'))).toBeUndefined();
   });
 
   it('refuses a destination that is being deleted, archived or unknown', async () => {
@@ -213,9 +215,9 @@ describe('deleting', () => {
       deleteCategory(db, household.id, find('food-dining'), find('coffee-shops')),
     ).rejects.toThrow(CategoryChangeError);
 
-    await setSubcategoryArchived(db, household.id, find('rent'), true);
+    await setSubcategoryArchived(db, household.id, find('hoa-fees'), true);
     await expect(
-      deleteSubcategory(db, household.id, find('groceries'), find('rent')),
+      deleteSubcategory(db, household.id, find('groceries'), find('hoa-fees')),
     ).rejects.toThrow(CategoryChangeError);
 
     await expect(deleteSubcategory(db, household.id, find('groceries'), 'nope')).rejects.toThrow(
@@ -277,7 +279,8 @@ describe('migration v3', () => {
     await v2.add('transactions', transaction('t2', 'h1', null));
     v2.close();
 
-    const db = await openMonarchyDb(name);
+    // Stop at v3: v7 starts categories fresh, uncategorizing every transaction.
+    const db = await openMonarchyDb(name, MIGRATIONS.slice(0, 3));
     opened.push(db);
     expect(await countTransactions(db, 'h1', ['s1'])).toBe(1);
   });

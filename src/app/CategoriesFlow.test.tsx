@@ -70,12 +70,12 @@ describe('managing categories', () => {
 
     // Archive and restore.
     await openCategory(user, 'Housing');
-    await user.click(screen.getByRole('button', { name: 'Rent' }));
+    await user.click(screen.getByRole('button', { name: 'HOA Fees' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Archive' }));
-    const archived = await screen.findByRole('button', { name: /^Rent\s*in Housing$/ });
+    const archived = await screen.findByRole('button', { name: /^HOA Fees\s*in Housing$/ });
     await user.click(archived);
     await user.click(within(sheet()).getByRole('button', { name: 'Restore' }));
-    expect(await screen.findByRole('button', { name: 'Rent' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'HOA Fees' })).toBeInTheDocument();
     expect(screen.queryByText('Archived')).not.toBeInTheDocument();
 
     // File a transaction by hand.

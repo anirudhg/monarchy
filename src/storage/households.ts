@@ -20,6 +20,39 @@ export const defaultDeps: Deps = {
   ids: { newId: () => crypto.randomUUID() },
 };
 
+/** The default categories and sub-categories as records for one household, in order. */
+export function defaultCategoryRecords(
+  householdId: Id,
+  newId: () => Id,
+): { categories: Category[]; subcategories: Subcategory[] } {
+  const categories: Category[] = [];
+  const subcategories: Subcategory[] = [];
+  DEFAULT_CATEGORIES.forEach((seed, categoryIndex) => {
+    const category: Category = {
+      id: newId(),
+      householdId,
+      key: seed.key,
+      name: seed.name,
+      kind: seed.kind,
+      sortOrder: categoryIndex,
+      archived: false,
+    };
+    categories.push(category);
+    seed.subcategories.forEach(([key, name], subIndex) => {
+      subcategories.push({
+        id: newId(),
+        householdId,
+        categoryId: category.id,
+        key,
+        name,
+        sortOrder: subIndex,
+        archived: false,
+      });
+    });
+  });
+  return { categories, subcategories };
+}
+
 /**
  * Return the current household, creating it (with the default categories) on
  * first launch. Runs in one transaction, so a crash can't leave a household
@@ -48,30 +81,10 @@ export async function ensureHousehold(
   void tx.objectStore('households').add(household);
   void tx.objectStore('meta').put({ key: 'currentHouseholdId', value: household.id });
 
-  DEFAULT_CATEGORIES.forEach((seed, categoryIndex) => {
-    const category: Category = {
-      id: deps.ids.newId(),
-      householdId: household.id,
-      key: seed.key,
-      name: seed.name,
-      kind: seed.kind,
-      sortOrder: categoryIndex,
-      archived: false,
-    };
-    void tx.objectStore('categories').add(category);
-    seed.subcategories.forEach(([key, name], subIndex) => {
-      const subcategory: Subcategory = {
-        id: deps.ids.newId(),
-        householdId: household.id,
-        categoryId: category.id,
-        key,
-        name,
-        sortOrder: subIndex,
-        archived: false,
-      };
-      void tx.objectStore('subcategories').add(subcategory);
-    });
-  });
+  const seed = defaultCategoryRecords(household.id, () => deps.ids.newId());
+  for (const category of seed.categories) void tx.objectStore('categories').add(category);
+  for (const subcategory of seed.subcategories)
+    void tx.objectStore('subcategories').add(subcategory);
 
   await tx.done;
   return household;

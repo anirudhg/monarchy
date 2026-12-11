@@ -33,7 +33,7 @@ test.describe('on-device storage', () => {
     await page.reload();
     await page.getByRole('button', { name: 'Categories' }).click();
     await page.getByText('Children').click();
-    await expect(page.getByText('Diapers & Baby Supplies')).toBeVisible();
+    await expect(page.getByText('Child Activities')).toBeVisible();
     expect(await readHousehold()).toEqual(before);
   });
 });

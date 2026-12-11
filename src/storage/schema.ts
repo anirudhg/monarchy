@@ -1,6 +1,7 @@
 import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
+import { startCategoriesFresh } from './freshCategories';
 import type {
   Account,
   Category,
@@ -129,6 +130,9 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   (db) => {
     db.createObjectStore('usage', { keyPath: ['householdId', 'event'] });
   },
+
+  // v7: start categories fresh with the approved default list; every transaction uncategorized.
+  (_db, tx) => startCategoriesFresh(tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

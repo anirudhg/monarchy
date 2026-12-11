@@ -65,7 +65,7 @@ function txn(id: string, householdId: string, subcategoryId: string | null): Tra
   };
 }
 
-/** A database at v3 holding the given records, then opened at the current version. */
+/** A database at v3 holding the given records, then migrated to v4. */
 async function migrateFromV3(seed: {
   subcategories: Subcategory[];
   transactions?: Transaction[];
@@ -82,7 +82,8 @@ async function migrateFromV3(seed: {
   for (const t of seed.transactions ?? []) await v3.add('transactions', t);
   v3.close();
 
-  const db = await openMonarchyDb(name);
+  // Stop at v4: later migrations (v7 starts categories fresh) would replace these records.
+  const db = await openMonarchyDb(name, MIGRATIONS.slice(0, 4));
   opened.push(db);
   return db;
 }

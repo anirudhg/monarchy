@@ -3,12 +3,14 @@ import type { CategoryKind } from './model';
 /**
  * Built-in categories seeded into every new household.
  *
- * Based on Monarch Money's default categories (Monarch's groups become our
- * categories, Monarch's categories become our sub-categories), plus the
- * Children additions from the product spec. Research and mapping notes:
- * docs/research/categories.md.
+ * The list approved in the "trimming the default categories" doc (Dec 2026):
+ * started from Monarch Money's defaults (docs/research/categories.md), trimmed
+ * and sized for AI filing. Schema v7 replaced every household's categories
+ * with this list (decision 0013).
  *
- * Keys are stable identifiers: never change or reuse one. Rename via `name`.
+ * Keys are stable identifiers: never change or reuse one, including retired
+ * keys (credit-card-payment, mortgage, rent, furniture-housewares, check,
+ * balance-adjustments and others from before v7). Rename via `name`.
  */
 export interface DefaultCategory {
   key: string;
@@ -27,6 +29,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
       ['interest', 'Interest'],
       ['business-income', 'Business Income'],
       ['other-income', 'Other Income'],
+      ['rsu-income', 'RSU Income'],
+      ['rental-income', 'Rental Income'],
     ],
   },
   {
@@ -34,9 +38,9 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     name: 'Housing',
     kind: 'expense',
     subcategories: [
-      ['mortgage', 'Mortgage'],
-      ['rent', 'Rent'],
+      ['mortgage-rent', 'Mortgage & Rent'],
       ['home-improvement', 'Home Improvement'],
+      ['hoa-fees', 'HOA Fees'],
     ],
   },
   {
@@ -67,11 +71,12 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     kind: 'expense',
     subcategories: [
       ['auto-payment', 'Auto Payment'],
-      ['public-transit', 'Public Transit'],
       ['gas', 'Gas'],
       ['auto-maintenance', 'Auto Maintenance'],
       ['parking-tolls', 'Parking & Tolls'],
+      ['public-transit', 'Public Transit'],
       ['taxi-ride-shares', 'Taxi & Ride Shares'],
+      ['car-rental', 'Car Rental'],
     ],
   },
   {
@@ -81,14 +86,6 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     subcategories: [
       ['child-care', 'Child Care'],
       ['child-activities', 'Child Activities'],
-      // Monarchy additions (product spec v1):
-      ['diapers-baby-supplies', 'Diapers & Baby Supplies'],
-      ['formula-baby-food', 'Formula & Baby Food'],
-      ['baby-gear-nursery', 'Baby Gear & Nursery'],
-      ['kids-clothing', 'Kids’ Clothing'],
-      ['toys-books', 'Toys & Books'],
-      ['kids-medical', 'Kids’ Medical'],
-      ['pregnancy-birth', 'Pregnancy & Birth'],
     ],
   },
   {
@@ -97,8 +94,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     kind: 'expense',
     subcategories: [
       ['medical', 'Medical'],
-      ['dentist', 'Dentist'],
       ['fitness', 'Fitness'],
+      ['pregnancy-birth', 'Pregnancy & Birth'],
     ],
   },
   {
@@ -108,7 +105,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     subcategories: [
       ['shopping', 'Shopping'],
       ['clothing', 'Clothing'],
-      ['furniture-housewares', 'Furniture & Housewares'],
+      ['home', 'Home'],
       ['electronics', 'Electronics'],
     ],
   },
@@ -121,17 +118,13 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
       ['entertainment-recreation', 'Entertainment & Recreation'],
       ['personal', 'Personal'],
       ['pets', 'Pets'],
-      ['fun-money', 'Fun Money'],
     ],
   },
   {
     key: 'education',
     name: 'Education',
     kind: 'expense',
-    subcategories: [
-      ['student-loans', 'Student Loans'],
-      ['education', 'Education'],
-    ],
+    subcategories: [['education', 'Education']],
   },
   {
     key: 'gifts-donations',
@@ -156,28 +149,12 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     ],
   },
   {
-    key: 'business',
-    name: 'Business',
-    kind: 'expense',
-    subcategories: [
-      ['advertising-promotion', 'Advertising & Promotion'],
-      ['business-utilities-communication', 'Business Utilities & Communication'],
-      ['employee-wages-contract-labor', 'Employee Wages & Contract Labor'],
-      ['business-travel-meals', 'Business Travel & Meals'],
-      ['business-auto-expenses', 'Business Auto Expenses'],
-      ['business-insurance', 'Business Insurance'],
-      ['office-supplies-expenses', 'Office Supplies & Expenses'],
-      ['office-rent', 'Office Rent'],
-      ['postage-shipping', 'Postage & Shipping'],
-    ],
-  },
-  {
     key: 'other',
     name: 'Other',
     kind: 'expense',
     subcategories: [
-      ['check', 'Check'],
       ['miscellaneous', 'Miscellaneous'],
+      ['business-expenses', 'Business Expenses'],
     ],
   },
   {
@@ -186,11 +163,17 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     kind: 'transfer',
     subcategories: [
       // Every move between your own accounts, card payments included: nets to about zero.
-      // ("credit-card-payment" was merged into it in schema v4; never reuse that key.)
       ['transfer', 'Account Transfer'],
-      ['balance-adjustments', 'Balance Adjustments'],
-      // Monarchy addition: counts as saving, not spending (product spec v1).
+    ],
+  },
+  {
+    key: 'savings',
+    name: 'Savings',
+    kind: 'saving',
+    subcategories: [
       ['college-savings-529', 'College Savings (529)'],
+      ['retirement', 'Retirement'],
+      ['brokerage', 'Brokerage'],
     ],
   },
 ];

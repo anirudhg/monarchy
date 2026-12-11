@@ -32,9 +32,9 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 - D2. The first import covers about 2 years; after that, roughly monthly and irregular.
 - D3. Overlapping files never double-count. Duplicate detection is a core requirement.
 - D4. Coverage gaps show calmly as "not uploaded yet", never as an error.
-- D5. Income and spending are both tracked (for savings rate). Card payments and transfers between
-  your own accounts are excluded from both.
-- D6. RSU sale proceeds land in Chase checking and count as income (sub-category RSU Sales).
+- D5. Income, spending and saving are tracked (for savings rate). Card payments and transfers between
+  your own accounts are excluded from all three.
+- D6. RSU sale proceeds land in Chase checking and count as income (sub-category RSU Income).
 
 ## Paycheck breakdown (spec v1.2)
 
@@ -47,12 +47,13 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 
 ## Categorization
 
-- C1. Two levels: categories and sub-categories, seeded from Monarch's defaults plus the spec's
-  Children additions (`src/domain/defaultCategories.ts`, research in `docs/research/categories.md`).
+- C1. Two levels: categories and sub-categories. The default list (`src/domain/defaultCategories.ts`)
+  started from Monarch's and was trimmed to 15 categories and 52 sub-categories (decision 0013).
+  Each category has a type: Income, Spending, Saving or Other.
 - C1a. Users can create their own categories and sub-categories, and rename, archive or delete any
   category or sub-category, built-ins included. Archiving hides it from pickers but keeps its
   history in reports. Deleting asks where to move its transactions first (spec v1.1).
-- C2. College Savings (529) is a transfer: it counts as saving. No per-child tracking in v1.
+- C2. College Savings (529) is saving, under Savings. No per-child tracking in v1.
 - C3. Order: (1) user rules: merchant, amount range, date range; (2) proposal: AI if enabled,
   otherwise the bank's category; (3) user correction, optionally saved as a rule; (4) a new or edited rule
   offers to re-apply to existing transactions.
