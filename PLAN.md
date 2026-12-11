@@ -44,12 +44,12 @@ Spec: see `docs/requirements.md`.
       rule's old and new versions (old matches still in the old category count as the rule's own);
       transactions store no rule id. Rules can match the bank's description text, not just the cleaned
       merchant, with contains, starts with or ends with (case-insensitive), so "starts with Payment to
-      Chase card ending in" catches every card number. Card payments and transfers become default rules
-      seeded for you (replacing import-time built-in detection), visible and editable like any rule.
-      When two rules match, the most recently saved wins (saving an edit makes a rule the newest;
-      default rules start oldest). Before saving, if past matches also fit another rule that files them
-      differently, warn with counts per rule and confirm. Design: the flowchart page in chat; a decision
-      record comes with this work.
+      Chase card ending in" catches every card number. No default rules: import-time card-payment
+      detection is removed, and when you file a card payment or transfer by hand, the "Make a rule from
+      this?" prompt suggests a description rule that you save as a normal rule. When two rules match,
+      the most recently saved wins (saving an edit makes a rule the newest). Before saving, if past
+      matches also fit another rule that files them differently, warn with counts per rule and confirm.
+      Design: the flowchart page in chat; a decision record comes with this work.
 - [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
       saves and which choice was picked (all / all but hand-filed / none), and how often "all but
       hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many of the old
