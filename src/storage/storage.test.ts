@@ -37,6 +37,7 @@ describe('openMonarchyDb', () => {
         'households',
         'imports',
         'meta',
+        'rules',
         'subcategories',
         'transactions',
       ].sort(),

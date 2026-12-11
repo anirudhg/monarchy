@@ -7,6 +7,7 @@ import type {
   Id,
   Import,
   IsoDate,
+  Rule,
   Subcategory,
   Transaction,
 } from '../domain/model';
@@ -39,6 +40,7 @@ export interface MonarchySchema extends DBSchema {
     };
   };
   imports: { key: Id; value: Import; indexes: { householdId: Id; accountId: Id } };
+  rules: { key: Id; value: Rule; indexes: { householdId: Id } };
 }
 
 export type MonarchyDb = IDBPDatabase<MonarchySchema>;
@@ -108,6 +110,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
 
   // v4: one Account Transfer sub-category replaces Transfer and Credit Card Payment.
   (_db, tx) => mergeAccountTransfer(tx),
+
+  // v5: rules.
+  (db) => {
+    db.createObjectStore('rules', { keyPath: 'id' }).createIndex('householdId', 'householdId');
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

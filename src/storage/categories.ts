@@ -1,5 +1,6 @@
 import { checkName, type NameContext } from '../domain/categories';
 import type { Category, CategoryKind, Id, Subcategory } from '../domain/model';
+import { abortQuietly } from './abort';
 import { defaultDeps, type Deps } from './households';
 import type { MonarchyDb } from './schema';
 
@@ -16,7 +17,7 @@ export class CategoryChangeError extends Error {
 
 /** Every change here uses one readwrite transaction over these stores, so helpers share a type. */
 function begin(db: MonarchyDb) {
-  return db.transaction(['categories', 'subcategories', 'transactions'], 'readwrite');
+  return db.transaction(['categories', 'subcategories', 'transactions', 'rules'], 'readwrite');
 }
 type Tx = ReturnType<typeof begin>;
 
@@ -173,7 +174,8 @@ export async function countTransactions(
 
 /**
  * Re-file every transaction filed under `from` to `moveTo`, or leave them
- * uncategorized when `moveTo` is null, then delete the sub-categories.
+ * uncategorized when `moveTo` is null, then delete the sub-categories. Rules
+ * that filed into them file into `moveTo` instead, or are deleted.
  */
 async function deleteAndMove(
   tx: Tx,
@@ -207,6 +209,13 @@ async function deleteAndMove(
       moved++;
     }
     await tx.objectStore('subcategories').delete(subcategory.id);
+  }
+
+  const rules = tx.objectStore('rules');
+  for (const rule of await rules.index('householdId').getAll(householdId)) {
+    if (!deleting.has(rule.subcategoryId)) continue;
+    if (moveTo === null) await rules.delete(rule.id);
+    else await rules.put({ ...rule, subcategoryId: moveTo });
   }
   return moved;
 }
@@ -254,17 +263,7 @@ export async function deleteCategory(
   }
 }
 
-/** Roll back a failed change. The transaction may already have finished on its own. */
-function abortQuietly(tx: Tx): void {
-  try {
-    tx.abort();
-  } catch {
-    // Already committed or aborted: nothing was written after the failure.
-  }
-  tx.done.catch(() => undefined);
-}
-
-/** File a transaction by hand (or clear it). A user's choice is never overwritten by rules. */
+/** File a transaction by hand (or clear it). Rules re-file it only if you choose that when saving one. */
 export async function setTransactionCategory(
   db: MonarchyDb,
   householdId: Id,
