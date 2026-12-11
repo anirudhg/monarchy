@@ -38,9 +38,11 @@ Spec: see `docs/requirements.md`.
       matches and offer: apply to all, all but hand-filed, or none. Edits also handle transactions the
       rule filed (store the rule id on each transaction). Design: the flowchart page in chat; a decision
       record comes with this work.
-- [ ] On-device usage log: count how often each rule choice is picked (all / all but hand-filed / none),
-      to learn whether "all but hand-filed" earns its place. Counts only, stored in IndexedDB, shown in
-      Settings; never sent anywhere. Ships with rules so the counts start from day one.
+- [ ] On-device usage log, to learn whether the rule options earn their place in the UI. Count rule
+      saves and which choice was picked (all / all but hand-filed / none), and how often "all but
+      hand-filed" was offered at all. Count rule edits vs new rules, and for edits, how many matches the
+      rule had filed (moved with it, or no longer matching). Counts only, no merchants or amounts.
+      Stored in IndexedDB, shown in Settings, never sent anywhere. Ships with rules.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [ ] Settings: flag toggles, AI on/off, API key
 - [ ] AI proposal step with every safeguard in decision 0008 (CSP change, Trusted Types)
@@ -67,6 +69,9 @@ Spec: see `docs/requirements.md`.
 
 Future improvements, not scheduled.
 
+- Reassess rule options in the UI after a few months of usage counts (see milestone 3's usage log):
+  drop "all but hand-filed" if it's picked in under about 1 in 20 rule saves; simplify rule edits to
+  "count, then all or none" if edits are rare. Keep recording how each transaction was filed either way.
 - RSU vests: taxes withheld in shares (never reach the bank)
 - Bank sync
 - Budgets
