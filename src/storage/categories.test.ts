@@ -109,7 +109,7 @@ describe('creating', () => {
         { householdId: household.id, categoryId: find('food-dining'), name: 'GROCERIES' },
         deps,
       ),
-    ).rejects.toThrow('already exists');
+    ).rejects.toThrow('A sub-category named “Groceries” already exists in Food & Dining');
   });
 });
 
@@ -195,13 +195,15 @@ describe('deleting', () => {
     expect(await deleteSubcategory(db, household.id, find('rent'), null)).toBe(0);
   });
 
-  it('refuses to delete without a destination when transactions would be orphaned', async () => {
+  it('leaves transactions uncategorized when no destination is chosen', async () => {
     const { db, household, find } = await setup();
     await db.add('transactions', transaction('t1', household.id, find('rent')));
-    await expect(deleteSubcategory(db, household.id, find('rent'), null)).rejects.toThrow(
-      'Choose where to move',
-    );
-    expect(await db.get('subcategories', find('rent'))).toBeDefined();
+    expect(await deleteSubcategory(db, household.id, find('rent'), null)).toBe(1);
+    expect(await db.get('transactions', 't1')).toMatchObject({
+      subcategoryId: null,
+      categorySource: null,
+    });
+    expect(await db.get('subcategories', find('rent'))).toBeUndefined();
   });
 
   it('refuses a destination that is being deleted, archived or unknown', async () => {

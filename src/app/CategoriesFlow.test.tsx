@@ -55,7 +55,9 @@ describe('managing categories', () => {
     await user.click(screen.getByRole('button', { name: '+ Category' }));
     await fillName(user, 'date NIGHTS');
     await user.click(within(sheet()).getByRole('button', { name: 'Create' }));
-    expect(await within(sheet()).findByRole('alert')).toHaveTextContent('already exists');
+    expect(await within(sheet()).findByRole('alert')).toHaveTextContent(
+      'A category named “Date nights” already exists. Choose a different name.',
+    );
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -90,10 +92,12 @@ describe('managing categories', () => {
     await openCategory(user, 'Food & Dining');
     await user.click(screen.getByRole('button', { name: 'Coffee & Tea' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Delete…' }));
-    expect(await within(sheet()).findByText(/1 transaction is filed here/)).toBeInTheDocument();
+    expect(
+      await within(sheet()).findByText('1 transaction will become uncategorized.'),
+    ).toBeInTheDocument();
     const confirm = within(sheet()).getByRole('button', { name: 'Delete Coffee & Tea' });
-    expect(confirm).toBeDisabled();
-    await choose(user, 'Move it to', 'Restaurants & Bars');
+    expect(confirm).toBeEnabled();
+    await choose(user, 'File it under (optional)', 'Restaurants & Bars');
     await user.click(confirm);
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Coffee & Tea' })).not.toBeInTheDocument();

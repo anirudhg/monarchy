@@ -30,8 +30,9 @@ Spec: see `docs/requirements.md`.
 
 ## Milestone 3: categorization (next)
 
-- [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete
-      (with a "move transactions to…" step). Names are unique within their level, ignoring case.
+- [x] Manage categories in the Categories tab (spec v1.1): create, rename, archive/restore, and delete.
+      Deleting leaves its transactions uncategorized unless you pick one sub-category to file them under.
+      Duplicate names are refused (unique within their level, ignoring case).
 - [ ] Bank category → sub-category mapping
 - [ ] Rules (merchant, amount range, date range); correction → rule. On save, show a count of past
       matches and offer: apply to all, all but hand-filed, or none. Edits also handle transactions the

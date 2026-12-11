@@ -41,15 +41,25 @@ describe('checkName', () => {
     expect(checkName('x'.repeat(MAX_NAME_LENGTH), siblings).ok).toBe(true);
   });
 
-  it('rejects a duplicate, ignoring case and spacing', () => {
-    expect(checkName(' coffee  shops', siblings)).toMatchObject({
+  it('rejects a duplicate, ignoring case and spacing, and names where it is', () => {
+    expect(
+      checkName(' coffee  shops', siblings, { what: 'sub-category', where: 'Food & Dining' }),
+    ).toEqual({
       ok: false,
       reason: 'duplicate',
+      message:
+        'A sub-category named “Coffee Shops” already exists in Food & Dining. Choose a different name.',
+    });
+    expect(checkName('groceries', siblings, { what: 'category' })).toMatchObject({
+      message: 'A category named “Groceries” already exists. Choose a different name.',
     });
   });
 
   it('lets an item keep its own name, or change its case', () => {
-    expect(checkName('groceries', siblings, 'a')).toEqual({ ok: true, name: 'groceries' });
+    expect(checkName('groceries', siblings, { selfId: 'a' })).toEqual({
+      ok: true,
+      name: 'groceries',
+    });
   });
 });
 

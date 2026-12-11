@@ -10,14 +10,24 @@ export type NameCheck =
 
 const comparable = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
+export interface NameContext {
+  /** The item being named or renamed, so it can keep its own name. */
+  selfId?: Id;
+  /** For the message: what is being named, and the category it's in (for sub-categories). */
+  what?: 'category' | 'sub-category';
+  where?: string;
+}
+
 /**
  * Clean up a category or sub-category name and check it against its siblings
  * (archived ones included, so restoring one never creates a duplicate).
+ * Duplicates are refused outright: two items with the same name would make
+ * reports and pickers ambiguous.
  */
 export function checkName(
   input: string,
   siblings: readonly { id: Id; name: string }[],
-  selfId?: Id,
+  { selfId, what = 'category', where }: NameContext = {},
 ): NameCheck {
   const name = input.trim().replace(/\s+/g, ' ');
   if (name === '') return { ok: false, reason: 'empty', message: 'Enter a name.' };
@@ -29,8 +39,14 @@ export function checkName(
     };
   }
   const key = comparable(name);
-  if (siblings.some((s) => s.id !== selfId && comparable(s.name) === key)) {
-    return { ok: false, reason: 'duplicate', message: `“${name}” already exists here.` };
+  const clash = siblings.find((s) => s.id !== selfId && comparable(s.name) === key);
+  if (clash) {
+    const place = where ? ` in ${where}` : '';
+    return {
+      ok: false,
+      reason: 'duplicate',
+      message: `A ${what} named “${clash.name}” already exists${place}. Choose a different name.`,
+    };
   }
   return { ok: true, name };
 }

@@ -9,6 +9,7 @@ export function CategorySelect({
   onChange,
   exclude,
   allowNone = false,
+  noneLabel = 'Uncategorized',
 }: {
   label: string;
   tree: readonly CategoryTree[];
@@ -16,6 +17,8 @@ export function CategorySelect({
   onChange: (id: Id | null) => void;
   exclude?: ReadonlySet<Id>;
   allowNone?: boolean;
+  /** Text for the empty choice when allowNone is set. */
+  noneLabel?: string;
 }) {
   const groups = pickerGroups(tree, exclude ? { keep: value, exclude } : { keep: value });
   return (
@@ -28,7 +31,7 @@ export function CategorySelect({
         }}
       >
         {(allowNone || value === null) && (
-          <option value="">{allowNone ? 'Uncategorized' : 'Choose…'}</option>
+          <option value="">{allowNone ? noneLabel : 'Choose…'}</option>
         )}
         {groups.map((group) => (
           <optgroup key={group.label} label={group.label}>

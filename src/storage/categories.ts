@@ -1,4 +1,4 @@
-import { checkName } from '../domain/categories';
+import { checkName, type NameContext } from '../domain/categories';
 import type { Category, CategoryKind, Id, Subcategory } from '../domain/model';
 import { defaultDeps, type Deps } from './households';
 import type { MonarchyDb } from './schema';
@@ -20,8 +20,12 @@ function begin(db: MonarchyDb) {
 }
 type Tx = ReturnType<typeof begin>;
 
-function nameOrThrow(input: string, siblings: { id: Id; name: string }[], selfId?: Id): string {
-  const result = checkName(input, siblings, selfId);
+function nameOrThrow(
+  input: string,
+  siblings: { id: Id; name: string }[],
+  context: NameContext,
+): string {
+  const result = checkName(input, siblings, context);
   if (!result.ok) throw new CategoryChangeError(result.message);
   return result.name;
 }
@@ -64,7 +68,7 @@ export async function createCategory(
     id: deps.ids.newId(),
     householdId: input.householdId,
     key: null,
-    name: nameOrThrow(input.name, siblings),
+    name: nameOrThrow(input.name, siblings, { what: 'category' }),
     kind: input.kind,
     sortOrder: nextOrder(siblings),
     archived: false,
@@ -80,14 +84,14 @@ export async function createSubcategory(
   deps: Deps = defaultDeps,
 ): Promise<Subcategory> {
   const tx = begin(db);
-  await categoryIn(tx, input.householdId, input.categoryId);
+  const parent = await categoryIn(tx, input.householdId, input.categoryId);
   const siblings = await siblingSubcategories(tx, input.categoryId);
   const subcategory: Subcategory = {
     id: deps.ids.newId(),
     householdId: input.householdId,
     categoryId: input.categoryId,
     key: null,
-    name: nameOrThrow(input.name, siblings),
+    name: nameOrThrow(input.name, siblings, { what: 'sub-category', where: parent.name }),
     sortOrder: nextOrder(siblings),
     archived: false,
   };
@@ -106,7 +110,9 @@ export async function renameCategory(
   const tx = begin(db);
   const category = await categoryIn(tx, householdId, id);
   const siblings = await siblingCategories(tx, householdId);
-  await tx.objectStore('categories').put({ ...category, name: nameOrThrow(name, siblings, id) });
+  await tx
+    .objectStore('categories')
+    .put({ ...category, name: nameOrThrow(name, siblings, { selfId: id, what: 'category' }) });
   await tx.done;
 }
 
@@ -118,10 +124,12 @@ export async function renameSubcategory(
 ): Promise<void> {
   const tx = begin(db);
   const subcategory = await subcategoryIn(tx, householdId, id);
+  const parent = await categoryIn(tx, householdId, subcategory.categoryId);
   const siblings = await siblingSubcategories(tx, subcategory.categoryId);
+  const context = { selfId: id, what: 'sub-category', where: parent.name } as const;
   await tx
     .objectStore('subcategories')
-    .put({ ...subcategory, name: nameOrThrow(name, siblings, id) });
+    .put({ ...subcategory, name: nameOrThrow(name, siblings, context) });
   await tx.done;
 }
 
@@ -164,9 +172,8 @@ export async function countTransactions(
 }
 
 /**
- * Move every transaction filed under `from` to `moveTo`, then delete the
- * sub-categories (and the category, if given). Refuses, changing nothing,
- * if transactions would be left pointing at a deleted sub-category.
+ * Re-file every transaction filed under `from` to `moveTo`, or leave them
+ * uncategorized when `moveTo` is null, then delete the sub-categories.
  */
 async function deleteAndMove(
   tx: Tx,
@@ -191,10 +198,12 @@ async function deleteAndMove(
   let moved = 0;
   for (const subcategory of from) {
     for (const transaction of await index.getAll([householdId, subcategory.id])) {
-      if (moveTo === null) {
-        throw new CategoryChangeError('Choose where to move its transactions first.');
-      }
-      await transactions.put({ ...transaction, subcategoryId: moveTo, categorySource: 'user' });
+      await transactions.put({
+        ...transaction,
+        subcategoryId: moveTo,
+        // A destination you picked counts as filed by you.
+        categorySource: moveTo === null ? null : 'user',
+      });
       moved++;
     }
     await tx.objectStore('subcategories').delete(subcategory.id);
@@ -202,7 +211,10 @@ async function deleteAndMove(
   return moved;
 }
 
-/** Delete a sub-category, moving its transactions to `moveTo`. Returns how many moved. */
+/**
+ * Delete a sub-category. Its transactions move to `moveTo`, or become
+ * uncategorized if it's null. Returns how many transactions changed.
+ */
 export async function deleteSubcategory(
   db: MonarchyDb,
   householdId: Id,
@@ -221,7 +233,7 @@ export async function deleteSubcategory(
   }
 }
 
-/** Delete a category and all its sub-categories, moving their transactions to `moveTo`. */
+/** Delete a category and all its sub-categories; their transactions go as in deleteSubcategory. */
 export async function deleteCategory(
   db: MonarchyDb,
   householdId: Id,

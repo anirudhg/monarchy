@@ -247,15 +247,18 @@ function EditSheet({
         ) : (
           <>
             <p>
-              {deleting.count.toLocaleString()} transaction{deleting.count === 1 ? ' is' : 's are'}{' '}
-              filed here.
+              {deleting.count === 1
+                ? '1 transaction will become uncategorized.'
+                : `${deleting.count.toLocaleString()} transactions will become uncategorized.`}
             </p>
             <CategorySelect
-              label={deleting.count === 1 ? 'Move it to' : 'Move them to'}
+              label={`File ${deleting.count === 1 ? 'it' : 'them'} under (optional)`}
               tree={tree}
               value={moveTo}
               onChange={setMoveTo}
               exclude={new Set(item.deletes)}
+              allowNone
+              noneLabel="Leave uncategorized"
             />
           </>
         )}
@@ -264,11 +267,7 @@ function EditSheet({
             {error}
           </p>
         )}
-        <button
-          type="button"
-          disabled={busy || (deleting.count > 0 && moveTo === null)}
-          onClick={() => void remove()}
-        >
+        <button type="button" disabled={busy} onClick={() => void remove()}>
           Delete {item.name}
         </button>
         <button type="button" className="secondary" onClick={close}>
