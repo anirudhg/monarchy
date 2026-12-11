@@ -62,7 +62,10 @@ Spec: see `docs/requirements.md`.
 - [ ] Offer AI once, right after the first import: "Let AI file these 46? Only merchant names are
       sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
       quiet line on the transactions list ("38 uncategorized · Let AI file them") and the switch in
-      Settings.
+      Settings. "Turn on" first shows one skippable checklist: "Untick what you don't use" (hides
+      sub-categories, deletes nothing), with a link to add your own. AI picks only from what's left.
+- [ ] Design a day-1 setup walkthrough (first import, categories, AI), and make its controls easy
+      to find again later (AI on/off and category editing in Settings).
 
 ## Milestone 4: paycheck breakdown (spec v1.2)
 
