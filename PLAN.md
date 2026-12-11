@@ -72,6 +72,10 @@ Future improvements, not scheduled.
 - Reassess rule options in the UI after a few months of usage counts (see milestone 3's usage log):
   drop "all but hand-filed" if it's picked in under about 1 in 20 rule saves; simplify rule edits to
   "count, then all or none" if edits are rare. Keep recording how each transaction was filed either way.
+- Usage counts from friends' devices: once friends use the app, optionally upload the on-device usage
+  counts to a server to learn usage patterns. Breaks "nothing leaves the device" (decision 0001) and
+  needs a server, a CSP change and a decision record with explicit sign-off before any work. Counts
+  only (never merchants, amounts or dates), off by default, opt-in per person, viewable before sending.
 - RSU vests: taxes withheld in shares (never reach the bank)
 - Bank sync
 - Budgets
