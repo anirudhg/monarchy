@@ -6,6 +6,7 @@ import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
 import { ImportScreen } from './ImportScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { TabIcon } from './TabIcon';
 import { TransactionsScreen } from './TransactionsScreen';
 import { useStorage } from './useStorage';
 
@@ -118,7 +119,8 @@ export function App() {
                 setTab(value);
               }}
             >
-              {label}
+              <TabIcon name={value} />
+              <span>{label}</span>
             </button>
           ))}
         </nav>
