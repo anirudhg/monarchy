@@ -1,3 +1,10 @@
+import {
+  addToAiLog,
+  aiLogRows,
+  type AiLogMonth,
+  type AiLogRow,
+  type MonthKey,
+} from '../domain/aiLog';
 import type { Id, Settings } from '../domain/model';
 import { checkApiKey, keyHint } from '../domain/settings';
 import { abortQuietly } from './abort';
@@ -14,6 +21,8 @@ export interface SettingsSummary {
   keyHint: string | null;
   /** The AI offer after an import was answered, so it isn't shown again. */
   aiOffered: boolean;
+  /** AI's picks and how many you changed, newest month first. */
+  aiLog: AiLogRow[];
 }
 
 const defaults = (householdId: Id): Settings => ({ householdId, aiEnabled: false, apiKey: null });
@@ -43,6 +52,7 @@ export async function getSettingsSummary(
     aiEnabled: settings.aiEnabled,
     keyHint: settings.apiKey === null ? null : keyHint(settings.apiKey),
     aiOffered: settings.aiOffered ?? false,
+    aiLog: aiLogRows(settings.aiLog ?? {}),
   };
 }
 
@@ -67,6 +77,16 @@ export async function setAiEnabled(db: MonarchyDb, householdId: Id, on: boolean)
     if (on && s.apiKey === null) throw new SettingsError('Add an API key first.');
     return { ...s, aiEnabled: on };
   });
+}
+
+/** Adds to this month's AI log (domain/aiLog.ts). */
+export async function logAi(
+  db: MonarchyDb,
+  householdId: Id,
+  month: MonthKey,
+  add: Partial<AiLogMonth>,
+): Promise<void> {
+  await update(db, householdId, (s) => ({ ...s, aiLog: addToAiLog(s.aiLog ?? {}, month, add) }));
 }
 
 /** The key itself, for the AI request only (storage/ai.ts). Never pass it to the screen. */

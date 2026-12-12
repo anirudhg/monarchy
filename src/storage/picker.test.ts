@@ -6,6 +6,7 @@ import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import { loadGuesses, pickCategory } from './picker';
 import type { MonarchyDb } from './schema';
+import { getSettingsSummary } from './settings';
 
 let counter = 0;
 const opened: MonarchyDb[] = [];
@@ -115,5 +116,22 @@ describe('pickCategory', () => {
       categorySource: null,
     });
     expect(await names(await add('t2', 'Other'))).toEqual(['Shopping']);
+  });
+});
+
+describe('the AI log', () => {
+  it('counts AI picks you moved, in the month you move them', async () => {
+    const { db, household, sub, add } = await setup();
+    const ai = await add('t1', 'Costco', { key: 'groceries', source: 'llm' });
+    const yours = await add('t2', 'Target', { key: 'shopping', source: 'user' });
+    const kept = await add('t3', 'Safeway', { key: 'groceries', source: 'llm' });
+    const jan = () => new Date(2027, 0, 15);
+    await pickCategory(db, household.id, ai.id, sub('shopping'), jan);
+    // Not counted: your own pick changed, or an AI pick picked again as it was.
+    await pickCategory(db, household.id, yours.id, sub('home'), jan);
+    await pickCategory(db, household.id, kept.id, sub('groceries'), jan);
+    expect((await getSettingsSummary(db, household.id)).aiLog).toEqual([
+      { month: '2027-01', categorized: 0, changed: 1, percent: null },
+    ]);
   });
 });

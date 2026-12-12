@@ -1,3 +1,4 @@
+import type { AiLog } from './aiLog';
 import type { CurrencyCode, Minor } from './money';
 
 /**
@@ -139,6 +140,8 @@ export interface Settings {
   aiOffered?: boolean;
   /** Sub-categories you picked by hand, newest first, for picker guesses. Absent: none yet. */
   recentPicks?: Id[];
+  /** AI's picks and how many you changed, by month. Absent: nothing logged yet. */
+  aiLog?: AiLog;
 }
 
 export interface Import {

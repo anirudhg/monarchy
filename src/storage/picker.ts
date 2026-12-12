@@ -1,4 +1,5 @@
 import { merchantKey } from '../ai/categorize';
+import { addToAiLog, monthKey } from '../domain/aiLog';
 import type { CategoryTree } from '../domain/categories';
 import type { Id, Settings, Transaction } from '../domain/model';
 import { addRecentPick, guessSubcategories, type PickerOption } from '../domain/picker';
@@ -40,26 +41,35 @@ export async function loadGuesses(
   });
 }
 
-/** Files a transaction by hand (null: uncategorized) and remembers the pick for guesses. */
+/**
+ * Files a transaction by hand (null: uncategorized) and remembers the pick for guesses.
+ * Moving one of AI's picks elsewhere counts in this month's AI log.
+ */
 export async function pickCategory(
   db: MonarchyDb,
   householdId: Id,
   transactionId: Id,
   subcategoryId: Id | null,
+  now: () => Date = () => new Date(),
 ): Promise<void> {
+  const before = await db.get('transactions', transactionId);
   await setTransactionCategory(db, householdId, transactionId, subcategoryId);
-  if (subcategoryId === null) return;
+  const changedAi = before?.categorySource === 'llm' && before.subcategoryId !== subcategoryId;
+  if (subcategoryId === null && !changedAi) return;
   const tx = db.transaction('settings', 'readwrite');
   try {
-    const current: Settings = (await tx.store.get(householdId)) ?? {
+    let next: Settings = (await tx.store.get(householdId)) ?? {
       householdId,
       aiEnabled: false,
       apiKey: null,
     };
-    await tx.store.put({
-      ...current,
-      recentPicks: addRecentPick(current.recentPicks ?? [], subcategoryId),
-    });
+    if (subcategoryId !== null) {
+      next = { ...next, recentPicks: addRecentPick(next.recentPicks ?? [], subcategoryId) };
+    }
+    if (changedAi) {
+      next = { ...next, aiLog: addToAiLog(next.aiLog ?? {}, monthKey(now()), { changed: 1 }) };
+    }
+    await tx.store.put(next);
     await tx.done;
   } catch (error) {
     abortQuietly(tx);

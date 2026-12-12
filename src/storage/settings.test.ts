@@ -32,6 +32,7 @@ describe('settings', () => {
       aiEnabled: false,
       keyHint: null,
       aiOffered: false,
+      aiLog: [],
     });
   });
 
@@ -39,7 +40,12 @@ describe('settings', () => {
     const db = await freshDb();
     await saveApiKey(db, 'h1', `  ${KEY} `);
     const summary = await getSettingsSummary(db, 'h1');
-    expect(summary).toEqual({ aiEnabled: false, keyHint: '••••WXYZ', aiOffered: false });
+    expect(summary).toEqual({
+      aiEnabled: false,
+      keyHint: '••••WXYZ',
+      aiOffered: false,
+      aiLog: [],
+    });
     expect(JSON.stringify(summary)).not.toContain('sk-ant');
   });
 
@@ -52,6 +58,7 @@ describe('settings', () => {
       aiEnabled: false,
       keyHint: null,
       aiOffered: false,
+      aiLog: [],
     });
   });
 
@@ -66,6 +73,7 @@ describe('settings', () => {
       aiEnabled: false,
       keyHint: null,
       aiOffered: false,
+      aiLog: [],
     });
   });
 
@@ -77,6 +85,7 @@ describe('settings', () => {
       aiEnabled: false,
       keyHint: null,
       aiOffered: false,
+      aiLog: [],
     });
   });
 });

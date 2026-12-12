@@ -143,7 +143,7 @@ describe('AI after an import', () => {
     });
     expect(claude.fetchFn).toHaveBeenCalledTimes(1);
 
-    // Moving one of AI's picks elsewhere is counted.
+    // Moving one of AI's picks elsewhere is logged.
     const dialog = () => within(screen.getByRole('dialog'));
     await user.click(
       await screen.findByRole('button', { name: /^Whole Foods Market.*Groceries · AI/ }),
@@ -154,9 +154,9 @@ describe('AI after an import', () => {
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
 
     expect(await aiSwitch(user)).not.toBeChecked();
-    await user.click(screen.getByText('Usage counts'));
-    expect(screen.getByText('AI picks you changed').nextElementSibling).toHaveTextContent('1');
-    expect(screen.getByText('Categorized by AI').nextElementSibling).toHaveTextContent('10');
+    // Logged by month: AI's picks, and how many you changed.
+    const log = within(screen.getByRole('region', { name: 'AI picks you changed' }));
+    expect(log.getByText('1 of 10 (10%)')).toBeVisible();
   });
 
   it('turning the switch on offers to categorize what’s uncategorized now', async () => {

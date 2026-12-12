@@ -5,7 +5,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { countAskable } from '../storage/ai';
 import { getSettingsSummary, removeApiKey, setAiEnabled } from '../storage/settings';
 import { listUsage } from '../storage/usage';
-import { AccuracyCheck } from './AccuracyCheck';
+import { formatMonth } from './format';
 import { useAsync } from './useAsync';
 
 /**
@@ -145,8 +145,27 @@ export function SettingsScreen({
                   </button>
                 </div>
               )}
-              <AccuracyCheck db={db} household={household} />
             </>
+          )}
+          {data.value.settings.aiLog.length > 0 && (
+            <section aria-labelledby="ai-log-title">
+              <h3 id="ai-log-title" className="ai-log-title">
+                AI picks you changed
+              </h3>
+              <dl className="ai-log">
+                {data.value.settings.aiLog.map((row) => (
+                  <div key={row.month} className="usage-row">
+                    <dt>{formatMonth(row.month)}</dt>
+                    <dd>
+                      {row.percent === null
+                        ? row.changed.toLocaleString()
+                        : `${row.changed.toLocaleString()} of ${row.categorized.toLocaleString()} (${String(row.percent)}%)`}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="muted small">This should go down as AI learns from your picks.</p>
+            </section>
           )}
           {error && (
             <p className="form-error" role="alert">
