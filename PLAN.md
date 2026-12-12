@@ -68,10 +68,11 @@ Spec: see `docs/requirements.md`.
       a key (past the identity federation offer) and copy it; Paste key. Console buttons open in
       Safari on iOS (undocumented `x-safari-https:`, works from the home-screen app), a plain link
       elsewhere. "Paste key" reads the clipboard and then clears it. Settings shows only the key's
-      state. The AI switch returns in part 2.
-- [ ] Part 2: an AI on/off switch in Settings (needs a key; stored already). On means new imports
-      are categorized without asking. Turning it on asks, with a count, whether to apply it to past
-      transactions too: all of them (except ones you or a rule categorized) or only uncategorized.
+      state.
+- [x] Part 2: "Categorize new imports with AI" switch in Settings, shown once a key exists. On
+      means every import runs AI by itself (with the banner). Turning it on asks "Also categorize
+      the 38 uncategorized transactions now?": only uncategorized ones AI hasn't tried, never
+      redoing earlier picks.
 - [x] AI categorizing with every safeguard in decisions 0008 and 0012: one module sends
       everything (`src/ai/categorize.ts`, plain fetch), the CSP allows exactly
       `https://api.anthropic.com`, Trusted Types on, up to 50 of your past picks as examples.
@@ -96,11 +97,12 @@ Spec: see `docs/requirements.md`.
       iOS pauses the app soon after you switch away, which cuts the job off: it restarts by itself
       when you come back (saved answers aren't asked again), and the database reopens if iOS closed
       it. Unexpected errors name their type ("Something went wrong (UnknownError)").
-- [ ] Part 2: after "Not now", only a quiet line on the transactions list ("38 uncategorized · Let
-      AI categorize them") and the switch in Settings. Offer it once (after the first import), not
-      after every import. Never on app open. No step asking you to adjust categories first: the
-      default list is built for AI, and categories are found by guesses and search, not by
-      scrolling (categories doc).
+- [x] Part 2: the offer becomes "Let AI categorize these 46, and future imports?" [Turn on] [Not
+      now], shown once (the answer is saved), never on app open. Turn on sets up a key first if
+      needed. Afterwards, a quiet line on Transactions: "38 uncategorized AI hasn’t tried yet"
+      [Categorize with AI], which runs AI once without turning the switch on. No step asking you
+      to adjust categories first: the default list is built for AI, and categories are found by
+      guesses and search, not by scrolling (categories doc).
 - [ ] Next after part 2, before the accuracy check (decided Dec 2026). Overhaul picking a category
       (prototype UX today): tapping anywhere on a row is surprising and
       not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
