@@ -41,7 +41,8 @@ Spec: see `docs/requirements.md`.
       sub-categories and rules, leaves every transaction uncategorized, and seeds the new list.
       Decision 0013.
 - [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
-      AI's ongoing use, it only fills in uncategorized transactions and never overwrites one.
+      AI's ongoing use, it only fills in uncategorized transactions and never overwrites one. For
+      people without AI on (not the main user, but kept on purpose).
 - [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
       "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the
@@ -116,27 +117,29 @@ Spec: see `docs/requirements.md`.
 - [x] Rule amounts: Amount and Dates are separate sections on the rule form. Amount offers is,
       between, more than and less than; a rule made from a transaction starts on "is" with its
       amount (decision 0011). No data change: all four save as a lowest and highest amount.
-- [ ] Picker, round 2: "+ New sub-category" from a search with no good match, asking which category
-      with a guess filled in, then "Find others that might fit?" (AI checks past transactions; you
-      tick through; nothing moves until you confirm). Then decide whether true semantic search is
-      worth it (sending typed text to AI needs a decision record). After a few weeks of use, go
-      over the picker usage counts with the user before deciding.
-- [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
-      later (AI on/off and category editing in Settings).
+- [ ] Picker, round 2: "+ New sub-category" at the end of search results, named from the search,
+      asking which category with a guess filled in; it files the transaction and offers "Make a
+      rule?" as usual. ("Find others that might fit?" dropped: the rule offer already finds the same
+      merchant's past transactions, and an AI version would send filed merchants again.) After a
+      few weeks of use, go over the picker usage counts with the user before deciding on true
+      semantic search.
+- [ ] Remove the "· AI" tag from transaction rows (user feedback, Dec 2026).
 
-## Milestone 4: paycheck breakdown (spec v1.2)
+## Milestone 4: reports (moved ahead of paycheck breakdown, Dec 2026)
+
+- [ ] Filter and sort the transactions list: filter by category and dates, sort by date or amount
+      (user feedback, Dec 2026). Built on the shared filter model below.
+- [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
+- [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
+- [ ] Month exclusion and one-off tagging
+
+## Milestone 5: paycheck breakdown (spec v1.2)
 
 - [x] RSU Income sub-category (in the default list since schema v7)
 - [ ] Pay stub template from ADP: gross pay and each deduction, with saving vs cost categories
 - [ ] Match payroll deposits in checking; show each as gross income minus deductions
 - [ ] Mismatch note when a deposit differs from the template
 - [ ] Year-to-date check-in that spreads differences over paychecks since the last one
-
-## Milestone 5: reports
-
-- [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
-- [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
-- [ ] Month exclusion and one-off tagging
 
 ## Milestone 6: gentle flags
 
@@ -149,6 +152,9 @@ Spec: see `docs/requirements.md`.
 
 Future improvements, not scheduled.
 
+- Day-1 setup walkthrough (first import, AI), with its controls easy to find again later (AI on/off
+  and category editing in Settings). Deferred Dec 2026: matters most for people other than the main
+  user.
 - Reassess rule options in the UI after a few months of usage counts (see milestone 3's usage log):
   drop "all but hand-filed" if it's picked in under about 1 in 20 rule saves; simplify rule edits to
   "count, then all or none" if edits are rare. Keep recording how each transaction was filed either way.
