@@ -104,7 +104,6 @@ export function TransactionsScreen({ db, household, dataVersion, onStartAi }: Pr
                     {t.subcategoryId
                       ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
                       : 'Uncategorized'}
-                    {t.subcategoryId && t.categorySource === 'llm' && ' · AI'}
                   </span>
                 </button>
               </li>

@@ -79,7 +79,7 @@ Spec: see `docs/requirements.md`.
       `https://api.anthropic.com`, Trusted Types on, up to 50 of your past picks as examples.
       Claude Haiku 5.5, no thinking, answers limited by a JSON schema to your sub-categories or
       "unsure" (unsure stays uncategorized). Each merchant is asked once and its answer saved,
-      unsure included (schema v9). AI's picks show "· AI" on the transactions list. Check on the
+      unsure included (schema v9). Check on the
       phone with a real key: picks, cost per import, and Trusted Types not breaking anything.
 - [x] One-line definitions with examples for every built-in sub-category, to send with each
       request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
@@ -123,7 +123,8 @@ Spec: see `docs/requirements.md`.
       merchant's past transactions, and an AI version would send filed merchants again.) After a
       few weeks of use, go over the picker usage counts with the user before deciding on true
       semantic search.
-- [ ] Remove the "· AI" tag from transaction rows (user feedback, Dec 2026).
+- [x] Removed the "· AI" tag from transaction rows (user feedback, Dec 2026). The source is still
+      stored, for the AI log.
 
 ## Milestone 4: reports (moved ahead of paycheck breakdown, Dec 2026)
 
