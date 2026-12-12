@@ -1,6 +1,8 @@
 # 0008. Privacy exception: optional AI categorization via the Anthropic API
 
-**Status:** Accepted (2026-12-09), product decision by Ani. Implementation is planned for milestone 3.
+**Status:** Accepted (2026-12-09), product decision by Ani. Implemented in v0.11 (Dec 2026):
+`src/ai/categorize.ts`, `security/csp.ts` and `src/pwa/trustedTypes.ts`. Requests use plain
+`fetch`, not the SDK, to keep dependencies down.
 Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent as examples.
 
 ## ⚠️ What this changes

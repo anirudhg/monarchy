@@ -29,7 +29,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 ## Security rules (non-negotiable)
 
 - **Never loosen the CSP** (`security/csp.ts`). `connect-src` is `'self'`, plus exactly
-  `https://api.anthropic.com` once AI categorization ships (decision 0008). No third-party
+  `https://api.anthropic.com` for AI categorizing (decision 0008). Trusted Types stay required. No third-party
   scripts, fonts, analytics or CDNs. `security/csp.test.ts` and `e2e/app.spec.ts` enforce this;
   never edit those tests to make a change pass. A change needs a decision record and explicit user sign-off.
 - **Never auto-activate updates.** `registerType: 'prompt'`, `skipWaiting: false`.
@@ -57,7 +57,8 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 ## Layout
 
 - `src/app/`: app shell and styles
-- `src/pwa/`: service worker registration and the tap-to-update banner
+- `src/ai/`: the one module that talks to the Anthropic API (decisions 0008, 0012). Nothing else may.
+- `src/pwa/`: service worker registration, the tap-to-update banner and the Trusted Types policy
 - `src/domain/`: pure finance logic and types (money, model, default categories). No DOM, no storage.
 - `src/import/`: pure CSV parsing, statement formats, merchant cleanup, dedup planning, coverage
 - `src/storage/`: IndexedDB schema, migrations and repositories

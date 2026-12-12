@@ -78,6 +78,49 @@ test.describe('security: content security policy', () => {
   });
 });
 
+test.describe('security: the one allowed outside address and Trusted Types', () => {
+  test('lets requests reach the Anthropic API, and nothing else', async ({ page, context }) => {
+    // The route aborts everything, so the test never touches the real internet.
+    const reached: string[] = [];
+    await context.route(
+      (url) => url.hostname !== 'localhost',
+      (route) => {
+        reached.push(new URL(route.request().url()).origin);
+        return route.abort();
+      },
+    );
+    await page.goto('./');
+    const violations = await page.evaluate(async () => {
+      const seen: string[] = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        seen.push(event.blockedURI);
+      });
+      await Promise.allSettled([
+        fetch('https://api.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
+        fetch('https://evil.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
+        fetch('http://api.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return seen;
+    });
+    expect(reached).toEqual(['https://api.anthropic.com']);
+    expect(violations).toHaveLength(2);
+  });
+
+  test('refuses HTML strings in script sinks', async ({ page }) => {
+    await page.goto('./');
+    const blocked = await page.evaluate(() => {
+      try {
+        document.createElement('div').innerHTML = '<img src=x onerror=alert(1)>';
+        return false;
+      } catch (error) {
+        return error instanceof TypeError;
+      }
+    });
+    expect(blocked).toBe(true);
+  });
+});
+
 test.describe('offline', () => {
   test('works offline after the first visit', async ({ page, context }) => {
     await page.goto('./');

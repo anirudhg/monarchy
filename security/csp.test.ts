@@ -8,14 +8,27 @@ import { CSP_DIRECTIVES, cspMetaTag, serializeCsp, type CspDirectives } from './
  */
 const directives: CspDirectives = CSP_DIRECTIVES;
 const ALL_SOURCES = Object.values(directives).flat();
+/** The one outside address allowed, for AI categorizing (decision 0008). Only in connect-src. */
+const AI_ORIGIN = 'https://api.anthropic.com';
 
 describe('Content Security Policy', () => {
   it('denies everything by default', () => {
     expect(directives['default-src']).toEqual(["'none'"]);
   });
 
-  it('only allows network connections to the app’s own origin', () => {
-    expect(directives['connect-src']).toEqual(["'self'"]);
+  it('only allows network connections to the app’s own origin and the Anthropic API', () => {
+    expect(directives['connect-src']).toEqual(["'self'", AI_ORIGIN]);
+  });
+
+  it('allows the Anthropic API nowhere but connect-src', () => {
+    for (const [name, sources] of Object.entries(directives)) {
+      if (name !== 'connect-src') expect(sources).not.toContain(AI_ORIGIN);
+    }
+  });
+
+  it('requires Trusted Types, with only the one default policy', () => {
+    expect(directives['require-trusted-types-for']).toEqual(["'script'"]);
+    expect(directives['trusted-types']).toEqual(['default']);
   });
 
   it('only runs scripts from the app’s own origin', () => {
@@ -27,8 +40,8 @@ describe('Content Security Policy', () => {
     expect(ALL_SOURCES).not.toContain("'unsafe-eval'");
   });
 
-  it('never allows wildcards or remote schemes', () => {
-    for (const source of ALL_SOURCES) {
+  it('never allows wildcards or remote schemes, apart from the one AI address', () => {
+    for (const source of ALL_SOURCES.filter((s) => s !== AI_ORIGIN)) {
       expect(source).not.toContain('*');
       expect(source).not.toMatch(/^(https?|wss?|blob|filesystem):/);
       expect(source).not.toMatch(/^[a-z0-9-]+\.[a-z]/i); // bare hostnames
@@ -41,7 +54,7 @@ describe('Content Security Policy', () => {
   });
 
   it('serializes into a single meta tag', () => {
-    expect(serializeCsp()).toContain("connect-src 'self'");
+    expect(serializeCsp()).toContain("connect-src 'self' https://api.anthropic.com;");
     expect(cspMetaTag()).toMatch(
       /^<meta http-equiv="Content-Security-Policy" content="[^"]+" \/>$/,
     );

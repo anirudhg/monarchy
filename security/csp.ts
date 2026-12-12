@@ -1,9 +1,13 @@
 /**
  * Content Security Policy for the built app.
  *
- * The core guarantee: the app may only talk to its own origin. Financial data
- * lives on the device and must never leave it, so `connect-src` is 'self' and
- * nothing else. See docs/decisions/0003-content-security-policy.md.
+ * The core guarantee: the app may only talk to its own origin, plus exactly one
+ * outside address for optional AI categorizing, https://api.anthropic.com (decision
+ * 0008). See docs/decisions/0003-content-security-policy.md.
+ *
+ * Trusted Types (0008, safeguard 8) block DOM script injection: strings can't
+ * reach script sinks such as innerHTML. The one policy, `default`, only lets the
+ * service worker’s own URL through (src/pwa/trustedTypes.ts).
  *
  * Delivered as a <meta> tag because GitHub Pages cannot set response headers.
  * (A meta CSP cannot use frame-ancestors, report-uri or sandbox; we accept that.)
@@ -17,11 +21,13 @@ export const CSP_DIRECTIVES = {
   'style-src': ["'self'"],
   'img-src': ["'self'", 'data:'],
   'font-src': ["'self'"],
-  'connect-src': ["'self'"],
+  'connect-src': ["'self'", 'https://api.anthropic.com'],
   'manifest-src': ["'self'"],
   'worker-src': ["'self'"],
   'base-uri': ["'none'"],
   'form-action': ["'none'"],
+  'require-trusted-types-for': ["'script'"],
+  'trusted-types': ['default'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type CspDirectives = Record<string, readonly string[]>;
