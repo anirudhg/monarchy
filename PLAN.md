@@ -40,9 +40,11 @@ Spec: see `docs/requirements.md`.
       (types: Income, Spending, Saving, Other). Schema v7 starts fresh: deletes all categories,
       sub-categories and rules, leaves every transaction uncategorized, and seeds the new list.
       Decision 0013.
-- [ ] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable. Like
-      AI's ongoing use, it only fills in uncategorized transactions and never overwrites one. For
-      people without AI on (not the main user, but kept on purpose).
+- [x] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable
+      (`src/domain/bankCategories.ts`, Chase's categories and Amex's detailed ones; vague ones like
+      "Bills & Utilities" are left out). Used only when AI is off at the time of import, after
+      rules; it never overwrites. For people without AI on (not the main user, but kept on
+      purpose).
 - [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
       "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the

@@ -81,7 +81,8 @@ describe('managing categories', () => {
     // File a transaction by hand.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await user.click(await screen.findByRole('button', { name: /Blue Bottle Coffee/ }));
-    await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
+    // The bank's category filed it (AI is off).
+    await user.click(within(sheet()).getByRole('button', { name: 'Category: Restaurants & Bars' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Coffee & Tea' }));
     const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));

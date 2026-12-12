@@ -1,4 +1,6 @@
 import type { Id, Import, IsoDate, Rule, StatementSource, Transaction } from '../domain/model';
+import { subcategoryForBank } from '../domain/bankCategories';
+import type { CategoryTree } from '../domain/categories';
 import { newestMatch } from '../domain/rules';
 import type { CurrencyCode } from '../domain/money';
 import { daysBetween } from '../import/dates';
@@ -71,8 +73,28 @@ export async function commitImport(
   commit: ImportCommit,
   deps: Deps = defaultDeps,
 ): Promise<ImportResult> {
-  const tx = db.transaction(['imports', 'transactions'], 'readwrite');
+  const tx = db.transaction(
+    ['imports', 'transactions', 'settings', 'categories', 'subcategories'],
+    'readwrite',
+  );
   const transactions = tx.objectStore('transactions');
+  // With AI off at the time of import, the bank's category fills what rules don't.
+  const aiOn = (await tx.objectStore('settings').get(commit.householdId))?.aiEnabled ?? false;
+  const tree: CategoryTree[] = [];
+  if (!aiOn) {
+    const byHousehold = IDBKeyRange.only(commit.householdId);
+    const categories = await tx.objectStore('categories').index('householdId').getAll(byHousehold);
+    const subcategories = await tx
+      .objectStore('subcategories')
+      .index('householdId')
+      .getAll(byHousehold);
+    for (const category of categories) {
+      tree.push({
+        category,
+        subcategories: subcategories.filter((s) => s.categoryId === category.id),
+      });
+    }
+  }
   const byKey = transactions.index('accountId_dedupKey');
   const now = deps.clock.now().toISOString();
   const importId = deps.ids.newId();
@@ -85,6 +107,7 @@ export async function commitImport(
       continue;
     }
     const rule = newestMatch(commit.rules, row);
+    const fromBank = rule || aiOn ? null : subcategoryForBank(row.bankCategory, tree);
     const transaction: Transaction = {
       id: deps.ids.newId(),
       householdId: commit.householdId,
@@ -96,8 +119,8 @@ export async function commitImport(
       description: row.description,
       merchant: row.merchant,
       bankCategory: row.bankCategory,
-      subcategoryId: rule?.subcategoryId ?? null,
-      categorySource: rule ? 'rule' : null,
+      subcategoryId: rule?.subcategoryId ?? fromBank,
+      categorySource: rule ? 'rule' : fromBank !== null ? 'bank' : null,
       oneOff: false,
       note: null,
       dedupKey: row.dedupKey,

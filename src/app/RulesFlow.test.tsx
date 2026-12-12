@@ -43,23 +43,28 @@ describe('rules', () => {
     await screen.findByText('Added 6 transactions.');
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
 
-    // File one Trader Joe's and make a rule: it offers to file the other one too.
+    // File one Trader Joe's and make a rule: it offers to file the other one too, which the
+    // bank's category filed (AI is off).
     const [traderJoes] = await screen.findAllByRole('button', { name: /^Trader Joe's/ });
     if (traderJoes) await user.click(traderJoes);
     // The bank's text is shown under the name, in case the name is unclear. Its category isn't.
     expect(within(sheet()).getByText("Bank text: TRADER JOE'S #123")).toBeVisible();
     expect(within(sheet()).queryByText(/Bank category/)).not.toBeInTheDocument();
     await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await fileFirst(user, /^Trader Joe's/, 'Groceries');
-    expect(within(sheet()).getByText("Merchant contains “Trader Joe's” → Groceries")).toBeVisible();
+    await fileFirst(user, /^Trader Joe's/, 'Restaurants & Bars');
+    expect(
+      within(sheet()).getByText("Merchant contains “Trader Joe's” → Restaurants & Bars"),
+    ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
     expect(within(sheet()).getByLabelText('Text')).toHaveValue("Trader Joe's");
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText('1 past transaction matches')).toBeVisible();
-    expect(within(sheet()).getByLabelText('Categorize it as Groceries')).toBeChecked();
+    expect(within(sheet()).getByLabelText('Categorize it as Restaurants & Bars')).toBeChecked();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /Trader Joe's.*Groceries/ })).toHaveLength(2);
+      expect(
+        screen.getAllByRole('button', { name: /Trader Joe's.*Restaurants & Bars/ }),
+      ).toHaveLength(2);
     });
 
     // A card payment suggests matching the start of the merchant.
@@ -87,14 +92,14 @@ describe('rules', () => {
 
     // Edit it to another category: what it filed moves along, once confirmed.
     await user.click(rule);
-    await choose(user, 'Categorize as', 'Restaurants & Bars');
+    await choose(user, 'Categorize as', 'Groceries');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(
       await within(sheet()).findByText('2 transactions categorized by this rule'),
     ).toBeVisible();
-    expect(within(sheet()).getByLabelText('Move to Restaurants & Bars')).toBeChecked();
+    expect(within(sheet()).getByLabelText('Move to Groceries')).toBeChecked();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
-    expect(await screen.findByText('→ Restaurants & Bars')).toBeVisible();
+    expect(await screen.findByText('→ Groceries')).toBeVisible();
 
     // Delete it: nothing moves.
     await user.click(screen.getByRole('button', { name: /Merchant contains “Trader Joe's”/ }));
@@ -104,9 +109,7 @@ describe('rules', () => {
 
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await waitFor(() => {
-      expect(
-        screen.getAllByRole('button', { name: /Trader Joe's.*Restaurants & Bars/ }),
-      ).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: /Trader Joe's.*Groceries/ })).toHaveLength(2);
     });
   });
 

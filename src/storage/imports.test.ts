@@ -7,7 +7,7 @@ import type { StatementRow } from '../import/formats';
 import { keyRows, planImport } from '../import/plan';
 import { createAccount, listAccounts } from './accounts';
 import { openMonarchyDb } from './db';
-import { ensureHousehold, type Deps } from './households';
+import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb, type MonarchySchema } from './schema';
 import {
   commitImport,
@@ -138,8 +138,8 @@ describe('commitImport', () => {
     expect(stored[2]).toMatchObject({
       merchant: 'Blue Bottle Coffee',
       bankCategory: 'Food & Drink',
-      subcategoryId: null,
-      categorySource: null,
+      // AI is off, so the bank's category files it.
+      categorySource: 'bank',
       importId: result.importRecord.id,
       householdId: household.id,
     });
@@ -189,6 +189,65 @@ describe('commitImport', () => {
     );
     expect(payment).toMatchObject({ subcategoryId: 'sub-transfer', categorySource: 'rule' });
     expect(coffee).toMatchObject({ subcategoryId: null, categorySource: null });
+  });
+
+  it('with AI off, files the rest by the bank’s category, after rules', async () => {
+    const { db, household, account, deps } = await setup();
+    const groceries = (await listCategoryTree(db, household.id))
+      .flatMap((t) => t.subcategories)
+      .find((s) => s.key === 'groceries');
+    const rows = keyRows([
+      row('2026-11-01', -2000, 'CORNER MARKET', { bankCategory: 'Groceries' }),
+      row('2026-11-02', -3000, 'TRAIL COFFEE', { bankCategory: 'Food & Drink' }),
+      row('2026-11-03', -4000, 'ODDS AND ENDS', { bankCategory: 'Miscellaneous' }),
+    ]);
+    const rule: Rule = {
+      id: 'r1',
+      householdId: household.id,
+      field: 'merchant',
+      match: 'contains',
+      text: 'trail coffee',
+      minAmount: null,
+      maxAmount: null,
+      fromDate: null,
+      toDate: null,
+      subcategoryId: 'sub-coffee',
+      savedAt: '2026-12-01T00:00:00Z',
+    };
+    await commitImport(
+      db,
+      { ...commitFor({ householdId: household.id, accountId: account.id }, rows), rules: [rule] },
+      deps,
+    );
+
+    const filed = Object.fromEntries(
+      (await listTransactions(db, household.id)).map((t) => [
+        t.merchant,
+        [t.subcategoryId, t.categorySource],
+      ]),
+    );
+    expect(filed).toEqual({
+      'Corner Market': [groceries?.id, 'bank'],
+      'Trail Coffee': ['sub-coffee', 'rule'],
+      'Odds and Ends': [null, null],
+    });
+  });
+
+  it('with AI on, leaves the bank’s category for AI', async () => {
+    const { db, household, account, deps } = await setup();
+    await db.put('settings', { householdId: household.id, aiEnabled: true, apiKey: 'sk-ant-x' });
+    const rows = keyRows([
+      row('2026-11-01', -2000, 'CORNER MARKET', { bankCategory: 'Groceries' }),
+    ]);
+    await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+    expect((await listTransactions(db, household.id))[0]).toMatchObject({
+      subcategoryId: null,
+      categorySource: null,
+    });
   });
 
   it('never stores the same dedup key twice, even if asked to', async () => {

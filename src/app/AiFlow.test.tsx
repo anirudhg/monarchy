@@ -135,10 +135,11 @@ describe('AI after an import', () => {
     expect(screen.queryByRole('region', { name: 'AI categorizing' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    expect(await screen.findByText('11 uncategorized AI hasn’t tried yet')).toBeVisible();
+    // AI was off at import, so the bank's category filed 5 of the Chase rows.
+    expect(await screen.findByText('6 uncategorized AI hasn’t tried yet')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Categorize with AI' }));
     await pasteNewKey(user, 'Transactions');
-    expect(await (await banner()).findByText('AI categorized 10 transactions.')).toBeVisible();
+    expect(await (await banner()).findByText('AI categorized 5 transactions.')).toBeVisible();
     // Delta came back unsure, so nothing is left for AI to try.
     await vi.waitFor(() => {
       expect(screen.queryByText(/AI hasn’t tried yet/)).toBeNull();
@@ -156,7 +157,7 @@ describe('AI after an import', () => {
     expect(await aiSwitch(user)).not.toBeChecked();
     // Logged by month: AI's picks, and how many you changed.
     const log = within(screen.getByRole('region', { name: 'AI picks you changed' }));
-    expect(log.getByText('1 of 10 (10%)')).toBeVisible();
+    expect(log.getByText('1 of 5 (20%)')).toBeVisible();
   });
 
   it('turning the switch on offers to categorize what’s uncategorized now', async () => {
