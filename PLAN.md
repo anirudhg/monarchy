@@ -83,10 +83,13 @@ Spec: see `docs/requirements.md`.
 - [x] One-line definitions with examples for every built-in sub-category, to send with each
       request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
       every household; sub-categories you make go to AI by name only.
-- [ ] Accuracy check in Settings, not the main flow: AI categorizes transactions you already categorized,
-      without changing them, and shows how often it agreed and said unsure, against the target
-      (keep 9 in 10 picks, unsure under 1 in 5). Start with the cheapest model; offer a stronger one
-      only if it misses, and only with the user's OK. Usage counts add AI picks changed and unsure.
+- [x] Accuracy check in Settings (decision 0014): AI looks at up to 200 merchants you or your
+      rules filed, with examples only from other merchants, and changes nothing. It shows how often
+      it agreed and said unsure against the target (agree on 9 in 10, unsure under 1 in 5), and
+      where it disagreed. Usage counts add what AI categorized, its unsure answers, and AI picks
+      you changed. Run it on the phone with a real key and go over the result together.
+- [ ] If the check misses the target: improve the definitions and examples first; offer a
+      stronger model only with the user's OK (a new decision).
 - [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
       Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
       once renames every transaction with the same bank text.
