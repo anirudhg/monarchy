@@ -71,7 +71,8 @@ async function categorizeWithNewKey(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Paste key' }));
 }
 
-const banner = () => within(screen.getByRole('region', { name: 'AI categorizing' }));
+/** The banner above the tabs, once it has appeared. */
+const banner = async () => within(await screen.findByRole('region', { name: 'AI categorizing' }));
 
 describe('AI after an import', () => {
   it('offers AI, sets up a key on the way, categorizes, and says when it’s done', async () => {
@@ -82,14 +83,14 @@ describe('AI after an import', () => {
     ).toBeVisible();
     await categorizeWithNewKey(user);
 
-    expect(await banner().findByText('AI categorized 4 transactions.')).toBeVisible();
-    expect(banner().getByText('1 left uncategorized: AI wasn’t sure.')).toBeVisible();
+    expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
+    expect((await banner()).getByText('1 left uncategorized: AI wasn’t sure.')).toBeVisible();
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
     expect(claude.fetchFn).toHaveBeenCalledTimes(1);
     // Only merchant names and the bank's categories went out: no amounts or dates.
     expect(claude.bodies[0]).not.toMatch(/112\.8|11280|2026-12-01|activity\.csv/);
 
-    await user.click(banner().getByRole('button', { name: 'See' }));
+    await user.click((await banner()).getByRole('button', { name: 'See' }));
     expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
     expect(await screen.findByText(/Groceries · AI/)).toBeVisible();
     // Seeing the result clears the banner.
@@ -101,14 +102,18 @@ describe('AI after an import', () => {
     const user = await importAmex();
     await categorizeWithNewKey(user);
 
-    expect(await banner().findByText('Categorizing with AI… 0 of 5 merchants')).toBeVisible();
-    expect(banner().getByRole('progressbar')).toHaveAttribute('max', '5');
-    expect(banner().getByText('You can keep using the app.')).toBeVisible();
+    expect(
+      await (await banner()).findByText('Categorizing with AI… 0 of 5 merchants'),
+    ).toBeVisible();
+    expect((await banner()).getByRole('progressbar')).toHaveAttribute('max', '5');
+    expect(
+      (await banner()).getByText('Keep Monarchy open until it’s done. Other tabs are fine.'),
+    ).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Home' }));
     claude.release();
-    expect(await banner().findByText('AI categorized 4 transactions.')).toBeVisible();
-    await user.click(banner().getByRole('button', { name: 'See' }));
+    expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
+    await user.click((await banner()).getByRole('button', { name: 'See' }));
     expect(await screen.findByText(/Groceries · AI/)).toBeVisible();
   });
 
@@ -124,11 +129,11 @@ describe('AI after an import', () => {
     vi.stubGlobal('fetch', fetchFn);
     const user = await importAmex();
     await categorizeWithNewKey(user);
-    expect(await banner().findByRole('alert')).toHaveTextContent('didn’t accept your key');
+    expect(await (await banner()).findByRole('alert')).toHaveTextContent('didn’t accept your key');
     expect(screen.getByText('Added 5 transactions.')).toBeVisible();
-    expect(banner().getByRole('button', { name: 'Dismiss' })).toBeVisible();
+    expect((await banner()).getByRole('button', { name: 'Dismiss' })).toBeVisible();
 
-    await user.click(banner().getByRole('button', { name: 'Try again' }));
+    await user.click((await banner()).getByRole('button', { name: 'Try again' }));
     await vi.waitFor(() => {
       expect(fetchFn).toHaveBeenCalledTimes(2);
     });

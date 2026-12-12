@@ -36,7 +36,9 @@ export function AiBanner({
             max={job.progress?.total ?? 1}
             aria-label="Merchants categorized"
           />
-          <span className="muted small">You can keep using the app.</span>
+          <span className="muted small">
+            Keep Monarchy open until it’s done. Other tabs are fine.
+          </span>
         </div>
       )}
       {job.status === 'done' && (

@@ -59,6 +59,7 @@ async function runMigrations(
 export async function openMonarchyDb(
   name: string = DEFAULT_DB_NAME,
   migrations: Migrations = MIGRATIONS,
+  { onTerminated }: { onTerminated?: () => void } = {},
 ): Promise<MonarchyDb> {
   if (typeof indexedDB === 'undefined') {
     throw new StorageUnavailableError(new Error('indexedDB is not defined'));
@@ -74,6 +75,10 @@ export async function openMonarchyDb(
       blocking() {
         // A newer version of the app (another tab) needs to upgrade: step aside.
         // Our own tab reloads into the new version via the update banner.
+      },
+      terminated() {
+        // The browser closed the connection (iOS can, while the app is in the background).
+        onTerminated?.();
       },
     });
   } catch (error) {

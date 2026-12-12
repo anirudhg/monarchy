@@ -93,6 +93,9 @@ Spec: see `docs/requirements.md`.
       with AI] [Not now]. With no key, it opens "Set up AI" and carries on once a key is saved.
       It runs app-wide: a banner above the tabs shows progress ("12 of 38 merchants", counted from
       the streamed reply), so you can leave the page, then the result with [See] and dismiss.
+      iOS pauses the app soon after you switch away, which cuts the job off: it restarts by itself
+      when you come back (saved answers aren't asked again), and the database reopens if iOS closed
+      it. Unexpected errors name their type ("Something went wrong (UnknownError)").
 - [ ] Part 2: after "Not now", only a quiet line on the transactions list ("38 uncategorized · Let
       AI categorize them") and the switch in Settings. Offer it once (after the first import), not
       after every import. Never on app open. No step asking you to adjust categories first: the
