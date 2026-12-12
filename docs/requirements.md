@@ -11,7 +11,7 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 
 ## Users
 
-- v1: one user (Ani). Later: a partner in the same household; friends in separate households.
+- v1: one user. Later: a partner in the same household; friends in separate households.
 - Every record belongs to a household from day one.
 
 ## Privacy
@@ -92,6 +92,6 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 
 ## Success
 
-- After importing, Ani can quickly state the year's income and expenses.
+- After importing, the user can quickly state the year's income and expenses.
 - The inflow and outflow view makes spending shares clear at a glance.
-- Ani never feels worse after opening the app.
+- The user never feels worse after opening the app.

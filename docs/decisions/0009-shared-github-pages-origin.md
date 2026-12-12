@@ -10,7 +10,7 @@ share **one origin, one IndexedDB and one storage area**.
 
 ## Decision
 
-Stay on `https://anirudhg.github.io/monarchy/` for now. Ani isn't sure whether other Pages
+Stay on `https://anirudhg.github.io/monarchy/` for now. The user isn't sure whether other Pages
 sites will be published.
 
 ## ⚠️ Rule while this holds

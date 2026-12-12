@@ -1,6 +1,6 @@
 # 0008. Privacy exception: optional AI categorization via the Anthropic API
 
-**Status:** Accepted (2026-12-09), product decision by Ani. Implemented in v0.11 (Dec 2026):
+**Status:** Accepted (2026-12-09), product decision by the user. Implemented in v0.11 (Dec 2026):
 `src/ai/categorize.ts`, `security/csp.ts` and `src/pwa/trustedTypes.ts`. Requests use plain
 `fetch`, not the SDK, to keep dependencies down.
 Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent as examples.
@@ -8,12 +8,12 @@ Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent
 ## ⚠️ What this changes
 
 Before: the app can't send anything off the device. After: **the app can send data to exactly
-one outside address, `https://api.anthropic.com`.** Ani chose this knowingly, with the AI off by default.
+one outside address, `https://api.anthropic.com`.** The user chose this knowingly, with the AI off by default.
 
 ## Context
 
 The spec wants rules-first categorization, with an AI proposal for transactions no rule matches.
-There is no backend, so the phone calls the Anthropic API directly with Ani's own API key, stored on the device.
+There is no backend, so the phone calls the Anthropic API directly with the user's own API key, stored on the device.
 
 ## Decision
 
@@ -49,7 +49,7 @@ account names or numbers, descriptions beyond the merchant, notes, or any other 
   keys apart. The safeguards above make injection hard but can't rule it out.
 - **Server-side tools.** The Anthropic API offers server-side tools such as web fetch and web
   search. Injected code could ask the model to fetch an attacker's URL with data in it, even
-  using Ani's own key, so data would leave via Anthropic's servers. Our own requests never
+  using the user's own key, so data would leave via Anthropic's servers. Our own requests never
   enable tools, but the CSP can't stop injected code from doing so. Mitigation: see "Accepted for now" below.
 - **Stored key readable by same-origin code.** Any script running on the app's origin can read
   it (see 0009 for who shares the origin).
@@ -57,10 +57,10 @@ account names or numbers, descriptions beyond the merchant, notes, or any other 
 
 ## Accepted for now (2026-12-09)
 
-Ani plans to leave the AI on. The two exfiltration risks above (attacker's own key, server-side
+The user plans to leave the AI on. The two exfiltration risks above (attacker's own key, server-side
 tools) are **accepted for now**, mitigated by making injection unlikely: few dependencies,
 Trusted Types, the strict CSP, a locked-down GitHub account, and a dedicated low-limit key.
-Ani should also check whether the Anthropic account can disable server-side tools (web
+The user should also check whether the Anthropic account can disable server-side tools (web
 fetch/search) for that key's workspace.
 
 **Possible future fix:** a stateless proxy (e.g. a Cloudflare Worker) holding the key and

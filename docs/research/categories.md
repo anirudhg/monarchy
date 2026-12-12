@@ -39,4 +39,4 @@ Bold = Monarchy additions from the product spec. 13 expense categories, 53 Monar
 - Monarch excludes Transfer and Credit Card Payment from budgets and cash flow. Here, the whole
   Transfers category (`kind: 'transfer'`) is excluded from income and spending.
 - College Savings (529) is a transfer, so it shows up as saved, not spent (spec).
-- Open question: does Ani want the Business category? It can be archived.
+- Open question: does the user want the Business category? It can be archived.
