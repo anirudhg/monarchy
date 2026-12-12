@@ -37,8 +37,8 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   gitignored outside `fixtures/` directories.
 - Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
 - Pin GitHub Actions to commit SHAs.
-- **AI privacy exception (decisions 0008, 0012, 0014):** only what the README's "What AI sees" lists may ever
-  be sent, through one module, with every safeguard in 0008, 0012 and 0014. Nothing else goes off the device.
+- **AI privacy exception (decisions 0008, 0012):** only what the README's "What AI sees" lists may ever
+  be sent, through one module, with every safeguard in 0008 and 0012. Nothing else goes off the device.
   Adding to that list needs a decision record and explicit user sign-off.
 - **Shared origin (decision 0009):** never publish another GitHub Pages site from this account.
 - **Household scoping:** every record has `householdId`, and every query filters on it.
@@ -57,7 +57,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 ## Layout
 
 - `src/app/`: app shell and styles
-- `src/ai/`: the one module that talks to the Anthropic API (decisions 0008, 0012, 0014). Nothing else may.
+- `src/ai/`: the one module that talks to the Anthropic API (decisions 0008, 0012). Nothing else may.
 - `src/pwa/`: service worker registration, the tap-to-update banner and the Trusted Types policy
 - `src/domain/`: pure finance logic and types (money, model, default categories). No DOM, no storage.
 - `src/import/`: pure CSV parsing, statement formats, merchant cleanup, dedup planning, coverage

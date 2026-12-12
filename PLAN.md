@@ -64,7 +64,7 @@ Spec: see `docs/requirements.md`.
       last 4 characters, removing it turns AI off), plus the usage counts.
 - [x] "Set up AI" page, its own page so it opens from Settings now and after an import later, and
       goes back there when done (Apple: don't use Settings for setup). Every step on one page: buy
-      $5 of credit with auto-reload off; optional Monarchy workspace with a $5 monthly limit; create
+      $3 of credit with auto-reload off; optional Monarchy workspace with a $3 monthly limit; create
       a key (past the identity federation offer) and copy it; Paste key. Console buttons open in
       Safari on iOS (undocumented `x-safari-https:`, works from the home-screen app), a plain link
       elsewhere. "Paste key" reads the clipboard and then clears it. Settings shows only the key's
@@ -83,13 +83,12 @@ Spec: see `docs/requirements.md`.
 - [x] One-line definitions with examples for every built-in sub-category, to send with each
       request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
       every household; sub-categories you make go to AI by name only.
-- [x] Accuracy check in Settings (decision 0014): AI looks at up to 200 merchants you or your
-      rules filed, with examples only from other merchants, and changes nothing. It shows how often
-      it agreed and said unsure against the target (agree on 9 in 10, unsure under 1 in 5), and
-      where it disagreed. Usage counts add what AI categorized, its unsure answers, and AI picks
-      you changed. Run it on the phone with a real key and go over the result together.
-- [ ] If the check misses the target: improve the definitions and examples first; offer a
-      stronger model only with the user's OK (a new decision).
+- [x] AI log instead of an accuracy check (decision 0014 withdrawn, v0.16): Settings shows, by month,
+      how many transactions AI categorized and how many of those you moved to another category.
+      Claude Haiku stays (the cheapest model); setup recommends no more than $3 of credit.
+- [ ] Watch the monthly share of AI picks you change. It should go down as your picks teach AI
+      (examples); if it doesn't, reassess (definitions, examples, or a stronger model with a new
+      decision).
 - [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
       Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
       once renames every transaction with the same bank text.

@@ -1,7 +1,8 @@
 # 0014. AI may be asked about merchants you already filed, to check its accuracy
 
-**Status:** Accepted (2026-12-12), product decision by the user. Amends 0008 and 0012 (what may
-be sent). Implemented in v0.15 (Dec 2026).
+**Status:** Withdrawn (2026-12-12), by the user, in v0.16. It was accepted and shipped in v0.15,
+then removed: too complex for the MVP. Instead, Settings logs AI's picks and how many the user
+changed, by month, on the phone; nothing extra is sent. 0008 and 0012 stand as they were.
 
 ## Context
 
@@ -37,3 +38,10 @@ any other field. The README's [What AI sees](../../README.md#what-ai-sees) is up
 - More of the user's filed merchant names can leave the device, but only when they start a check.
 - A stronger model, if the check shows the target is missed, needs its own decision and the
   user's OK.
+
+## Why it was withdrawn
+
+The first real run agreed on 0 of 34. Two flaws in the check, not in AI, explain most of it: all
+34 merchants went in one request, so excluding the merchants being asked about left no examples;
+and the merchants the user had filed by hand were mostly ones AI had already been unsure of.
+Fixing it would have added more machinery, so the user chose the simpler monthly log instead.
