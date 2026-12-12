@@ -27,7 +27,21 @@ export type UsageEvent =
   /** Of those, how many you chose to re-file. */
   | 'rule.edit.refiled'
   | 'rulePrompt.shown'
-  | 'rulePrompt.accepted';
+  | 'rulePrompt.accepted'
+  /** Category picker (domain/picker.ts): where each pick came from. */
+  | 'picker.fromGuess'
+  | 'picker.fromSearch'
+  /** Picked from the full list after typing a search: search missed. */
+  | 'picker.listAfterSearch'
+  /** Picked from the full list without searching: guesses missed. */
+  | 'picker.listOnly'
+  /** Typed a search, then left without picking. */
+  | 'picker.searchNoPick'
+  /** Which search result was picked. */
+  | 'picker.rank1'
+  | 'picker.rank2'
+  | 'picker.rank3'
+  | 'picker.rank4plus';
 
 export type UsageCounts = Partial<Record<UsageEvent, number>>;
 
@@ -45,6 +59,15 @@ export const USAGE_LABELS: readonly (readonly [UsageEvent, string])[] = [
   ['rule.edit.refiled', 'Re-filed after an edit'],
   ['rulePrompt.shown', '“Make a rule?” asked'],
   ['rulePrompt.accepted', '“Make a rule?” accepted'],
+  ['picker.fromGuess', 'Picked a guess'],
+  ['picker.fromSearch', 'Picked a search result'],
+  ['picker.rank1', '…the first result'],
+  ['picker.rank2', '…the second result'],
+  ['picker.rank3', '…the third result'],
+  ['picker.rank4plus', '…a later result'],
+  ['picker.listAfterSearch', 'Picked from the list after searching'],
+  ['picker.listOnly', 'Picked from the list without searching'],
+  ['picker.searchNoPick', 'Searched without picking'],
 ];
 
 function choiceCounts(group: { toMove: string[]; handFiled: string[] }, choice: ApplyChoice) {

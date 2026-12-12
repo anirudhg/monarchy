@@ -137,6 +137,8 @@ export interface Settings {
   apiKey: string | null;
   /** Whether the AI offer after an import was answered. Absent in older records (not yet). */
   aiOffered?: boolean;
+  /** Sub-categories you picked by hand, newest first, for picker guesses. Absent: none yet. */
+  recentPicks?: Id[];
 }
 
 export interface Import {
