@@ -3,9 +3,15 @@ import type { Household } from '../domain/model';
 import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
 import { countAskable } from '../storage/ai';
-import { getSettingsSummary, removeApiKey, setAiEnabled } from '../storage/settings';
+import {
+  dismissCleanupRules,
+  getSettingsSummary,
+  removeApiKey,
+  setAiEnabled,
+} from '../storage/settings';
 import { listUsage } from '../storage/usage';
 import { formatMonth } from './format';
+import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
 
 /**
@@ -80,6 +86,9 @@ export function SettingsScreen({
     }
   }
 
+  const cleanup =
+    data.status === 'ready' ? data.value.settings.cleanupRules : { updated: [], check: [] };
+
   return (
     <section aria-labelledby="settings-title">
       <h1 id="settings-title">Settings</h1>
@@ -88,6 +97,50 @@ export function SettingsScreen({
       )}
       {data.status === 'ready' && (
         <>
+          {(cleanup.updated.length > 0 || cleanup.check.length > 0) && (
+            <section aria-labelledby="cleanup-rules-title">
+              <h2 id="cleanup-rules-title" className="section-title">
+                Cleaner merchant names
+              </h2>
+              {cleanup.updated.length > 0 && (
+                <>
+                  <p className="muted small">These rules now use the new names:</p>
+                  <ul className="cleanup-rules">
+                    {cleanup.updated.map((rule) => (
+                      <li key={rule.id}>{describeCriteria(rule, household.currency)}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {cleanup.check.length > 0 && (
+                <>
+                  <p className="muted small">
+                    These rules match fewer transactions now. Check them in Categories › Rules:
+                  </p>
+                  <ul className="cleanup-rules">
+                    {cleanup.check.map((rule) => (
+                      <li key={rule.id}>{describeCriteria(rule, household.currency)}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  dismissCleanupRules(db, household.id)
+                    .then(() => {
+                      setVersion((v) => v + 1);
+                    })
+                    .catch(() => {
+                      setError('Couldn’t change that. Try again.');
+                    });
+                }}
+              >
+                OK
+              </button>
+            </section>
+          )}
           <h2 className="section-title">AI categories</h2>
           {data.value.settings.keyHint === null ? (
             <>

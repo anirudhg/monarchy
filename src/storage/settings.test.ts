@@ -33,6 +33,7 @@ describe('settings', () => {
       keyHint: null,
       aiOffered: false,
       aiLog: [],
+      cleanupRules: { updated: [], check: [] },
     });
   });
 
@@ -45,6 +46,7 @@ describe('settings', () => {
       keyHint: '••••WXYZ',
       aiOffered: false,
       aiLog: [],
+      cleanupRules: { updated: [], check: [] },
     });
     expect(JSON.stringify(summary)).not.toContain('sk-ant');
   });
@@ -59,6 +61,7 @@ describe('settings', () => {
       keyHint: null,
       aiOffered: false,
       aiLog: [],
+      cleanupRules: { updated: [], check: [] },
     });
   });
 
@@ -74,6 +77,7 @@ describe('settings', () => {
       keyHint: null,
       aiOffered: false,
       aiLog: [],
+      cleanupRules: { updated: [], check: [] },
     });
   });
 
@@ -86,6 +90,7 @@ describe('settings', () => {
       keyHint: null,
       aiOffered: false,
       aiLog: [],
+      cleanupRules: { updated: [], check: [] },
     });
   });
 });

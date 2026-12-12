@@ -142,6 +142,10 @@ export interface Settings {
   recentPicks?: Id[];
   /** AI's picks and how many you changed, by month. Absent: nothing logged yet. */
   aiLog?: AiLog;
+  /** The merchant cleanup version stored names were made with. Absent: none yet. */
+  merchantCleanup?: number;
+  /** Rules the last cleanup changed or couldn't, until you dismiss the notice. */
+  cleanupRules?: { updated: Id[]; check: Id[] };
 }
 
 export interface Import {

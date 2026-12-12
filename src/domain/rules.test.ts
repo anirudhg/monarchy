@@ -10,6 +10,7 @@ import {
   newRuleChanges,
   offersAllButHandFiled,
   summarizeEdit,
+  rulesForNewNames,
   suggestRule,
   summarizeNewRule,
   type RuleTarget,
@@ -285,5 +286,48 @@ describe('suggestRule', () => {
 
   it('falls back to the whole merchant when it starts with a number', () => {
     expect(suggestRule(txn('t1', '1234 Transfer'), 'transfer').text).toBe('1234 Transfer');
+  });
+});
+
+describe('rulesForNewNames', () => {
+  // The bank's text stays the same; only the cleaned-up names change.
+  const rows: [string, string, string, string][] = [
+    ['t1', 'AMZN Mktp US*AB1CD2EF3', 'Amzn Mktp US', 'Amazon'],
+    ['t2', 'AMZN Mktp US*XY9ZW8VU7', 'Amzn Mktp US', 'Amazon'],
+    ['t3', 'WHOLE FOODS MARKET #10234', 'Whole Foods Market', 'Whole Foods'],
+    ['t4', 'AMAZON PRIME*AB1CD2EF3', 'Amazon Prime', 'Amazon Prime'],
+    ['t5', 'UBER *TRIP', 'Uber Trip', 'Uber'],
+    ['t6', 'UBER *EATS', 'Uber Eats', 'Uber Eats'],
+  ];
+  const before = rows.map(([id, text, old]) => txn(id, old, null, null, { description: text }));
+  const after = rows.map(([id, text, , now]) => txn(id, now, null, null, { description: text }));
+
+  it('changes the text to the new name when that matches exactly the same transactions', () => {
+    const rules = [
+      rule('r1', 'Whole Foods Market', 'groceries', {
+        match: 'startsWith',
+        maxAmount: minor(9000),
+      }),
+      rule('r2', 'Uber', 'rides'),
+    ];
+    expect(rulesForNewNames(rules, before, after)).toEqual({
+      updated: [{ ...rules[0], text: 'Whole Foods' }],
+      check: [],
+    });
+  });
+
+  it('lists a rule it can’t update without changing what it matches', () => {
+    // "Amazon" would also match Amazon Prime; "Uber" would also match Uber Eats.
+    const rules = [rule('r1', 'Amzn Mktp', 'shopping'), rule('r2', 'Trip', 'rides')];
+    expect(rulesForNewNames(rules, before, after)).toEqual({ updated: [], check: rules });
+  });
+
+  it('leaves alone rules that match the same or more, and rules on the bank’s text', () => {
+    const rules = [
+      rule('r1', 'Uber', 'rides'),
+      rule('r2', 'Amazon', 'shopping'),
+      { ...rule('r3', 'AMZN', 'shopping'), field: 'description' as const },
+    ];
+    expect(rulesForNewNames(rules, before, after)).toEqual({ updated: [], check: [] });
   });
 });

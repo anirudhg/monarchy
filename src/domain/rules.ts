@@ -74,6 +74,46 @@ export function matches(
   return true;
 }
 
+type NamedTarget = Pick<RuleTarget, 'id' | 'merchant' | 'description' | 'amount' | 'date'>;
+
+/**
+ * After merchant names are cleaned up: rules that now match fewer transactions.
+ * One is updated to the new name when the whole name matches exactly the transactions
+ * it matched before ("Whole Foods Market" → "Whole Foods"). The rest are listed for you
+ * to check ("Amzn Mktp" → "Amazon" would also catch Amazon Prime). `before` and `after`
+ * hold the same transactions in the same order. Rules that match more are left alone.
+ */
+export function rulesForNewNames(
+  rules: readonly Rule[],
+  before: readonly NamedTarget[],
+  after: readonly NamedTarget[],
+): { updated: Rule[]; check: Rule[] } {
+  const ids = (criteria: RuleCriteria, list: readonly NamedTarget[]) =>
+    new Set(list.filter((t) => matches(criteria, t)).map((t) => t.id));
+  const updated: Rule[] = [];
+  const check: Rule[] = [];
+  for (const rule of rules) {
+    const was = ids(rule, before);
+    const now = ids(rule, after);
+    if ([...was].every((id) => now.has(id))) continue;
+    const names = new Set(after.filter((t) => was.has(t.id)).map((t) => t.merchant));
+    const [name] = names;
+    const candidate = { ...rule, text: name ?? '' };
+    const would = ids(candidate, after);
+    if (
+      rule.field === 'merchant' &&
+      names.size === 1 &&
+      would.size === was.size &&
+      [...was].every((id) => would.has(id))
+    ) {
+      updated.push(candidate);
+    } else {
+      check.push(rule);
+    }
+  }
+  return { updated, check };
+}
+
 function isNewer(a: Rule, b: Rule): boolean {
   return a.savedAt === b.savedAt ? a.id > b.id : a.savedAt > b.savedAt;
 }

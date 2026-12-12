@@ -3,6 +3,7 @@ import type { Household } from '../domain/model';
 import { MIGRATIONS } from '../storage/schema';
 import { openMonarchyDb } from '../storage/db';
 import { ensureHousehold } from '../storage/households';
+import { cleanUpMerchants } from '../storage/merchants';
 import type { MonarchyDb } from '../storage/schema';
 
 export type StorageState =
@@ -17,7 +18,12 @@ export type OpenStorage = (
 
 const openStorage: OpenStorage = async (onTerminated) => {
   const db = await openMonarchyDb(undefined, MIGRATIONS, { onTerminated });
-  return { db, household: await ensureHousehold(db) };
+  const household = await ensureHousehold(db);
+  // Names from an older cleanup get the current one. If this fails, the old names stay.
+  await cleanUpMerchants(db, household.id).catch((error: unknown) => {
+    console.error(error);
+  });
+  return { db, household };
 };
 
 /**

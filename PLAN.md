@@ -90,9 +90,17 @@ Spec: see `docs/requirements.md`.
 - [ ] Watch the monthly share of AI picks you change. It should go down as your picks teach AI
       (examples); if it doesn't, reassess (definitions, examples, or a stronger model with a new
       decision).
-- [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
-      Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
-      once renames every transaction with the same bank text.
+- [x] Cleaner merchant names on the device (decision 0015): about 40 big brands' bank spellings
+      ("AMZN Mktp US*…" → Amazon, "APPLE.COM/BILL" → Apple), each with a made-up test example.
+      Zelle and Venmo keep who was paid. The transaction sheet shows the bank's text when it
+      differs. Names stored by older versions are cleaned up once at startup; rules follow the
+      new names when they'd match exactly the same transactions, and Settings lists what changed
+      and what to check. Check on the phone that names look right.
+- [ ] Rename a merchant by hand (every transaction like it, and future imports). Deferred by the
+      user, Dec 2026.
+- [ ] Maybe: AI cleans up names. Only the cleaned-up name is sent today; sending the raw bank
+      text (which can hold account digits and the names of people paid) would need a decision
+      record and the user's sign-off. Revisit after seeing real names with the brand table.
 - [x] After an import, offer "Let AI categorize the 46 uncategorized transactions?" [Categorize
       with AI] [Not now]. With no key, it opens "Set up AI" and carries on once a key is saved.
       It runs app-wide: a banner above the tabs shows progress ("12 of 38 merchants", counted from

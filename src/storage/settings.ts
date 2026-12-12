@@ -5,7 +5,7 @@ import {
   type AiLogRow,
   type MonthKey,
 } from '../domain/aiLog';
-import type { Id, Settings } from '../domain/model';
+import type { Id, Rule, Settings } from '../domain/model';
 import { checkApiKey, keyHint } from '../domain/settings';
 import { abortQuietly } from './abort';
 import type { MonarchyDb } from './schema';
@@ -23,9 +23,15 @@ export interface SettingsSummary {
   aiOffered: boolean;
   /** AI's picks and how many you changed, newest month first. */
   aiLog: AiLogRow[];
+  /** Rules the merchant name cleanup updated, and those to check, until dismissed. */
+  cleanupRules: { updated: Rule[]; check: Rule[] };
 }
 
-const defaults = (householdId: Id): Settings => ({ householdId, aiEnabled: false, apiKey: null });
+export const defaultSettings = (householdId: Id): Settings => ({
+  householdId,
+  aiEnabled: false,
+  apiKey: null,
+});
 
 async function update(
   db: MonarchyDb,
@@ -34,7 +40,7 @@ async function update(
 ): Promise<void> {
   const tx = db.transaction('settings', 'readwrite');
   try {
-    const current = (await tx.store.get(householdId)) ?? defaults(householdId);
+    const current = (await tx.store.get(householdId)) ?? defaultSettings(householdId);
     await tx.store.put(change(current));
     await tx.done;
   } catch (error) {
@@ -47,13 +53,28 @@ export async function getSettingsSummary(
   db: MonarchyDb,
   householdId: Id,
 ): Promise<SettingsSummary> {
-  const settings = (await db.get('settings', householdId)) ?? defaults(householdId);
+  const settings = (await db.get('settings', householdId)) ?? defaultSettings(householdId);
   return {
     aiEnabled: settings.aiEnabled,
     keyHint: settings.apiKey === null ? null : keyHint(settings.apiKey),
     aiOffered: settings.aiOffered ?? false,
     aiLog: aiLogRows(settings.aiLog ?? {}),
+    cleanupRules: {
+      updated: await rulesById(db, householdId, settings.cleanupRules?.updated ?? []),
+      check: await rulesById(db, householdId, settings.cleanupRules?.check ?? []),
+    },
   };
+}
+
+/** The rules that still exist, as they are now. */
+async function rulesById(db: MonarchyDb, householdId: Id, ids: readonly Id[]): Promise<Rule[]> {
+  const rules = await Promise.all(ids.map((id) => db.get('rules', id)));
+  return rules.filter((r): r is Rule => r?.householdId === householdId);
+}
+
+/** The notice about rules and the merchant name cleanup was read. */
+export async function dismissCleanupRules(db: MonarchyDb, householdId: Id): Promise<void> {
+  await update(db, householdId, (s) => ({ ...s, cleanupRules: { updated: [], check: [] } }));
 }
 
 export async function saveApiKey(db: MonarchyDb, householdId: Id, input: string): Promise<void> {
