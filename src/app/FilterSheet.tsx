@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Id, IsoDate } from '../domain/model';
 import {
@@ -8,6 +8,7 @@ import {
   type FilterTarget,
   type TransactionFilter,
 } from '../domain/transactionFilter';
+import { describeDates, summarizePicks } from './filterText';
 import { Sheet } from './Sheet';
 
 const PRESETS: readonly (readonly [DatePreset, string])[] = [
@@ -59,6 +60,7 @@ export function FilterSheet({
   );
   const [from, setFrom] = useState(filter.from ?? '');
   const [to, setTo] = useState(filter.to ?? '');
+  const [openCategories, setOpenCategories] = useState<ReadonlySet<Id>>(new Set());
 
   const draft: TransactionFilter = {
     subcategories: allCategories.every((id) => picked.has(id)) ? null : [...picked],
@@ -77,116 +79,71 @@ export function FilterSheet({
     setPicked(next);
   };
 
+  const pickedNames = [
+    ...groups.flatMap((g) => g.subcategories.filter((s) => picked.has(s.id)).map((s) => s.name)),
+    ...(picked.has(null) ? ['Uncategorized'] : []),
+  ];
+  const pickedAccountNames = accounts.filter((a) => pickedAccounts.has(a.id)).map((a) => a.name);
+
   return (
     <Sheet title="Filter" onClose={onClose}>
-      <h3 className="section-title">Dates</h3>
-      <div className="preset-row">
-        {PRESETS.map(([preset, label]) => (
-          <button
-            key={preset}
-            type="button"
-            className="secondary"
-            onClick={() => {
-              const range = datePreset(preset, today);
-              setFrom(range.from);
-              setTo(range.to);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="field-row">
-        <label className="field">
-          <span className="muted small">From</span>
-          <input
-            type="date"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-            }}
-          />
-        </label>
-        <label className="field">
-          <span className="muted small">To</span>
-          <input
-            type="date"
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-            }}
-          />
-        </label>
-      </div>
+      <FilterSection title="Dates" summary={describeDates(draft.from, draft.to) ?? 'Any'}>
+        <div className="preset-row">
+          {PRESETS.map(([preset, label]) => (
+            <button
+              key={preset}
+              type="button"
+              className="secondary"
+              onClick={() => {
+                const range = datePreset(preset, today);
+                setFrom(range.from);
+                setTo(range.to);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span className="muted small">From</span>
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => {
+                setFrom(event.target.value);
+              }}
+            />
+          </label>
+          <label className="field">
+            <span className="muted small">To</span>
+            <input
+              type="date"
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+              }}
+            />
+          </label>
+        </div>
+      </FilterSection>
       {reversed && (
         <p className="form-error" role="alert">
           The start date is after the end date.
         </p>
       )}
 
-      <div className="section-head">
-        <h3 className="section-title">Categories</h3>
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            setPicked(new Set(allCategories));
-          }}
-        >
-          All
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            setPicked(new Set());
-          }}
-        >
-          None
-        </button>
-      </div>
-      {groups.map(({ category, subcategories }) => {
-        const ids = subcategories.map((s) => s.id);
-        const ticked = ids.filter((id) => picked.has(id)).length;
-        return (
-          <fieldset key={category.id} className="filter-group">
-            <GroupCheckbox
-              label={category.name}
-              checked={ticked === ids.length}
-              mixed={ticked > 0 && ticked < ids.length}
-              onChange={(on) => {
-                toggle(ids, on);
-              }}
-            />
-            {subcategories.map((s) => (
-              <label key={s.id} className="toggle filter-sub">
-                <input
-                  type="checkbox"
-                  checked={picked.has(s.id)}
-                  onChange={(event) => {
-                    toggle([s.id], event.target.checked);
-                  }}
-                />
-                {s.name}
-              </label>
-            ))}
-          </fieldset>
-        );
-      })}
-      <label className="toggle filter-uncategorized">
-        <input
-          type="checkbox"
-          checked={picked.has(null)}
-          onChange={(event) => {
-            toggle([null], event.target.checked);
-          }}
-        />
-        Uncategorized
-      </label>
-
       {accounts.length > 1 && (
-        <>
-          <h3 className="section-title">Accounts</h3>
+        <FilterSection
+          title="Accounts"
+          summary={summarizePicks(pickedAccountNames, accounts.length)}
+          onAll={() => {
+            setPickedAccounts(new Set(allAccounts));
+          }}
+          onNone={() => {
+            setPickedAccounts(new Set());
+          }}
+        >
           {accounts.map((a) => (
             <label key={a.id} className="toggle">
               <input
@@ -202,8 +159,79 @@ export function FilterSheet({
               {a.name}
             </label>
           ))}
-        </>
+        </FilterSection>
       )}
+
+      <FilterSection
+        title="Categories"
+        summary={summarizePicks(pickedNames, allCategories.length)}
+        onAll={() => {
+          setPicked(new Set(allCategories));
+        }}
+        onNone={() => {
+          setPicked(new Set());
+        }}
+      >
+        {groups.map(({ category, subcategories }) => {
+          const ids = subcategories.map((s) => s.id);
+          const ticked = ids.filter((id) => picked.has(id)).length;
+          const open = openCategories.has(category.id);
+          return (
+            <div key={category.id} className="filter-group">
+              <div className="filter-category-row">
+                <GroupCheckbox
+                  label={category.name}
+                  checked={ticked === ids.length}
+                  mixed={ticked > 0 && ticked < ids.length}
+                  onChange={(on) => {
+                    toggle(ids, on);
+                  }}
+                />
+                {ticked > 0 && ticked < ids.length && (
+                  <span className="muted small">
+                    {ticked} of {ids.length}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="filter-expand"
+                  aria-label={`Sub-categories of ${category.name}`}
+                  aria-expanded={open}
+                  onClick={() => {
+                    const next = new Set(openCategories);
+                    if (open) next.delete(category.id);
+                    else next.add(category.id);
+                    setOpenCategories(next);
+                  }}
+                />
+              </div>
+              {open &&
+                subcategories.map((s) => (
+                  <label key={s.id} className="toggle filter-sub">
+                    <input
+                      type="checkbox"
+                      checked={picked.has(s.id)}
+                      onChange={(event) => {
+                        toggle([s.id], event.target.checked);
+                      }}
+                    />
+                    {s.name}
+                  </label>
+                ))}
+            </div>
+          );
+        })}
+        <label className="toggle filter-uncategorized">
+          <input
+            type="checkbox"
+            checked={picked.has(null)}
+            onChange={(event) => {
+              toggle([null], event.target.checked);
+            }}
+          />
+          Uncategorized
+        </label>
+      </FilterSection>
 
       <div className="sheet-actions">
         <button
@@ -229,6 +257,58 @@ export function FilterSheet({
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * One part of the filter: a row that opens and closes it, saying what's ticked, so the
+ * whole filter fits on one screen. [All] and [None] show inside when given.
+ */
+function FilterSection({
+  title,
+  summary,
+  onAll,
+  onNone,
+  children,
+}: {
+  title: string;
+  summary: string;
+  onAll?: () => void;
+  onNone?: () => void;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <section className="filter-section">
+      <button
+        type="button"
+        className="filter-section-toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <span className="filter-section-title">{title}</span>{' '}
+        <span className="filter-section-summary">{summary}</span>
+      </button>
+      {open && (
+        <div id={panelId} role="group" aria-label={title} className="filter-section-body">
+          {onAll && onNone && (
+            <div className="filter-all-none">
+              <button type="button" className="link-button" onClick={onAll}>
+                All
+              </button>
+              <button type="button" className="link-button" onClick={onNone}>
+                None
+              </button>
+            </div>
+          )}
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -46,20 +46,38 @@ describe('filtering and sorting transactions', () => {
         name: `Show ${String(n)} transaction${n === 1 ? '' : 's'}`,
       });
 
-    // Everything is ticked to start. None, then one sub-category.
+    // Sections start closed, each saying what it has ticked: everything, to start.
     // (AI is off, so the bank's categories filed the Chase rows.)
     await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const section = (name: RegExp) => within(sheet()).getByRole('button', { name });
+    expect(section(/^Dates Any$/)).toHaveAttribute('aria-expanded', 'false');
+    expect(section(/^Accounts All$/)).toHaveAttribute('aria-expanded', 'false');
+    expect(section(/^Categories All$/)).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sheet()).queryByRole('checkbox')).toBeNull();
+    expect(show(11)).toBeVisible();
+
+    // Categories open to one row per category; sub-categories open under it.
+    await user.click(section(/^Categories/));
+    const categories = () => within(sheet()).getByRole('group', { name: 'Categories' });
+    expect(box('Food & Dining')).toBeChecked();
+    expect(within(sheet()).queryByRole('checkbox', { name: 'Groceries' })).toBeNull();
+    await user.click(
+      within(sheet()).getByRole('button', { name: 'Sub-categories of Food & Dining' }),
+    );
     expect(box('Groceries')).toBeChecked();
     expect(box('Uncategorized')).toBeChecked();
-    expect(box('Amex card')).toBeChecked();
-    expect(show(11)).toBeVisible();
-    await user.click(within(sheet()).getByRole('button', { name: 'None' }));
+
+    // None, All, then None and one sub-category.
+    await user.click(within(categories()).getByRole('button', { name: 'None' }));
     expect(box('Groceries')).not.toBeChecked();
+    expect(section(/^Categories None$/)).toBeVisible();
     expect(show(0)).toBeVisible();
-    await user.click(within(sheet()).getByRole('button', { name: 'All' }));
+    await user.click(within(categories()).getByRole('button', { name: 'All' }));
     expect(show(11)).toBeVisible();
-    await user.click(within(sheet()).getByRole('button', { name: 'None' }));
+    await user.click(within(categories()).getByRole('button', { name: 'None' }));
     await user.click(box('Groceries'));
+    expect(section(/^Categories Groceries$/)).toBeVisible();
+    expect(within(categories()).getByText('1 of 3')).toBeVisible();
     await user.click(show(2));
     const line = screen.getByRole('status', { name: 'Filter' });
     expect(line).toHaveTextContent('Groceries');
@@ -73,14 +91,27 @@ describe('filtering and sorting transactions', () => {
 
     // A whole category, plus uncategorized, one account, and dates.
     await user.click(screen.getByRole('button', { name: 'Filter (on)' }));
+    expect(section(/^Categories Groceries$/)).toHaveAttribute('aria-expanded', 'false');
+    await user.click(section(/^Categories/));
     expect(box('Food & Dining')).toHaveAttribute('aria-checked', 'mixed');
     await user.click(box('Food & Dining'));
+    await user.click(
+      within(sheet()).getByRole('button', { name: 'Sub-categories of Food & Dining' }),
+    );
     expect(box('Coffee Shops')).toBeChecked();
     await user.click(box('Uncategorized'));
+    expect(section(/^Categories 4 of \d+$/)).toBeVisible();
     expect(show(9)).toBeVisible();
+    await user.click(section(/^Accounts/));
+    const accounts = within(sheet()).getByRole('group', { name: 'Accounts' });
+    await user.click(within(accounts).getByRole('button', { name: 'None' }));
+    expect(show(0)).toBeVisible();
+    await user.click(within(accounts).getByRole('button', { name: 'All' }));
     await user.click(box('Amex card'));
+    expect(section(/^Accounts Chase card ••1234$/)).toBeVisible();
     expect(show(4)).toBeVisible();
 
+    await user.click(section(/^Dates/));
     const from = within(sheet()).getByLabelText('From');
     const to = within(sheet()).getByLabelText('To');
     fireEvent.change(from, { target: { value: '2026-12-05' } });
@@ -91,6 +122,7 @@ describe('filtering and sorting transactions', () => {
     expect(show(0)).toBeDisabled();
     fireEvent.change(from, { target: { value: '2026-12-01' } });
     fireEvent.change(to, { target: { value: '2026-12-31' } });
+    expect(section(/^Dates Dec 1, 2026 – Dec 31, 2026$/)).toBeVisible();
     await user.click(show(3));
     expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent(
       'Groceries, Restaurants & Bars and 2 more · Chase card ••1234 · Dec 1, 2026 – Dec 31, 2026',

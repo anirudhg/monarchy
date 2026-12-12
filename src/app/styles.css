@@ -922,7 +922,7 @@ section + .picker-list {
 }
 
 .filter-group {
-  margin: 0.5rem 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -948,14 +948,81 @@ section + .picker-list {
 }
 
 /* A section heading with small actions on the right ("Categories  All  None"). */
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin: 1.5rem 0 0.5rem;
+
+/* Filter sheet: sections open and close; a row says what each has ticked. */
+.filter-section {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.section-head .section-title {
-  flex: 1;
+.filter-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
   margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+}
+
+.filter-section-title {
+  font-weight: 600;
+}
+
+.filter-section-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-section-toggle::after,
+.filter-expand::after {
+  content: '›';
+  display: inline-block;
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.filter-section-toggle[aria-expanded='true']::after,
+.filter-expand[aria-expanded='true']::after {
+  transform: rotate(90deg);
+}
+
+.filter-section-body {
+  padding-bottom: 0.75rem;
+}
+
+.filter-all-none {
+  display: flex;
+  align-items: center;
+}
+
+.filter-all-none .link-button {
+  min-height: 44px;
+}
+
+.filter-category-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-category-row .toggle {
+  flex: 1;
+}
+
+.filter-expand {
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: none;
 }

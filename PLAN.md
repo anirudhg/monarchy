@@ -149,6 +149,10 @@ Spec: see `docs/requirements.md`.
 - [x] Filter by account, and [All]/[None] for categories (user feedback, Dec 2026): every box
       starts ticked; None means no transactions until some are ticked again. The Accounts
       section shows only with more than one account.
+- [x] Shorter filter sheet (user feedback, Dec 2026): Dates, Accounts and Categories are rows
+      that open and close, each saying what's ticked ("All", "Groceries", "2 of 5"), so the
+      sheet fits on one screen. Categories show one row each; an arrow opens the sub-categories.
+      Follows the usual mobile filter pattern (collapsible sections, live count on a sticky button).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

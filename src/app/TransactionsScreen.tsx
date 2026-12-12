@@ -18,6 +18,7 @@ import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { FilterSheet } from './FilterSheet';
+import { describeDates } from './filterText';
 import { formatDate, formatMonth, todayIso } from './format';
 import { TransactionSheet } from './TransactionSheet';
 import { useAsync } from './useAsync';
@@ -289,12 +290,7 @@ function describeFilter(
     const names = filter.accounts.map((id) => accountName.get(id) ?? 'Account');
     parts.push(list(names, 'No accounts'));
   }
-  if (filter.from !== null && filter.to !== null) {
-    parts.push(`${formatDate(filter.from)} – ${formatDate(filter.to)}`);
-  } else if (filter.from !== null) {
-    parts.push(`From ${formatDate(filter.from)}`);
-  } else if (filter.to !== null) {
-    parts.push(`Until ${formatDate(filter.to)}`);
-  }
+  const dates = describeDates(filter.from, filter.to);
+  if (dates !== null) parts.push(dates);
   return parts.join(' · ');
 }
