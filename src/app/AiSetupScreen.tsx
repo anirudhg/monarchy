@@ -109,16 +109,16 @@ export function AiSetupScreen({
       </button>
       <h1 id="setup-title">Set up AI</h1>
       <p className="muted small">
-        Claude Haiku suggests a category for each new merchant. It sees merchant names and
-        categories, never amounts or dates. Usually under 1¢ per import.
+        Anthropic’s Haiku model can categorize new merchants for you. Monarchy sends it merchant
+        names and categories, and nothing else. Most imports cost less than a cent.
       </p>
 
       <ol className="steps" aria-label="Get a key">
         <li>
           <strong>Buy $3 of credit</strong>
           <span className="muted small">
-            In the Claude Console, not the Claude app. $3 lasts hundreds of imports. Keep
-            auto-reload off.
+            This is the Claude Console, which has its own account. $3 covers hundreds of imports.
+            Turn off auto-reload.
           </span>
           <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
         </li>
@@ -126,7 +126,7 @@ export function AiSetupScreen({
           <strong>
             Set a $3 monthly limit <span className="tag">Optional</span>
           </strong>
-          <span className="muted small">Create a Monarchy workspace, then set its limit.</span>
+          <span className="muted small">Make a workspace called Monarchy and give it a limit.</span>
           <ConsoleLink path="/settings/workspaces" label="Open Workspaces" inSafari={inSafari} />
           <ConsoleLink
             path="/spending/spend-limits"
@@ -137,14 +137,14 @@ export function AiSetupScreen({
         <li>
           <strong>Create a key and copy it</strong>
           <span className="muted small">
-            Name it Monarchy, in the Monarchy workspace if you made one. If asked about identity
-            federation, tap Continue with an API key.
+            Call it Monarchy, and put it in the Monarchy workspace if you made one. If you see a
+            screen about identity federation, choose Continue with an API key.
           </span>
           <ConsoleLink path="/keys/api-keys" label="Open API keys" inSafari={inSafari} />
         </li>
         <li>
           <strong>Paste it here</strong>
-          <span className="muted small">Stored only on this phone.</span>
+          <span className="muted small">Your key stays on this phone.</span>
           <button type="button" disabled={busy} onClick={pasteKey}>
             Paste key
           </button>
