@@ -56,14 +56,14 @@ describe('picking a category', () => {
     const user = await importAmex();
 
     // Search: "lyft" finds Taxi & Ride Shares. Nothing has been picked yet, so no guesses.
-    await open(user, 'Uber Trip');
+    await open(user, 'Uber');
     expect(within(sheet()).queryByRole('group', { name: 'Suggested' })).toBeNull();
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
     await user.type(within(sheet()).getByRole('searchbox', { name: 'Search categories' }), 'lyft');
     const results = within(sheet()).getByRole('list', { name: 'Results' });
     await user.click(within(results).getAllByRole('button')[0] ?? results);
     expect(await screen.findByRole('dialog', { name: 'Make a rule from this?' })).toBeVisible();
-    await noRule(user, 'Uber Trip', 'Taxi & Ride Shares');
+    await noRule(user, 'Uber', 'Taxi & Ride Shares');
 
     // Guesses: a recent pick is one tap away, and saves straight away.
     await open(user, 'Target');
@@ -78,12 +78,12 @@ describe('picking a category', () => {
     await noRule(user, 'Delta Air Lines', 'Travel & Vacation');
 
     // A search with no match, then back to the transaction without picking.
-    await open(user, 'Whole Foods Market');
+    await open(user, 'Whole Foods');
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
     await user.type(within(sheet()).getByRole('searchbox'), 'zzz');
     expect(within(sheet()).getByText('No matches. Pick from the list below.')).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Back' }));
-    expect(within(sheet()).getByRole('heading', { name: 'Whole Foods Market' })).toBeVisible();
+    expect(within(sheet()).getByRole('heading', { name: 'Whole Foods' })).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
 
     // Back to uncategorized.

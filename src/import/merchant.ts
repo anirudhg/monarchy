@@ -6,22 +6,32 @@
  * description is always kept on the transaction, and duplicate detection never
  * uses this (so improving it later can't create duplicates).
  */
+import { brandFor } from './brands';
 
-// Payment processor prefixes that come before the real merchant name.
-const PREFIXES = [
-  /^SQ\s*\*\s*/i, // Square
-  /^TST\s*\*\s*/i, // Toast
-  /^SP\s+\*?\s*/i, // Shopify
-  /^PY\s*\*\s*/i,
-  /^PAYPAL\s*\*\s*/i,
-  /^GOOGLE\s*\*\s*/i,
-  /^APPLE\.COM\/BILL\b/i,
+// Bank wording before the merchant name.
+const BANK_PREFIXES = [
   /^POS (DEBIT|PURCHASE)\s+/i,
   /^DEBIT CARD PURCHASE\s+/i,
   /^CHECKCARD\s+\d{4}\s+/i,
   /^RECURRING PAYMENT AUTHORIZED ON \d{2}\/\d{2}\s+/i,
   /^PURCHASE AUTHORIZED ON \d{2}\/\d{2}\s+/i,
 ];
+
+// Payment processor prefixes that come before the real merchant name.
+const PROCESSOR_PREFIXES = [
+  /^SQ\s*\*\s*/i, // Square
+  /^TST\s*\*\s*/i, // Toast
+  /^SP\s+\*?\s*/i, // Shopify
+  /^PY\s*\*\s*/i,
+  /^PAYPAL\s*\*\s*/i,
+  /^GOOGLE\s*\*\s*/i,
+];
+
+/**
+ * Bump when cleanup changes (a brand added, a rule fixed), so names already
+ * stored are cleaned up again. See storage/merchants.ts.
+ */
+export const MERCHANT_CLEANUP_VERSION = 1;
 
 const US_STATES =
   'AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY';
@@ -77,7 +87,12 @@ export function normalizeMerchant(description: string): string {
   text = text.replace(/\s+(PPD|CCD|WEB|TEL)\s+ID:\s*\S+.*$/i, '');
   text = text.replace(/\s+transaction#:\s*\S+.*$/i, '');
 
-  for (const prefix of PREFIXES) text = text.replace(prefix, '');
+  for (const prefix of BANK_PREFIXES) text = text.replace(prefix, '');
+  const brand = brandFor(text);
+  if (brand) return brand;
+  for (const prefix of PROCESSOR_PREFIXES) text = text.replace(prefix, '');
+  const processed = brandFor(text);
+  if (processed) return processed;
 
   text = text
     // Store numbers and reference codes, and everything after them (usually a location):

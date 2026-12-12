@@ -112,9 +112,7 @@ describe('AI after an import', () => {
 
     await user.click((await banner()).getByRole('button', { name: 'See' }));
     expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
-    expect(
-      await screen.findByRole('button', { name: /^Whole Foods Market.*Groceries/ }),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Whole Foods.*Groceries/ })).toBeVisible();
     // Rows don't say which picks came from AI.
     expect(screen.queryByText(/· AI/)).toBeNull();
     // Seeing the result clears the banner.
@@ -149,7 +147,7 @@ describe('AI after an import', () => {
 
     // Moving one of AI's picks elsewhere is logged.
     const dialog = () => within(screen.getByRole('dialog'));
-    await user.click(await screen.findByRole('button', { name: /^Whole Foods Market.*Groceries/ }));
+    await user.click(await screen.findByRole('button', { name: /^Whole Foods.*Groceries/ }));
     await user.click(dialog().getByRole('button', { name: 'Category: Groceries' }));
     await user.click(dialog().getByRole('button', { name: 'Restaurants & Bars' }));
     const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
@@ -202,9 +200,7 @@ describe('AI after an import', () => {
     claude.release();
     expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
     await user.click((await banner()).getByRole('button', { name: 'See' }));
-    expect(
-      await screen.findByRole('button', { name: /^Whole Foods Market.*Groceries/ }),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Whole Foods.*Groceries/ })).toBeVisible();
   });
 
   it('explains an error from Claude, and can try again', async () => {
