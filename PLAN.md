@@ -101,6 +101,18 @@ Spec: see `docs/requirements.md`.
       after every import. Never on app open. No step asking you to adjust categories first: the
       default list is built for AI, and categories are found by guesses and search, not by
       scrolling (categories doc).
+- [ ] Next after part 2, before the accuracy check (decided Dec 2026). Overhaul picking a category
+      (prototype UX today): tapping anywhere on a row is surprising and
+      not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
+      search, recent picks, and a clearer affordance. Ideas in the categories doc: guesses first,
+      on-device search by related words, "+ New" from search, reports rolled up by category.
+- [ ] With it, picker search: start with on-device word lists per sub-category, then decide whether true
+      semantic search is worth it (it means sending typed text to the AI, needing a new decision record,
+      or shipping a large model). The goal is no scrolling: the guesses or search should find it. Log
+      on-device counts only, never the typed text: picks from guesses, from search, from scrolling after a
+      search (search missed), and from scrolling without searching (guesses missed); searches with no
+      pick; and the rank of the result picked. After a few weeks of use, interview the user with those
+      counts before deciding.
 - [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
       later (AI on/off and category editing in Settings).
 
@@ -138,20 +150,9 @@ Future improvements, not scheduled.
   only (never merchants, amounts or dates), off by default, opt-in per person, viewable before sending.
 - Matching the bank's description in rules, and showing it on the transaction sheet (both hidden for
   now; the engine supports it). Bring back if the cleaned merchant misses real cases.
-- Overhaul filing a transaction (prototype UX today): tapping anywhere on a row is surprising and
-  not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
-  search, recent picks, and a clearer affordance. Ideas in the categories doc: guesses first,
-  on-device search by related words, "+ New" from search, reports rolled up by category.
 - Overhaul the Categories page: too many taps today. Make it a list you type into directly (rename
   in place, a new line adds one) instead of opening sheets, and let sub-categories move to another
   category.
-- Picker search: start with on-device word lists per sub-category, then decide whether true
-  semantic search is worth it (it means sending typed text to the AI, needing a new decision record,
-  or shipping a large model). The goal is no scrolling: the guesses or search should find it. Log
-  on-device counts only, never the typed text: picks from guesses, from search, from scrolling after a
-  search (search missed), and from scrolling without searching (guesses missed); searches with no
-  pick; and the rank of the result picked. After a few weeks of use, interview the user with those
-  counts before deciding.
 - Revisit rule clashes ("newest saved rule wins, warn and confirm") after using it for a while:
   check it's predictable in practice.
 - AI-suggested rules from patterns in descriptions and amounts (e.g. "these 12 look like your
