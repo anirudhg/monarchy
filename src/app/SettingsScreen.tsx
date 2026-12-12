@@ -28,7 +28,9 @@ export function SettingsScreen({
 }) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Each control waits only for its own save, so tapping one never dims the other.
+  const [removing, setRemoving] = useState(false);
+  const [switching, setSwitching] = useState(false);
   // After turning AI on: how many uncategorized transactions AI could try now.
   const [askNow, setAskNow] = useState(0);
   // The switch moves as soon as it's tapped, not after the reload. Settings is the only
@@ -47,7 +49,7 @@ export function SettingsScreen({
   );
 
   async function removeKey() {
-    setBusy(true);
+    setRemoving(true);
     setError(null);
     try {
       await removeApiKey(db, household.id);
@@ -56,12 +58,12 @@ export function SettingsScreen({
     } catch {
       setError('Couldn’t remove the key. Try again.');
     } finally {
-      setBusy(false);
+      setRemoving(false);
     }
   }
 
   async function switchAi(on: boolean) {
-    setBusy(true);
+    setSwitching(true);
     setError(null);
     setAskNow(0);
     setAiOn(on);
@@ -73,7 +75,7 @@ export function SettingsScreen({
       setAiOn(null);
       setError('Couldn’t change that. Try again.');
     } finally {
-      setBusy(false);
+      setSwitching(false);
     }
   }
 
@@ -100,7 +102,7 @@ export function SettingsScreen({
                 <button
                   type="button"
                   className="secondary"
-                  disabled={busy}
+                  disabled={removing}
                   onClick={() => void removeKey()}
                 >
                   Remove key
@@ -112,7 +114,7 @@ export function SettingsScreen({
                   type="checkbox"
                   role="switch"
                   checked={aiOn ?? data.value.settings.aiEnabled}
-                  disabled={busy}
+                  disabled={switching}
                   onChange={(event) => void switchAi(event.target.checked)}
                 />
               </label>
