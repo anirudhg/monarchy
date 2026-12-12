@@ -17,11 +17,12 @@ const PRESETS: readonly (readonly [DatePreset, string])[] = [
 ];
 
 /**
- * Filter the transactions list by dates and categories. Changes are a draft until
- * "Show N transactions"; nothing ticked means every category.
+ * Filter the transactions list by dates, categories and accounts. Everything starts ticked;
+ * changes are a draft until "Show N transactions".
  */
 export function FilterSheet({
   tree,
+  accounts,
   transactions,
   filter,
   today,
@@ -29,23 +30,13 @@ export function FilterSheet({
   onClose,
 }: {
   tree: readonly CategoryTree[];
+  accounts: readonly { id: Id; name: string }[];
   transactions: readonly FilterTarget[];
   filter: TransactionFilter;
   today: IsoDate;
   onApply: (filter: TransactionFilter) => void;
   onClose: () => void;
 }) {
-  const [picked, setPicked] = useState<ReadonlySet<Id | null>>(new Set(filter.subcategories ?? []));
-  const [from, setFrom] = useState(filter.from ?? '');
-  const [to, setTo] = useState(filter.to ?? '');
-
-  const draft: TransactionFilter = {
-    subcategories: picked.size === 0 ? null : [...picked],
-    from: from === '' ? null : from,
-    to: to === '' ? null : to,
-  };
-  const reversed = draft.from !== null && draft.to !== null && draft.from > draft.to;
-  const count = reversed ? 0 : applyFilter(transactions, draft).length;
   const groups = tree
     .filter(({ category }) => !category.archived)
     .map(({ category, subcategories }) => ({
@@ -53,7 +44,30 @@ export function FilterSheet({
       subcategories: subcategories.filter((s) => !s.archived),
     }))
     .filter((group) => group.subcategories.length > 0);
+  // Every option, so "all ticked" can be told apart from a choice. null is uncategorized.
+  const allCategories: (Id | null)[] = [
+    ...groups.flatMap((g) => g.subcategories.map((s) => s.id)),
+    null,
+  ];
+  const allAccounts = accounts.map((a) => a.id);
 
+  const [picked, setPicked] = useState<ReadonlySet<Id | null>>(
+    new Set(filter.subcategories ?? allCategories),
+  );
+  const [pickedAccounts, setPickedAccounts] = useState<ReadonlySet<Id>>(
+    new Set(filter.accounts ?? allAccounts),
+  );
+  const [from, setFrom] = useState(filter.from ?? '');
+  const [to, setTo] = useState(filter.to ?? '');
+
+  const draft: TransactionFilter = {
+    subcategories: allCategories.every((id) => picked.has(id)) ? null : [...picked],
+    accounts: allAccounts.every((id) => pickedAccounts.has(id)) ? null : [...pickedAccounts],
+    from: from === '' ? null : from,
+    to: to === '' ? null : to,
+  };
+  const reversed = draft.from !== null && draft.to !== null && draft.from > draft.to;
+  const count = reversed ? 0 : applyFilter(transactions, draft).length;
   const toggle = (ids: readonly (Id | null)[], on: boolean) => {
     const next = new Set(picked);
     for (const id of ids) {
@@ -110,8 +124,27 @@ export function FilterSheet({
         </p>
       )}
 
-      <h3 className="section-title">Categories</h3>
-      <p className="muted small">None ticked shows every category.</p>
+      <div className="section-head">
+        <h3 className="section-title">Categories</h3>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setPicked(new Set(allCategories));
+          }}
+        >
+          All
+        </button>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setPicked(new Set());
+          }}
+        >
+          None
+        </button>
+      </div>
       {groups.map(({ category, subcategories }) => {
         const ids = subcategories.map((s) => s.id);
         const ticked = ids.filter((id) => picked.has(id)).length;
@@ -151,6 +184,27 @@ export function FilterSheet({
         Uncategorized
       </label>
 
+      {accounts.length > 1 && (
+        <>
+          <h3 className="section-title">Accounts</h3>
+          {accounts.map((a) => (
+            <label key={a.id} className="toggle">
+              <input
+                type="checkbox"
+                checked={pickedAccounts.has(a.id)}
+                onChange={(event) => {
+                  const next = new Set(pickedAccounts);
+                  if (event.target.checked) next.add(a.id);
+                  else next.delete(a.id);
+                  setPickedAccounts(next);
+                }}
+              />
+              {a.name}
+            </label>
+          ))}
+        </>
+      )}
+
       <div className="sheet-actions">
         <button
           type="button"
@@ -165,7 +219,8 @@ export function FilterSheet({
           type="button"
           className="secondary"
           onClick={() => {
-            setPicked(new Set());
+            setPicked(new Set(allCategories));
+            setPickedAccounts(new Set(allAccounts));
             setFrom('');
             setTo('');
           }}

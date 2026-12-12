@@ -946,3 +946,16 @@ section + .picker-list {
   padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   background: var(--surface);
 }
+
+/* A section heading with small actions on the right ("Categories  All  None"). */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.section-head .section-title {
+  flex: 1;
+  margin: 0;
+}

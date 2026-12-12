@@ -146,6 +146,9 @@ Spec: see `docs/requirements.md`.
       and their total, with [Clear]. Sort: newest, oldest, largest or smallest amount (by size;
       amount sorts drop the month headings). Kept while the app is open. Logic in
       `src/domain/transactionFilter.ts`, for reports to reuse.
+- [x] Filter by account, and [All]/[None] for categories (user feedback, Dec 2026): every box
+      starts ticked; None means no transactions until some are ticked again. The Accounts
+      section shows only with more than one account.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

@@ -7,22 +7,37 @@ import { minor, type Minor } from './money';
  */
 
 export interface TransactionFilter {
-  /** Sub-categories to keep, null meaning uncategorized. null: every category. */
+  /** Sub-categories to keep, null meaning uncategorized. null: every category; []: none. */
   subcategories: readonly (Id | null)[] | null;
+  /** Accounts to keep. null: every account; []: none. */
+  accounts: readonly Id[] | null;
   /** Inclusive. null: open-ended. */
   from: IsoDate | null;
   to: IsoDate | null;
 }
 
-export const NO_FILTER: TransactionFilter = { subcategories: null, from: null, to: null };
+export const NO_FILTER: TransactionFilter = {
+  subcategories: null,
+  accounts: null,
+  from: null,
+  to: null,
+};
 
 export type TransactionSort = 'newest' | 'oldest' | 'largest' | 'smallest';
 
 /** The parts of a transaction filtering and sorting look at. */
-export type FilterTarget = Pick<Transaction, 'id' | 'date' | 'amount' | 'subcategoryId'>;
+export type FilterTarget = Pick<
+  Transaction,
+  'id' | 'date' | 'amount' | 'subcategoryId' | 'accountId'
+>;
 
 export function isFiltered(filter: TransactionFilter): boolean {
-  return filter.subcategories !== null || filter.from !== null || filter.to !== null;
+  return (
+    filter.subcategories !== null ||
+    filter.accounts !== null ||
+    filter.from !== null ||
+    filter.to !== null
+  );
 }
 
 export function applyFilter<T extends FilterTarget>(
@@ -30,9 +45,11 @@ export function applyFilter<T extends FilterTarget>(
   filter: TransactionFilter,
 ): T[] {
   const keep = filter.subcategories === null ? null : new Set(filter.subcategories);
+  const accounts = filter.accounts === null ? null : new Set(filter.accounts);
   return transactions.filter(
     (t) =>
       (keep === null || keep.has(t.subcategoryId)) &&
+      (accounts === null || accounts.has(t.accountId)) &&
       (filter.from === null || t.date >= filter.from) &&
       (filter.to === null || t.date <= filter.to),
   );

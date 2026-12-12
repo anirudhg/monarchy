@@ -177,7 +177,7 @@ export function TransactionsScreen({
       {filtered && (
         <div role="status" aria-label="Filter" className="filter-line">
           <p className="small">
-            {describeFilter(view.filter, subcategoryName)}
+            {describeFilter(view.filter, subcategoryName, accountName)}
             <br />
             <span className="muted">
               {shown.length.toLocaleString()} {shown.length === 1 ? 'transaction' : 'transactions'}{' '}
@@ -236,6 +236,7 @@ export function TransactionsScreen({
       {filtering && (
         <FilterSheet
           tree={tree}
+          accounts={[...accountName].map(([id, name]) => ({ id, name }))}
           transactions={transactions}
           filter={view.filter}
           today={todayIso()}
@@ -270,14 +271,23 @@ export function TransactionsScreen({
 function describeFilter(
   filter: TransactionFilter,
   subcategoryName: ReadonlyMap<Id, string>,
+  accountName: ReadonlyMap<Id, string>,
 ): string {
   const parts: string[] = [];
+  const list = (names: readonly string[], none: string) => {
+    const more = names.length - 2;
+    if (names.length === 0) return none;
+    return names.slice(0, 2).join(', ') + (more > 0 ? ` and ${String(more)} more` : '');
+  };
   if (filter.subcategories !== null) {
     const names = filter.subcategories.map((id) =>
       id === null ? 'Uncategorized' : (subcategoryName.get(id) ?? 'Category'),
     );
-    const more = names.length - 2;
-    parts.push(names.slice(0, 2).join(', ') + (more > 0 ? ` and ${String(more)} more` : ''));
+    parts.push(list(names, 'No categories'));
+  }
+  if (filter.accounts !== null) {
+    const names = filter.accounts.map((id) => accountName.get(id) ?? 'Account');
+    parts.push(list(names, 'No accounts'));
   }
   if (filter.from !== null && filter.to !== null) {
     parts.push(`${formatDate(filter.from)} – ${formatDate(filter.to)}`);

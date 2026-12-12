@@ -10,13 +10,18 @@ import {
   type FilterTarget,
 } from './transactionFilter';
 
-const tx = (id: string, date: string, amount: number, subcategoryId: string | null) =>
-  ({ id, date, amount: minor(amount), subcategoryId }) satisfies FilterTarget;
+const tx = (
+  id: string,
+  date: string,
+  amount: number,
+  subcategoryId: string | null,
+  accountId = 'card',
+) => ({ id, date, amount: minor(amount), subcategoryId, accountId }) satisfies FilterTarget;
 
 // Newest first, as storage lists them.
 const list = [
   tx('t1', '2026-12-10', -2500, 'groceries'),
-  tx('t2', '2026-12-01', 120000, 'paychecks'),
+  tx('t2', '2026-12-01', 120000, 'paychecks', 'checking'),
   tx('t3', '2026-11-20', -900, null),
   tx('t4', '2026-11-20', -50000, 'travel'),
   tx('t5', '2026-10-31', 2500, 'groceries'),
@@ -35,6 +40,17 @@ describe('applyFilter', () => {
     expect(ids(applyFilter(list, filter))).toEqual(['t1', 't3', 't5']);
   });
 
+  it('keeps nothing when no category is chosen', () => {
+    expect(applyFilter(list, { ...NO_FILTER, subcategories: [] })).toEqual([]);
+  });
+
+  it('keeps the chosen accounts', () => {
+    const filter = { ...NO_FILTER, accounts: ['checking'] };
+    expect(isFiltered(filter)).toBe(true);
+    expect(ids(applyFilter(list, filter))).toEqual(['t2']);
+    expect(applyFilter(list, { ...NO_FILTER, accounts: [] })).toEqual([]);
+  });
+
   it('keeps dates in the range, inclusive, and either end can be open', () => {
     expect(ids(applyFilter(list, { ...NO_FILTER, from: '2026-11-20', to: '2026-12-01' }))).toEqual([
       't2',
@@ -46,7 +62,7 @@ describe('applyFilter', () => {
   });
 
   it('combines categories and dates', () => {
-    const filter = { subcategories: ['groceries'], from: '2026-11-01', to: null };
+    const filter = { subcategories: ['groceries'], accounts: null, from: '2026-11-01', to: null };
     expect(ids(applyFilter(list, filter))).toEqual(['t1']);
   });
 });
