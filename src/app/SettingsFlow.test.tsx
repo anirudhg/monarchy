@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 vi.mock('virtual:pwa-register/react', () => ({
@@ -14,6 +14,10 @@ const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
 beforeEach(() => {
   // Each test starts with an empty phone.
   globalThis.indexedDB = new IDBFactory();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function openSettings() {
@@ -37,15 +41,22 @@ describe('Settings: adding a Claude key', () => {
       'href',
       'https://platform.claude.com/keys/api-keys',
     );
-    // iOS opens outside links in an in-app browser; these ask for Safari instead (undocumented).
-    expect(
-      steps.getAllByRole('link', { name: 'Open in Safari' }).map((a) => a.getAttribute('href')),
-    ).toEqual([
-      'x-safari-https://platform.claude.com/settings/billing',
-      'x-safari-https://platform.claude.com/keys/api-keys',
-    ]);
+    expect(steps.queryByRole('link', { name: 'Open in Safari' })).toBeNull();
     // No switch that does nothing yet.
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('on an iPhone, opens the Console in Safari, not the in-app browser', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15',
+    );
+    await openSettings();
+    const billing = screen.getByRole('link', { name: /Open Billing/ });
+    expect(billing).toHaveAttribute(
+      'href',
+      'x-safari-https://platform.claude.com/settings/billing',
+    );
+    expect(billing).not.toHaveAttribute('target');
   });
 
   it('pastes the key in one tap, clears the clipboard, and can remove it', async () => {

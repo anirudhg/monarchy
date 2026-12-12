@@ -5,27 +5,30 @@ import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
 import { getSettingsSummary, removeApiKey, saveApiKey, SettingsError } from '../storage/settings';
 import { listUsage } from '../storage/usage';
+import { consoleHref, isAppleMobile, type DeviceInfo } from './device';
 import { useAsync } from './useAsync';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
 
-const CONSOLE = 'platform.claude.com';
-
-/**
- * A Console page, opened in the in-app browser (the only supported way from a
- * home-screen app) with a second link that asks iOS for Safari instead.
- * `x-safari-https:` is undocumented: it may do nothing from a home-screen app.
- */
-function ConsoleLink({ path, label }: { path: string; label: string }) {
-  return (
-    <div className="console-link">
-      <a className="button" href={`https://${CONSOLE}${path}`} target="_blank" rel="noreferrer">
-        {label} ↗
-      </a>
-      <a className="small" href={`x-safari-https://${CONSOLE}${path}`}>
-        Open in Safari
-      </a>
-    </div>
+function ConsoleLink({
+  path,
+  label,
+  inSafari,
+}: {
+  path: string;
+  label: string;
+  inSafari: boolean;
+}) {
+  const href = consoleHref(path, inSafari);
+  // Safari is a separate app, so the link needs no new tab.
+  return inSafari ? (
+    <a className="button" href={href}>
+      {label} ↗
+    </a>
+  ) : (
+    <a className="button" href={href} target="_blank" rel="noreferrer">
+      {label} ↗
+    </a>
   );
 }
 
@@ -39,11 +42,14 @@ export function SettingsScreen({
   db,
   household,
   clipboard = navigator.clipboard,
+  device = navigator,
 }: {
   db: MonarchyDb;
   household: Household;
   clipboard?: KeyClipboard;
+  device?: DeviceInfo;
 }) {
+  const inSafari = isAppleMobile(device);
   const [version, setVersion] = useState(0);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -123,12 +129,12 @@ export function SettingsScreen({
                   Sign in or sign up (it’s separate from the Claude app). Leave auto-reload off, so
                   $5 is the most it can spend.
                 </span>
-                <ConsoleLink path="/settings/billing" label="Open Billing" />
+                <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
               </li>
               <li>
                 <strong>Create a key and copy it</strong>
                 <span className="muted small">Name it Monarchy. It’s shown only once.</span>
-                <ConsoleLink path="/keys/api-keys" label="Open API keys" />
+                <ConsoleLink path="/keys/api-keys" label="Open API keys" inSafari={inSafari} />
               </li>
               <li>
                 <strong>Paste it here</strong>

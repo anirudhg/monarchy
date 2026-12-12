@@ -64,11 +64,11 @@ Spec: see `docs/requirements.md`.
       last 4 characters, removing it turns AI off), plus the usage counts.
 - [x] Getting a key, on the Settings page itself: three numbered steps (buy $5 of credit with
       auto-reload off, which also caps spending; create a key and copy it; Paste key). Each Console
-      link does one thing, and the steps stay in view when the in-app browser closes. "Paste key"
-      reads the clipboard and then clears it. The AI switch returns with the AI step.
-- [ ] Check on the phone whether the "Open in Safari" links (undocumented `x-safari-https:`) work
-      from the home-screen app. If they do, make them the main buttons; if not, remove them.
-- [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it on asks, with a count, whether to apply it to past transactions
+      button does one thing and opens in Safari on iOS (undocumented `x-safari-https:`, works from
+      the home-screen app), a plain link elsewhere. The steps are still in view when you come back.
+      "Paste key" reads the clipboard and then clears it. The AI switch returns with the AI step.
+- [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it
+      on asks, with a count, whether to apply it to past transactions
       too: all of them (except ones you or a rule categorized) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
       up to about 50 of your past picks as examples). What's sent is listed once, in the README.

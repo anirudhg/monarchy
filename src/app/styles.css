@@ -590,20 +590,6 @@ select {
   margin: 0.25rem 0 0;
 }
 
-.console-link {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.console-link a.small {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 0.25rem;
-  color: var(--accent);
-}
-
 .steps summary {
   min-height: 44px;
   line-height: 44px;
