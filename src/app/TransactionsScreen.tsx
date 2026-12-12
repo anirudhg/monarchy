@@ -3,6 +3,7 @@ import type { Household, Transaction } from '../domain/model';
 import { formatMoney } from '../domain/money';
 import { monthOf } from '../import/dates';
 import { listAccounts } from '../storage/accounts';
+import { countAskable } from '../storage/ai';
 import { listCategoryTree } from '../storage/households';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
@@ -17,33 +18,36 @@ interface Props {
   db: MonarchyDb;
   household: Household;
   dataVersion: number;
+  /** Runs AI once (setting up a key first if needed), without turning AI on. */
+  onStartAi: () => void;
 }
 
-export function TransactionsScreen({ db, household, dataVersion }: Props) {
+export function TransactionsScreen({ db, household, dataVersion, onStartAi }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
   // Bumped after an edit, to reload without losing the list.
   const [version, setVersion] = useState(0);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules] = await Promise.all([
+      const [transactions, accounts, tree, rules, askable] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
+        countAskable(db, household.id),
       ]);
       const accountName = new Map(accounts.map((a) => [a.id, a.name]));
       const subcategoryName = new Map(
         tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
       );
-      return { transactions, accountName, subcategoryName, tree, rules };
+      return { transactions, accountName, subcategoryName, tree, rules, askable };
     },
     [db, household.id, dataVersion, version],
     { keepPrevious: true },
   );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accountName, subcategoryName, tree, rules } = data.value;
+  const { transactions, accountName, subcategoryName, tree, rules, askable } = data.value;
 
   if (transactions.length === 0) {
     return (
@@ -66,6 +70,16 @@ export function TransactionsScreen({ db, household, dataVersion }: Props) {
   return (
     <section>
       <h1>Transactions</h1>
+      {askable > 0 && (
+        <div className="ai-line">
+          <span className="muted small">
+            {askable.toLocaleString()} uncategorized AI hasn’t tried yet
+          </span>
+          <button type="button" className="secondary" onClick={onStartAi}>
+            Categorize with AI
+          </button>
+        </div>
+      )}
       {months.slice(0, monthsShown).map((month) => (
         <div key={month}>
           <h2 className="section-title">{formatMonth(month)}</h2>

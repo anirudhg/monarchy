@@ -2,30 +2,35 @@ import { useState } from 'react';
 import type { Household } from '../domain/model';
 import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
-import { getSettingsSummary, removeApiKey } from '../storage/settings';
+import { countAskable } from '../storage/ai';
+import { getSettingsSummary, removeApiKey, setAiEnabled } from '../storage/settings';
 import { listUsage } from '../storage/usage';
 import { useAsync } from './useAsync';
 
 /**
  * Settings shows state, not setup: the Claude key (added on the "Set up AI" page,
- * then only ever shown by its last 4 characters, decision 0008) and on-device
- * usage counts.
+ * then only ever shown by its last 4 characters, decision 0008), the switch that
+ * categorizes new imports with AI, and on-device usage counts.
  */
 export function SettingsScreen({
   db,
   household,
   dataVersion,
   onSetUpAi,
+  onStartAi,
 }: {
   db: MonarchyDb;
   household: Household;
   /** Bumped when data changes elsewhere, e.g. a key saved on "Set up AI". */
   dataVersion: number;
   onSetUpAi: () => void;
+  onStartAi: () => void;
 }) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // After turning AI on: how many uncategorized transactions AI could try now.
+  const [askNow, setAskNow] = useState(0);
   const data = useAsync(
     async () => {
       const [settings, usage] = await Promise.all([
@@ -46,6 +51,21 @@ export function SettingsScreen({
       setVersion((v) => v + 1);
     } catch {
       setError('Couldn’t remove the key. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function switchAi(on: boolean) {
+    setBusy(true);
+    setError(null);
+    setAskNow(0);
+    try {
+      await setAiEnabled(db, household.id, on);
+      if (on) setAskNow(await countAskable(db, household.id));
+      setVersion((v) => v + 1);
+    } catch {
+      setError('Couldn’t change that. Try again.');
     } finally {
       setBusy(false);
     }
@@ -80,7 +100,42 @@ export function SettingsScreen({
                   Remove key
                 </button>
               </div>
-              <p className="muted small">After each import, you’re offered AI categorizing.</p>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={data.value.settings.aiEnabled}
+                  disabled={busy}
+                  onChange={(event) => void switchAi(event.target.checked)}
+                />
+                Categorize new imports with AI
+              </label>
+              {askNow > 0 && (
+                <div className="card">
+                  <p>
+                    Also categorize the {askNow.toLocaleString()} uncategorized transaction
+                    {askNow === 1 ? '' : 's'} now?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAskNow(0);
+                      onStartAi();
+                    }}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setAskNow(0);
+                    }}
+                  >
+                    Not now
+                  </button>
+                </div>
+              )}
             </>
           )}
           {error && (

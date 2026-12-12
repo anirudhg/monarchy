@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
+import { getSettingsSummary } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { AiBanner } from './AiBanner';
 import { AiSetupScreen } from './AiSetupScreen';
@@ -46,6 +47,14 @@ export function App() {
     setDataVersion((v) => v + 1);
   }, []);
   const ai = useAiJob(ready, reload);
+  // Runs AI once, opening "Set up AI" first if there's no key yet.
+  const startAiOnce = () => {
+    if (!ready) return;
+    void getSettingsSummary(ready.db, ready.household.id).then(({ keyHint }) => {
+      if (keyHint === null) openAiSetup(ai.start);
+      else ai.start();
+    });
+  };
 
   useEffect(() => {
     void requestPersistentStorage().then(setPersistence);
@@ -110,6 +119,7 @@ export function App() {
                 db={storage.db}
                 household={storage.household}
                 dataVersion={dataVersion}
+                onStartAi={startAiOnce}
               />
             )}
             {tab === 'import' && (
@@ -137,6 +147,7 @@ export function App() {
                 onSetUpAi={() => {
                   openAiSetup();
                 }}
+                onStartAi={ai.start}
               />
             )}
           </div>

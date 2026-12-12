@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Household } from '../domain/model';
 import { countUncategorized } from '../storage/ai';
 import type { MonarchyDb } from '../storage/schema';
-import { getSettingsSummary } from '../storage/settings';
+import { getSettingsSummary, markAiOffered, setAiEnabled } from '../storage/settings';
 import { useAsync } from './useAsync';
 
 /**
- * After an import: offer to categorize what's still uncategorized with AI. With no key
- * yet, it opens "Set up AI" first and starts once a key is saved. The job itself runs
- * app-wide, with its progress and result in the banner above the tabs.
+ * After an import. With AI on, it starts AI right away. Otherwise, the first time only, it
+ * offers to turn AI on: "Turn on" sets up a key first if there isn't one, then categorizes
+ * these and every later import. The job itself runs app-wide, shown in the banner above
+ * the tabs.
  */
 export function AiOffer({
   db,
@@ -22,25 +23,43 @@ export function AiOffer({
   /** Opens "Set up AI"; `then` runs once a key is saved. */
   onSetUpAi: (then: () => void) => void;
 }) {
-  const [hidden, setHidden] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const data = useAsync(async () => {
     const [count, settings] = await Promise.all([
       countUncategorized(db, household.id),
       getSettingsSummary(db, household.id),
     ]);
-    return { count, hasKey: settings.keyHint !== null };
+    return { count, settings };
   }, [db, household.id]);
 
-  if (hidden || data.status !== 'ready' || data.value.count === 0) return null;
-  const { count, hasKey } = data.value;
+  const autoStart =
+    data.status === 'ready' &&
+    data.value.count > 0 &&
+    data.value.settings.aiEnabled &&
+    data.value.settings.keyHint !== null;
+  useEffect(() => {
+    if (autoStart) onStart();
+  }, [autoStart, onStart]);
+
+  if (answered || data.status !== 'ready') return null;
+  const { count, settings } = data.value;
+  if (count === 0 || settings.aiOffered || settings.aiEnabled) return null;
+
+  function answer(turnOn: boolean) {
+    setAnswered(true);
+    void markAiOffered(db, household.id);
+    if (!turnOn) return;
+    const begin = () => {
+      void setAiEnabled(db, household.id, true).then(onStart);
+    };
+    if (settings.keyHint === null) onSetUpAi(begin);
+    else begin();
+  }
 
   return (
     <div className="card">
       <p>
-        <strong>
-          Let AI categorize the {count.toLocaleString()} uncategorized transaction
-          {count === 1 ? '' : 's'}?
-        </strong>
+        <strong>Let AI categorize these {count.toLocaleString()}, and future imports?</strong>
       </p>
       <p className="muted small">
         Only merchant names and categories are sent to Claude, using your own key.
@@ -48,21 +67,16 @@ export function AiOffer({
       <button
         type="button"
         onClick={() => {
-          const begin = () => {
-            setHidden(true);
-            onStart();
-          };
-          if (hasKey) begin();
-          else onSetUpAi(begin);
+          answer(true);
         }}
       >
-        Categorize with AI
+        Turn on
       </button>
       <button
         type="button"
         className="secondary"
         onClick={() => {
-          setHidden(true);
+          answer(false);
         }}
       >
         Not now
