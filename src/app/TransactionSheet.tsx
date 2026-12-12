@@ -2,16 +2,19 @@ import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
 import { formatMoney } from '../domain/money';
+import { usageForPick, type PickSource } from '../domain/picker';
 import { suggestRule } from '../domain/rules';
 import type { UsageCounts } from '../domain/usage';
-import { CategoryChangeError, setTransactionCategory } from '../storage/categories';
+import { CategoryChangeError } from '../storage/categories';
+import { loadGuesses, pickCategory } from '../storage/picker';
 import type { MonarchyDb } from '../storage/schema';
 import { addUsage } from '../storage/usage';
-import { CategorySelect } from './CategorySelect';
+import { CategoryPicker } from './CategoryPicker';
 import { formatDate } from './format';
 import { RuleSheet } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { Sheet } from './Sheet';
+import { useAsync } from './useAsync';
 
 interface Props {
   db: MonarchyDb;
@@ -23,9 +26,13 @@ interface Props {
   onClose: (changed: boolean) => void;
 }
 
-/** After filing by hand, every time: "Make a rule from this?" */
+/**
+ * The transaction, its category and up to 3 one-tap guesses; "pick" is the full picker.
+ * A pick saves straight away. After filing by hand, every time: "Make a rule from this?"
+ */
 type Step =
   | { kind: 'file' }
+  | { kind: 'pick' }
   | { kind: 'offer'; subcategoryId: Id; suggestion: RuleCriteria }
   | { kind: 'rule'; subcategoryId: Id; suggestion: RuleCriteria };
 
@@ -38,7 +45,6 @@ export function TransactionSheet({
   accountName,
   onClose,
 }: Props) {
-  const [choice, setChoice] = useState<Id | null>(t.subcategoryId);
   const [step, setStep] = useState<Step>({ kind: 'file' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,10 +55,18 @@ export function TransactionSheet({
     });
   };
 
-  const save = async () => {
+  const guesses = useAsync(
+    () => loadGuesses(db, household.id, t, tree),
+    [db, household.id, t, tree],
+  );
+
+  const pick = async (choice: Id | null, source: PickSource) => {
+    if (busy) return;
     setBusy(true);
+    setError(null);
     try {
-      await setTransactionCategory(db, household.id, t.id, choice);
+      await pickCategory(db, household.id, t.id, choice);
+      record(usageForPick(source));
       const entry = tree.find((e) => e.subcategories.some((s) => s.id === choice));
       if (choice === null || !entry) {
         onClose(true);
@@ -66,6 +80,7 @@ export function TransactionSheet({
       record({ 'rulePrompt.shown': 1 });
       setBusy(false);
     } catch (e) {
+      setStep({ kind: 'file' });
       if (!(e instanceof CategoryChangeError)) console.error(e);
       setError(
         e instanceof CategoryChangeError ? e.message : 'Something went wrong. Nothing was changed.',
@@ -129,6 +144,25 @@ export function TransactionSheet({
     );
   }
 
+  if (step.kind === 'pick') {
+    return (
+      <CategoryPicker
+        tree={tree}
+        current={t.subcategoryId}
+        onPick={(choice, source) => void pick(choice, source)}
+        onBack={(searched) => {
+          if (searched) record({ 'picker.searchNoPick': 1 });
+          setStep({ kind: 'file' });
+        }}
+      />
+    );
+  }
+
+  const currentName =
+    tree.flatMap((e) => e.subcategories).find((s) => s.id === t.subcategoryId)?.name ??
+    'Uncategorized';
+  const suggested = guesses.status === 'ready' ? guesses.value : [];
+
   return (
     <Sheet
       title={t.merchant}
@@ -142,7 +176,40 @@ export function TransactionSheet({
       <p className="muted small">
         {formatDate(t.date)} · {accountName}
       </p>
-      <CategorySelect label="Category" tree={tree} value={choice} onChange={setChoice} allowNone />
+      <button
+        type="button"
+        className="field-button"
+        aria-label={`Category: ${currentName}`}
+        onClick={() => {
+          setStep({ kind: 'pick' });
+        }}
+      >
+        <span className="muted small">Category</span>
+        <span className="field-button-value">
+          {currentName}
+          <span aria-hidden="true"> ›</span>
+        </span>
+      </button>
+      {suggested.length > 0 && (
+        <div role="group" aria-label="Suggested" className="guesses">
+          <span className="muted small" aria-hidden="true">
+            Suggested
+          </span>
+          <div className="guess-buttons">
+            {suggested.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => void pick(option.id, { from: 'guess' })}
+              >
+                {option.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -150,19 +217,12 @@ export function TransactionSheet({
       )}
       <button
         type="button"
-        disabled={busy || choice === t.subcategoryId}
-        onClick={() => void save()}
-      >
-        Save
-      </button>
-      <button
-        type="button"
         className="secondary"
         onClick={() => {
           onClose(false);
         }}
       >
-        Cancel
+        Close
       </button>
     </Sheet>
   );

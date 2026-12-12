@@ -81,9 +81,10 @@ describe('managing categories', () => {
     // File a transaction by hand.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await user.click(await screen.findByRole('button', { name: /Blue Bottle Coffee/ }));
-    await choose(user, 'Category', 'Coffee & Tea');
-    await user.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    await user.click(await within(sheet()).findByRole('button', { name: 'Not now' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Coffee & Tea' }));
+    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    await user.click(within(offer).getByRole('button', { name: 'Not now' }));
     expect(
       await screen.findByRole('button', { name: /Blue Bottle Coffee.*Coffee & Tea/ }),
     ).toBeInTheDocument();

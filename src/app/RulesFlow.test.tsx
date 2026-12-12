@@ -21,9 +21,9 @@ async function fileFirst(user: UserEvent, row: RegExp, category: string) {
   const [first] = await screen.findAllByRole('button', { name: row });
   if (!first) throw new Error(`no row ${String(row)}`);
   await user.click(first);
-  await choose(user, 'Category', category);
-  await user.click(within(sheet()).getByRole('button', { name: 'Save' }));
-  await within(sheet()).findByText('Make a rule from this?');
+  await user.click(within(sheet()).getByRole('button', { name: /^Category: / }));
+  await user.click(within(sheet()).getByRole('button', { name: category }));
+  await screen.findByRole('dialog', { name: 'Make a rule from this?' });
 }
 
 describe('rules', () => {
@@ -44,7 +44,7 @@ describe('rules', () => {
     // Only the merchant is shown, not the bank's description or category.
     expect(within(sheet()).queryByText(/TRADER JOE'S #123/)).not.toBeInTheDocument();
     expect(within(sheet()).queryByText(/Bank category/)).not.toBeInTheDocument();
-    await user.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await fileFirst(user, /^Trader Joe's/, 'Groceries');
     expect(within(sheet()).getByText("Merchant contains “Trader Joe's” → Groceries")).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
