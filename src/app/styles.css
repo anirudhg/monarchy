@@ -665,3 +665,8 @@ select {
   gap: 0.75rem;
   min-height: 44px;
 }
+
+.ai-line button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

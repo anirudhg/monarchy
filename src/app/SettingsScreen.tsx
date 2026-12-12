@@ -104,6 +104,7 @@ export function SettingsScreen({
                 <input
                   type="checkbox"
                   role="switch"
+                  switch=""
                   checked={data.value.settings.aiEnabled}
                   disabled={busy}
                   onChange={(event) => void switchAi(event.target.checked)}
