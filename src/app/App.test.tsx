@@ -17,14 +17,14 @@ describe('App', () => {
     expect(await screen.findByTestId('persistence')).toHaveTextContent('not supported');
   });
 
-  it('has Accounts, Transactions and Settings tabs, with Categories inside Settings', async () => {
+  it('has Accounts, Transactions, Reports and Settings tabs, with Categories inside Settings', async () => {
     render(<App />);
     const tabs = await screen.findByRole('navigation', { name: 'Sections' });
     expect(
       within(tabs)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Accounts', 'Transactions', 'Settings']);
+    ).toEqual(['Accounts', 'Transactions', 'Reports', 'Settings']);
     await userEvent.click(within(tabs).getByRole('button', { name: 'Settings' }));
     await userEvent.click(screen.getByRole('button', { name: 'Categories and rules' }));
     expect(await screen.findByText('Food & Dining')).toBeInTheDocument();

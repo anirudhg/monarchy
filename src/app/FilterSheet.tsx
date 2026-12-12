@@ -27,6 +27,7 @@ export function FilterSheet({
   transactions,
   filter,
   today,
+  showDates = true,
   onApply,
   onClose,
 }: {
@@ -35,6 +36,8 @@ export function FilterSheet({
   transactions: readonly FilterTarget[];
   filter: TransactionFilter;
   today: IsoDate;
+  /** Reports pick their dates outside the sheet, so they leave this section out. */
+  showDates?: boolean;
   onApply: (filter: TransactionFilter) => void;
   onClose: () => void;
 }) {
@@ -87,50 +90,54 @@ export function FilterSheet({
 
   return (
     <Sheet title="Filter" onClose={onClose}>
-      <FilterSection title="Dates" summary={describeDates(draft.from, draft.to) ?? 'Any'}>
-        <div className="preset-row">
-          {PRESETS.map(([preset, label]) => (
-            <button
-              key={preset}
-              type="button"
-              className="secondary"
-              onClick={() => {
-                const range = datePreset(preset, today);
-                setFrom(range.from);
-                setTo(range.to);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="field-row">
-          <label className="field">
-            <span className="muted small">From</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(event) => {
-                setFrom(event.target.value);
-              }}
-            />
-          </label>
-          <label className="field">
-            <span className="muted small">To</span>
-            <input
-              type="date"
-              value={to}
-              onChange={(event) => {
-                setTo(event.target.value);
-              }}
-            />
-          </label>
-        </div>
-      </FilterSection>
-      {reversed && (
-        <p className="form-error" role="alert">
-          The start date is after the end date.
-        </p>
+      {showDates && (
+        <>
+          <FilterSection title="Dates" summary={describeDates(draft.from, draft.to) ?? 'Any'}>
+            <div className="preset-row">
+              {PRESETS.map(([preset, label]) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    const range = datePreset(preset, today);
+                    setFrom(range.from);
+                    setTo(range.to);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="field-row">
+              <label className="field">
+                <span className="muted small">From</span>
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(event) => {
+                    setFrom(event.target.value);
+                  }}
+                />
+              </label>
+              <label className="field">
+                <span className="muted small">To</span>
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(event) => {
+                    setTo(event.target.value);
+                  }}
+                />
+              </label>
+            </div>
+          </FilterSection>
+          {reversed && (
+            <p className="form-error" role="alert">
+              The start date is after the end date.
+            </p>
+          )}
+        </>
       )}
 
       {accounts.length > 1 && (

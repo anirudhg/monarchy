@@ -9,6 +9,7 @@ import { AiSetupScreen } from './AiSetupScreen';
 import { BackButton } from './BackButton';
 import { CategoriesScreen } from './CategoriesScreen';
 import { ImportScreen } from './ImportScreen';
+import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
@@ -24,6 +25,7 @@ const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
 const TABS = [
   ['accounts', 'Accounts'],
   ['transactions', 'Transactions'],
+  ['reports', 'Reports'],
   ['settings', 'Settings'],
 ] as const;
 
@@ -70,6 +72,7 @@ export function App() {
   };
   // The Transactions filter and sort, kept across tabs while the app is open.
   const [transactionView, setTransactionView] = useState<TransactionView>(DEFAULT_VIEW);
+  const [reportView, setReportView] = useState<ReportView>(DEFAULT_REPORT);
   // Bumped after data changes so screens reload.
   const [dataVersion, setDataVersion] = useState(0);
   const ready = storage.status === 'ready' ? storage : null;
@@ -176,6 +179,19 @@ export function App() {
                 onViewChange={setTransactionView}
                 dataVersion={dataVersion}
                 onStartAi={startAiOnce}
+              />
+            )}
+            {tab === 'reports' && (
+              <ReportsScreen
+                db={storage.db}
+                household={storage.household}
+                dataVersion={dataVersion}
+                view={reportView}
+                onViewChange={setReportView}
+                onShowTransactions={(filter) => {
+                  setTransactionView({ ...transactionView, filter });
+                  goToTab('transactions');
+                }}
               />
             )}
             {tab === 'settings' && (

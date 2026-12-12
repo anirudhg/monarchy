@@ -1049,3 +1049,102 @@ section + .picker-list {
   font-size: 1.4rem;
   line-height: 1;
 }
+
+/* Reports */
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.segmented button {
+  flex: 1;
+  min-height: 36px;
+  margin: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.period-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.period-stepper h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.period-stepper button {
+  min-width: 44px;
+  margin: 0;
+  padding: 0;
+  font-size: 1.4rem;
+}
+
+.report-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.report-total {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.report-total strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown {
+  margin: 0.75rem 0;
+}
+
+/* A whole row is the tap target; the bar is thin, square at its start, rounded at its end. */
+.breakdown-row {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+}
+
+.breakdown-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.breakdown-label span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-bar-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.breakdown-bar {
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Household, Id, Transaction } from '../domain/model';
+import type { Household, Transaction } from '../domain/model';
 import { formatMoney } from '../domain/money';
 import {
   applyFilter,
@@ -18,7 +18,7 @@ import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { FilterSheet } from './FilterSheet';
-import { describeDates } from './filterText';
+import { describeFilter } from './filterText';
 import { formatDate, formatMonth, todayIso } from './format';
 import { TransactionSheet } from './TransactionSheet';
 import { useAsync } from './useAsync';
@@ -266,31 +266,4 @@ export function TransactionsScreen({
       )}
     </section>
   );
-}
-
-/** "Groceries, Coffee Shops and 2 more · Nov 1, 2026 – Dec 31, 2026". */
-function describeFilter(
-  filter: TransactionFilter,
-  subcategoryName: ReadonlyMap<Id, string>,
-  accountName: ReadonlyMap<Id, string>,
-): string {
-  const parts: string[] = [];
-  const list = (names: readonly string[], none: string) => {
-    const more = names.length - 2;
-    if (names.length === 0) return none;
-    return names.slice(0, 2).join(', ') + (more > 0 ? ` and ${String(more)} more` : '');
-  };
-  if (filter.subcategories !== null) {
-    const names = filter.subcategories.map((id) =>
-      id === null ? 'Uncategorized' : (subcategoryName.get(id) ?? 'Category'),
-    );
-    parts.push(list(names, 'No categories'));
-  }
-  if (filter.accounts !== null) {
-    const names = filter.accounts.map((id) => accountName.get(id) ?? 'Account');
-    parts.push(list(names, 'No accounts'));
-  }
-  const dates = describeDates(filter.from, filter.to);
-  if (dates !== null) parts.push(dates);
-  return parts.join(' · ');
 }
