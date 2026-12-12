@@ -133,7 +133,7 @@ describe('picking a category', () => {
     const again = screen.getByRole('dialog', { name: 'New sub-category' });
     await user.type(within(again).getByRole('textbox', { name: 'Name' }), 's');
     await user.click(within(again).getByRole('button', { name: 'Save' }));
-    expect(within(again).getByRole('alert')).toHaveTextContent(
+    expect(await within(again).findByRole('alert')).toHaveTextContent(
       'A sub-category named “Pets” already exists in Travel & Lifestyle.',
     );
 
