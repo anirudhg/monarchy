@@ -18,6 +18,8 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
 ## Working agreement
 
 1. **Plan in chat first.** Post a short plan (about 5 lines) and wait for "go".
+   For a big UX decision (a new screen, sheet or flow, or a change to how one works), first
+   look up common mobile UX patterns for it, and say in the plan which ones it follows, with sources.
 2. **Tests first** for logic: write failing tests, then implement.
 3. Run `npm run check` until green.
 4. **Review happens in chat.** Summarize what changed, key excerpts, test results and open questions.
