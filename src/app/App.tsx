@@ -31,8 +31,12 @@ export function App() {
   const storage = useStorage();
   const [persistence, setPersistence] = useState<PersistenceStatus | null>(null);
   const [tab, setTab] = useState<Tab>('home');
-  // "Set up AI" is its own page, opened over a tab and closed back to it.
-  const [aiSetupOpen, setAiSetupOpen] = useState(false);
+  // "Set up AI" is its own page, opened over a tab (which stays mounted, keeping its
+  // state) and closed back to it. `then` runs once a key is saved.
+  const [aiSetup, setAiSetup] = useState<{ then: (() => void) | null } | null>(null);
+  const openAiSetup = (then: (() => void) | null = null) => {
+    setAiSetup({ then });
+  };
   // Bumped after data changes so screens reload.
   const [dataVersion, setDataVersion] = useState(0);
 
@@ -67,18 +71,23 @@ export function App() {
             </p>
           </section>
         )}
-        {storage.status === 'ready' && aiSetupOpen && (
+        {storage.status === 'ready' && aiSetup && (
           <AiSetupScreen
             db={storage.db}
             household={storage.household}
             backLabel={TABS.find(([value]) => value === tab)?.[1] ?? 'Settings'}
             onClose={() => {
-              setAiSetupOpen(false);
+              setAiSetup(null);
+            }}
+            onSaved={() => {
+              setAiSetup(null);
+              setDataVersion((v) => v + 1);
+              aiSetup.then?.();
             }}
           />
         )}
-        {storage.status === 'ready' && !aiSetupOpen && (
-          <>
+        {storage.status === 'ready' && (
+          <div hidden={aiSetup !== null}>
             {tab === 'home' && (
               <HomeScreen
                 db={storage.db}
@@ -103,6 +112,7 @@ export function App() {
                 onImported={() => {
                   setDataVersion((v) => v + 1);
                 }}
+                onSetUpAi={openAiSetup}
                 onDone={() => {
                   setTab('transactions');
                 }}
@@ -115,12 +125,13 @@ export function App() {
               <SettingsScreen
                 db={storage.db}
                 household={storage.household}
+                dataVersion={dataVersion}
                 onSetUpAi={() => {
-                  setAiSetupOpen(true);
+                  openAiSetup();
                 }}
               />
             )}
-          </>
+          </div>
         )}
       </main>
       <footer className="muted">
@@ -138,7 +149,7 @@ export function App() {
               aria-current={tab === value ? 'page' : undefined}
               onClick={() => {
                 setTab(value);
-                setAiSetupOpen(false);
+                setAiSetup(null);
               }}
             >
               <TabIcon name={value} />

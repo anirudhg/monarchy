@@ -19,6 +19,7 @@ import { createAccount, listAccounts } from '../storage/accounts';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { commitImport, importCoverage, transactionsNear } from '../storage/transactions';
+import { AiOffer } from './AiOffer';
 import { formatDate } from './format';
 
 interface Props {
@@ -26,6 +27,8 @@ interface Props {
   household: Household;
   onImported: () => void;
   onDone: () => void;
+  /** Opens "Set up AI"; `then` runs once a key is saved. */
+  onSetUpAi: (then: () => void) => void;
 }
 
 type GoodFile = Extract<ReadFile, { ok: true }>;
@@ -43,7 +46,7 @@ type Stage =
   | { name: 'done'; added: number; skipped: number }
   | { name: 'error'; message: string };
 
-export function ImportScreen({ db, household, onImported, onDone }: Props) {
+export function ImportScreen({ db, household, onImported, onDone, onSetUpAi }: Props) {
   const [stage, setStage] = useState<Stage>({ name: 'pick' });
   const [accounts, setAccounts] = useState<Account[]>([]);
 
@@ -163,6 +166,7 @@ export function ImportScreen({ db, household, onImported, onDone }: Props) {
           <p className="muted">Skipped {stage.skipped.toLocaleString()} already imported.</p>
         )}
       </div>
+      <AiOffer db={db} household={household} onSetUpAi={onSetUpAi} onCategorized={onImported} />
       <button type="button" onClick={onDone}>
         See transactions
       </button>

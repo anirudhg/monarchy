@@ -68,16 +68,17 @@ Spec: see `docs/requirements.md`.
       a key (past the identity federation offer) and copy it; Paste key. Console buttons open in
       Safari on iOS (undocumented `x-safari-https:`, works from the home-screen app), a plain link
       elsewhere. "Paste key" reads the clipboard and then clears it. Settings shows only the key's
-      state. The AI switch returns with the AI step.
-- [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it
-      on asks, with a count, whether to apply it to past transactions
-      too: all of them (except ones you or a rule categorized) or only uncategorized.
-- [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
-      up to about 50 of your past picks as examples). What's sent is listed once, in the README.
-      The answer is one sub-category or "unsure" (unsure stays uncategorized); the bank's category
-      is a hint; each merchant is asked once and the answer reused (AI accuracy doc). Your past
-      picks override the built-in definitions: when an example conflicts with one, AI follows
-      the example.
+      state. The AI switch returns in part 2.
+- [ ] Part 2: an AI on/off switch in Settings (needs a key; stored already). On means new imports
+      are categorized without asking. Turning it on asks, with a count, whether to apply it to past
+      transactions too: all of them (except ones you or a rule categorized) or only uncategorized.
+- [x] AI categorizing with every safeguard in decisions 0008 and 0012: one module sends
+      everything (`src/ai/categorize.ts`, plain fetch), the CSP allows exactly
+      `https://api.anthropic.com`, Trusted Types on, up to 50 of your past picks as examples.
+      Claude Haiku 5.5, no thinking, answers limited by a JSON schema to your sub-categories or
+      "unsure" (unsure stays uncategorized). Each merchant is asked once and its answer saved,
+      unsure included (schema v9). AI's picks show "· AI" on the transactions list. Check on the
+      phone with a real key: picks, cost per import, and Trusted Types not breaking anything.
 - [x] One-line definitions with examples for every built-in sub-category, to send with each
       request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
       every household; sub-categories you make go to AI by name only.
@@ -88,12 +89,13 @@ Spec: see `docs/requirements.md`.
 - [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
       Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
       once renames every transaction with the same bank text.
-- [ ] Offer AI once, right after the first import (opening "Set up AI" if there's no key yet): "Let
-      AI categorize these 46? Only merchant names are sent, using your API key. [Turn on] [Not
-      now]". Never on app open. After "Not now", only a quiet line on the transactions list ("38
-      uncategorized · Let AI categorize them") and the switch in Settings. No step asking you to
-      adjust categories first: the default list is built for AI, and categories are found by
-      guesses and search, not by scrolling (categories doc).
+- [x] After an import, offer "Let AI categorize the 46 uncategorized transactions?" [Categorize
+      with AI] [Not now]. With no key, it opens "Set up AI" and carries on once a key is saved.
+- [ ] Part 2: after "Not now", only a quiet line on the transactions list ("38 uncategorized · Let
+      AI categorize them") and the switch in Settings. Offer it once (after the first import), not
+      after every import. Never on app open. No step asking you to adjust categories first: the
+      default list is built for AI, and categories are found by guesses and search, not by
+      scrolling (categories doc).
 - [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
       later (AI on/off and category editing in Settings).
 
@@ -160,6 +162,10 @@ Future improvements, not scheduled.
 - Reports: family costs, what matters, quarterly notes
 - More flags
 - Custom domain (decision 0009)
+- Consider Anthropic's official TypeScript SDK for the AI request instead of plain fetch. It's typed,
+  retries and keeps up with API changes, but pulls in 3 more packages (webhooks, JSON schema types,
+  OpenTelemetry) that would run next to the data and key. Chose fetch for now (Dec 2026); revisit
+  if the request grows (streaming, tools) or the SDK drops its dependencies.
 - **AI proxy:** a stateless Cloudflare Worker holding the key and enforcing a fixed request shape;
   closes the exfiltration risks in decision 0008
 - **Security audit** by a strong model (e.g. Fable) once AI categorizing ships: CSP, dependencies, the AI

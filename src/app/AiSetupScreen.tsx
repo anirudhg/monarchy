@@ -40,6 +40,7 @@ export function AiSetupScreen({
   household,
   backLabel,
   onClose,
+  onSaved,
   clipboard = navigator.clipboard,
   device = navigator,
 }: {
@@ -47,8 +48,10 @@ export function AiSetupScreen({
   household: Household;
   /** The page it goes back to, e.g. "Settings". */
   backLabel: string;
-  /** Called on Back, and once a key is saved. */
+  /** Back, without a key. */
   onClose: () => void;
+  /** A key was saved. */
+  onSaved: () => void;
   clipboard?: KeyClipboard;
   device?: DeviceInfo;
 }) {
@@ -62,7 +65,7 @@ export function AiSetupScreen({
     setError(null);
     try {
       await saveApiKey(db, household.id, await getKey());
-      onClose();
+      onSaved();
     } catch (e) {
       setError(e instanceof SettingsError ? e.message : 'Couldn’t save. Try again.');
       setBusy(false);
@@ -107,7 +110,7 @@ export function AiSetupScreen({
       <h1 id="setup-title">Set up AI</h1>
       <p className="muted small">
         Claude suggests a category for each new merchant. Only merchant names and categories are
-        sent, never amounts or dates. About 1¢ to $1 per import, paid to Anthropic.
+        sent, never amounts or dates. Usually under 1¢ per import, paid to Anthropic.
       </p>
 
       <ol className="steps" aria-label="Get a key">

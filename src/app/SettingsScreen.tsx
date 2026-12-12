@@ -14,10 +14,13 @@ import { useAsync } from './useAsync';
 export function SettingsScreen({
   db,
   household,
+  dataVersion,
   onSetUpAi,
 }: {
   db: MonarchyDb;
   household: Household;
+  /** Bumped when data changes elsewhere, e.g. a key saved on "Set up AI". */
+  dataVersion: number;
   onSetUpAi: () => void;
 }) {
   const [version, setVersion] = useState(0);
@@ -31,7 +34,7 @@ export function SettingsScreen({
       ]);
       return { settings, usage };
     },
-    [db, household.id, version],
+    [db, household.id, version, dataVersion],
     { keepPrevious: true },
   );
 
@@ -77,7 +80,7 @@ export function SettingsScreen({
                   Remove key
                 </button>
               </div>
-              <p className="muted small">Suggestions arrive in the next update.</p>
+              <p className="muted small">After each import, you’re offered AI categorizing.</p>
             </>
           )}
           {error && (
