@@ -34,13 +34,14 @@ test.describe('importing statements', () => {
     await expect(page.getByText('Acme Corp Payroll')).toBeVisible();
 
     // Same files again: nothing new.
-    await page.getByRole('button', { name: 'Import' }).click();
+    await page.getByRole('button', { name: 'Accounts', exact: true }).click();
+    await page.getByRole('button', { name: 'Import more statements' }).click();
     await page.locator('input[type=file]').setInputFiles(files);
     await page.getByRole('button', { name: 'Import 0 transactions' }).click();
     await expect(page.getByText('Skipped 17 already imported.')).toBeVisible();
 
     // No horizontal scrolling on a phone screen.
-    await page.getByRole('button', { name: 'Home' }).click();
+    await page.getByRole('button', { name: 'Accounts', exact: true }).click();
     await expect(page.getByText('Chase checking ••0001')).toBeVisible();
     const overflows = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

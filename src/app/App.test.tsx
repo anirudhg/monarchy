@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -17,11 +17,20 @@ describe('App', () => {
     expect(await screen.findByTestId('persistence')).toHaveTextContent('not supported');
   });
 
-  it('shows the seeded categories', async () => {
+  it('has Accounts, Transactions and Settings tabs, with Categories inside Settings', async () => {
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Categories' }));
+    const tabs = await screen.findByRole('navigation', { name: 'Sections' });
+    expect(
+      within(tabs)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Accounts', 'Transactions', 'Settings']);
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Settings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Categories and rules' }));
     expect(await screen.findByText('Food & Dining')).toBeInTheDocument();
     expect(screen.getByText('College Savings (529)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeVisible();
   });
 
   it('says so plainly when storage can’t open', async () => {

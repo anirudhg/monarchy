@@ -106,7 +106,7 @@ describe('Set up AI', () => {
 
   it('closes when you go to another tab', async () => {
     const user = await openSetup();
-    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
   });

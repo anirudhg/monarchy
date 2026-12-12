@@ -45,7 +45,7 @@ describe('import flow', () => {
     expect(await screen.findByText('Blue Bottle Coffee')).toBeInTheDocument();
 
     // Home: accounts with coverage. The Chase file name says Nov–Dec.
-    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
     const chase = (await screen.findByText('Chase card ••1234')).closest('li');
     expect(chase).not.toBeNull();
     if (chase) expect(within(chase).getByText(/Uploaded through Dec 9, 2026/)).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('import flow', () => {
   it('explains files it can’t read without blocking the others', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
     await chooseFiles([csvFile('notes.csv', 'Name,Phone\nA,1\n')]);
     expect(await screen.findByRole('alert')).toHaveTextContent(/doesn’t look like a Chase or Amex/);
   });

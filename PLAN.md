@@ -153,6 +153,11 @@ Spec: see `docs/requirements.md`.
       that open and close, each saying what's ticked ("All", "Groceries", "2 of 5"), so the
       sheet fits on one screen. Categories show one row each; an arrow opens the sub-categories.
       Follows the usual mobile filter pattern (collapsible sections, live count on a sticky button).
+- [x] Fewer tabs (user feedback, Dec 2026): Accounts, Transactions, Settings, and Reports next.
+      Home became Accounts, with Import as a page opened from it; Categories and rules is a row
+      in Settings, since it isn't visited often. Pages open over a tab with a back link and stack
+      (Import, then "Set up AI"), keeping their state underneath. Follows Apple's advice to use as
+      few tabs as needed.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

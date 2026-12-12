@@ -86,7 +86,8 @@ describe('rules', () => {
     expect(count('Applied to all past matches')).toBe('1');
 
     // The rule is listed.
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await user.click(await screen.findByRole('button', { name: 'Rules' }));
     const rule = await screen.findByRole('button', { name: /Merchant contains “Trader Joe's”/ });
 
@@ -157,7 +158,8 @@ describe('rules', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText(/amount more than \$10\.00/)).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await user.click(await screen.findByRole('button', { name: 'Rules' }));
     await user.click(await screen.findByRole('button', { name: /amount more than \$10\.00/ }));
     expect(within(sheet()).getByLabelText('Amount')).toHaveDisplayValue('more than');

@@ -85,7 +85,7 @@ describe('filtering and sorting transactions', () => {
     expect(merchants()).toEqual(["Trader Joe's", "Trader Joe's"]);
 
     // Still on after visiting another tab.
-    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent('Groceries');
 

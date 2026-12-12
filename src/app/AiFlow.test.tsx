@@ -54,9 +54,8 @@ afterEach(() => {
 });
 
 async function importFile(user: User, name: string, csv: string) {
-  await user.click(screen.getByRole('button', { name: 'Import' }));
-  const more = screen.queryByRole('button', { name: 'Import more' });
-  if (more) await user.click(more);
+  await user.click(screen.getByRole('button', { name: 'Accounts' }));
+  await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
   await userEvent.upload(screen.getByLabelText<HTMLInputElement>(/Choose CSV files/), [
     new File([csv], name, { type: 'text/csv' }),
   ]);
@@ -67,7 +66,7 @@ async function importFile(user: User, name: string, csv: string) {
 async function importAmex() {
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByRole('button', { name: 'Import' });
+  await screen.findByRole('button', { name: 'Import statements' });
   await importFile(user, 'activity.csv', amexCsv);
   return user;
 }
@@ -197,7 +196,7 @@ describe('AI after an import', () => {
       (await banner()).getByText('Keep Monarchy open until it’s done. Other tabs are fine.'),
     ).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
     claude.release();
     expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
     await user.click((await banner()).getByRole('button', { name: 'See' }));

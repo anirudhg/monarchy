@@ -41,7 +41,8 @@ describe('managing categories', () => {
     await screen.findByText('Added 6 transactions.');
 
     // Create a category and a sub-category in it.
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await user.click(await screen.findByRole('button', { name: '+ Category' }));
     await fillName(user, 'Date nights');
     await user.click(within(sheet()).getByRole('button', { name: 'Create' }));
@@ -91,7 +92,8 @@ describe('managing categories', () => {
     ).toBeInTheDocument();
 
     // Delete the sub-category: its transaction has to move somewhere first.
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await openCategory(user, 'Food & Dining');
     await user.click(screen.getByRole('button', { name: 'Coffee & Tea' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Delete…' }));

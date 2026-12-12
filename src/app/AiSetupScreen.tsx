@@ -3,6 +3,7 @@ import type { Household } from '../domain/model';
 import { checkApiKey } from '../domain/settings';
 import type { MonarchyDb } from '../storage/schema';
 import { saveApiKey, SettingsError } from '../storage/settings';
+import { BackButton } from './BackButton';
 import { consoleHref, isAppleMobile, type DeviceInfo } from './device';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
@@ -99,14 +100,7 @@ export function AiSetupScreen({
 
   return (
     <section aria-labelledby="setup-title">
-      <button
-        type="button"
-        className="link-button back"
-        aria-label={`Back to ${backLabel}`}
-        onClick={onClose}
-      >
-        ‹ {backLabel}
-      </button>
+      <BackButton label={backLabel} onBack={onClose} />
       <h1 id="setup-title">Set up AI</h1>
       <p className="muted small">
         Anthropic’s Haiku model can categorize new merchants for you. Monarchy sends it merchant

@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 test.describe('on-device storage', () => {
   test('creates the household once and keeps it across reloads', async ({ page }) => {
     await page.goto('./');
-    await page.getByRole('button', { name: 'Categories' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Categories and rules' }).click();
     await expect(page.getByText('Food & Dining')).toBeVisible();
 
     const readHousehold = () =>
@@ -31,7 +32,8 @@ test.describe('on-device storage', () => {
     expect(before.ids).toHaveLength(1);
 
     await page.reload();
-    await page.getByRole('button', { name: 'Categories' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Categories and rules' }).click();
     await page.getByText('Children').click();
     await expect(page.getByText('Child Activities')).toBeVisible();
     expect(await readHousehold()).toEqual(before);

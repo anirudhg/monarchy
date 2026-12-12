@@ -1026,3 +1026,26 @@ section + .picker-list {
   padding: 0;
   background: none;
 }
+
+/* A row that opens a page, like "Categories and rules" in Settings. */
+.nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  margin: 0.5rem 0 0;
+  padding: 0 1rem;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  text-align: left;
+}
+
+.nav-row::after {
+  content: '›';
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
+}

@@ -13,7 +13,8 @@ interface Props {
   onImport: () => void;
 }
 
-export function HomeScreen({ db, household, dataVersion, onImport }: Props) {
+/** The Accounts tab: each account and how far its statements go, with Import one tap away. */
+export function AccountsScreen({ db, household, dataVersion, onImport }: Props) {
   const data = useAsync(async () => {
     const [accounts, imports] = await Promise.all([
       listAccounts(db, household.id),
@@ -50,8 +51,7 @@ export function HomeScreen({ db, household, dataVersion, onImport }: Props) {
 
   return (
     <section>
-      <h1>Monarchy</h1>
-      <h2 className="section-title">Accounts</h2>
+      <h1>Accounts</h1>
       <ul className="plain-list">
         {data.value.map(({ account, coverage }) => {
           const missing = coverage.months.filter((m) => m.status === 'not-uploaded');

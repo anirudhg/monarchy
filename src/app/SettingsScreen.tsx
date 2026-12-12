@@ -23,6 +23,7 @@ export function SettingsScreen({
   db,
   household,
   dataVersion,
+  onCategories,
   onSetUpAi,
   onStartAi,
 }: {
@@ -30,6 +31,8 @@ export function SettingsScreen({
   household: Household;
   /** Bumped when data changes elsewhere, e.g. a key saved on "Set up AI". */
   dataVersion: number;
+  /** Opens Categories (with Rules) as its own page. */
+  onCategories: () => void;
   onSetUpAi: () => void;
   onStartAi: () => void;
 }) {
@@ -95,6 +98,9 @@ export function SettingsScreen({
       {data.status === 'error' && (
         <p role="alert">Couldn’t load settings. Try reopening the app.</p>
       )}
+      <button type="button" className="nav-row" onClick={onCategories}>
+        Categories and rules
+      </button>
       {data.status === 'ready' && (
         <>
           {(cleanup.updated.length > 0 || cleanup.check.length > 0) && (
@@ -115,7 +121,8 @@ export function SettingsScreen({
               {cleanup.check.length > 0 && (
                 <>
                   <p className="muted small">
-                    These rules match fewer transactions now. Check them in Categories › Rules:
+                    These rules match fewer transactions now. Check them in Categories and rules,
+                    under Rules:
                   </p>
                   <ul className="cleanup-rules">
                     {cleanup.check.map((rule) => (
