@@ -20,15 +20,24 @@ describe('describeCriteria', () => {
     );
   });
 
-  it('adds amount and date ranges', () => {
-    expect(describeCriteria({ ...base, maxAmount: minor(10000) }, 'USD')).toBe(
-      'Merchant contains “amazon”, up to $100.00',
-    );
+  it('adds the amount and dates', () => {
+    const amount = (minAmount: number | null, maxAmount: number | null) =>
+      describeCriteria(
+        {
+          ...base,
+          minAmount: minAmount === null ? null : minor(minAmount),
+          maxAmount: maxAmount === null ? null : minor(maxAmount),
+        },
+        'USD',
+      );
+    expect(amount(2500, 2500)).toBe('Merchant contains “amazon”, amount is $25.00');
+    expect(amount(10001, null)).toBe('Merchant contains “amazon”, amount more than $100.00');
+    expect(amount(null, 9999)).toBe('Merchant contains “amazon”, amount less than $100.00');
     expect(
       describeCriteria(
         { ...base, minAmount: minor(500), maxAmount: minor(10000), fromDate: '2026-12-01' },
         'USD',
       ),
-    ).toBe('Merchant contains “amazon”, $5.00 to $100.00, from Dec 1, 2026');
+    ).toBe('Merchant contains “amazon”, amount between $5.00 and $100.00, from Dec 1, 2026');
   });
 });
