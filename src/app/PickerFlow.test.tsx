@@ -103,4 +103,62 @@ describe('picking a category', () => {
     ).toHaveTextContent('2');
     expect(screen.getByText('Searched without picking').closest('div')).toHaveTextContent('1');
   });
+
+  it('makes a sub-category from the search and files the transaction under it', async () => {
+    const user = await importAmex();
+    await open(user, 'Target');
+    await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
+    const search = within(sheet()).getByRole('searchbox', { name: 'Search categories' });
+
+    // Not offered for a name that already exists.
+    await user.type(search, 'groceries');
+    expect(within(sheet()).queryByRole('button', { name: /New sub-category/ })).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, 'dog walker');
+    await user.click(
+      within(sheet()).getByRole('button', { name: '+ New sub-category “Dog walker”' }),
+    );
+
+    const form = screen.getByRole('dialog', { name: 'New sub-category' });
+    expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveValue('Dog walker');
+    // "dog" finds Pets, so its category is the guess.
+    const category = within(form).getByRole('combobox', { name: 'Category' });
+    expect(category).toHaveDisplayValue('Travel & Lifestyle');
+
+    // Back, and a name that already exists in that category.
+    await user.click(within(form).getByRole('button', { name: 'Back' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Search categories' }), 'pet');
+    await user.click(screen.getByRole('button', { name: '+ New sub-category “Pet”' }));
+    const again = screen.getByRole('dialog', { name: 'New sub-category' });
+    await user.type(within(again).getByRole('textbox', { name: 'Name' }), 's');
+    await user.click(within(again).getByRole('button', { name: 'Save' }));
+    expect(within(again).getByRole('alert')).toHaveTextContent(
+      'A sub-category named “Pets” already exists in Travel & Lifestyle.',
+    );
+
+    const name = within(again).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Pet sitting');
+    await user.selectOptions(within(again).getByRole('combobox', { name: 'Category' }), 'Children');
+    await user.click(within(again).getByRole('button', { name: 'Save' }));
+
+    // Filed, then the usual rule offer.
+    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    expect(within(offer).getByText(/Filed under Pet sitting\./)).toBeVisible();
+    await noRule(user, 'Target', 'Pet sitting');
+
+    // It's a sub-category like any other.
+    await open(user, 'Target');
+    await user.click(within(sheet()).getByRole('button', { name: 'Category: Pet sitting' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Children' })).getByRole('button', {
+        name: 'Pet sitting',
+      }),
+    ).toBeVisible();
+    await user.click(within(sheet()).getByRole('button', { name: 'Back' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
+
+    expect(await usage(user, 'Made a sub-category from a search')).toBe('1');
+  });
 });

@@ -5,6 +5,7 @@ import type { Category, Subcategory } from './model';
 import {
   addRecentPick,
   guessSubcategories,
+  newSubcategoryOffer,
   normalizeForSearch,
   searchSubcategories,
   usageForPick,
@@ -112,10 +113,11 @@ describe('searchSubcategories', () => {
     expect(ids(searchSubcategories('grocer', tree))).not.toContain('groceries');
   });
 
-  it('gives each result its category name', () => {
+  it('gives each result its category', () => {
     expect(searchSubcategories('lyft', defaultTree())[0]).toEqual({
       id: 'taxi-ride-shares',
       name: 'Taxi & Ride Shares',
+      categoryId: 'auto-transport',
       categoryName: 'Auto & Transport',
     });
   });
@@ -181,5 +183,26 @@ describe('usageForPick', () => {
       'picker.listAfterSearch': 1,
     });
     expect(usageForPick({ from: 'list', searched: false })).toEqual({ 'picker.listOnly': 1 });
+    expect(usageForPick({ from: 'new' })).toEqual({ 'picker.newSubcategory': 1 });
+  });
+});
+
+describe('newSubcategoryOffer', () => {
+  it('names it from the search and guesses the top result’s category', () => {
+    expect(top('dog')).toBe('pets');
+    expect(newSubcategoryOffer('  dog   walker ', defaultTree())).toEqual({
+      name: 'Dog walker',
+      categoryId: 'travel-lifestyle',
+    });
+  });
+
+  it('has no guess when nothing matches', () => {
+    expect(newSubcategoryOffer('zqx', defaultTree())).toEqual({ name: 'Zqx', categoryId: null });
+  });
+
+  it('isn’t offered for an empty search, or a name that already exists', () => {
+    expect(newSubcategoryOffer('  ', defaultTree())).toBeNull();
+    expect(newSubcategoryOffer('coffee   SHOPS', defaultTree())).toBeNull();
+    expect(newSubcategoryOffer('taxi and ride shares', defaultTree())).toBeNull();
   });
 });

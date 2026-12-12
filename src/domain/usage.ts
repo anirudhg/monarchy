@@ -41,7 +41,9 @@ export type UsageEvent =
   | 'picker.rank1'
   | 'picker.rank2'
   | 'picker.rank3'
-  | 'picker.rank4plus';
+  | 'picker.rank4plus'
+  /** Made a sub-category from the search, and filed under it. */
+  | 'picker.newSubcategory';
 
 export type UsageCounts = Partial<Record<UsageEvent, number>>;
 
@@ -68,6 +70,7 @@ export const USAGE_LABELS: readonly (readonly [UsageEvent, string])[] = [
   ['picker.listAfterSearch', 'Picked from the list after searching'],
   ['picker.listOnly', 'Picked from the list without searching'],
   ['picker.searchNoPick', 'Searched without picking'],
+  ['picker.newSubcategory', 'Made a sub-category from a search'],
 ];
 
 function choiceCounts(group: { toMove: string[]; handFiled: string[] }, choice: ApplyChoice) {

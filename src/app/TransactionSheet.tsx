@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
-import { usageForPick, type PickSource } from '../domain/picker';
+import { usageForPick, type NewSubcategoryOffer, type PickSource } from '../domain/picker';
 import { suggestRule } from '../domain/rules';
 import type { UsageCounts } from '../domain/usage';
 import { CategoryChangeError } from '../storage/categories';
@@ -11,6 +11,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { addUsage } from '../storage/usage';
 import { CategoryPicker } from './CategoryPicker';
 import { formatDate } from './format';
+import { NewSubcategorySheet } from './NewSubcategorySheet';
 import { RuleSheet } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { Sheet } from './Sheet';
@@ -33,18 +34,21 @@ interface Props {
 type Step =
   | { kind: 'file' }
   | { kind: 'pick' }
+  | { kind: 'new'; offer: NewSubcategoryOffer }
   | { kind: 'offer'; subcategoryId: Id; suggestion: RuleCriteria }
   | { kind: 'rule'; subcategoryId: Id; suggestion: RuleCriteria };
 
 export function TransactionSheet({
   db,
   household,
-  tree,
+  tree: treeProp,
   rules,
   transaction: t,
   accountName,
   onClose,
 }: Props) {
+  // Grows when a sub-category is made from the picker's search.
+  const [tree, setTree] = useState(treeProp);
   const [step, setStep] = useState<Step>({ kind: 'file' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,18 +60,27 @@ export function TransactionSheet({
   };
 
   const guesses = useAsync(
-    () => loadGuesses(db, household.id, t, tree),
-    [db, household.id, t, tree],
+    () => loadGuesses(db, household.id, t, treeProp),
+    [db, household.id, t, treeProp],
   );
 
-  const pick = async (choice: Id | null, source: PickSource) => {
+  // With no guess from the search: the category it's in now, else of the first suggestion.
+  const guessCategory = (offer: NewSubcategoryOffer): NewSubcategoryOffer => {
+    if (offer.categoryId !== null) return offer;
+    const first = guesses.status === 'ready' ? guesses.value[0] : undefined;
+    const sub = t.subcategoryId ?? first?.id;
+    const entry = tree.find((e) => e.subcategories.some((s) => s.id === sub));
+    return { ...offer, categoryId: entry?.category.id ?? null };
+  };
+
+  const pick = async (choice: Id | null, source: PickSource, current = tree) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await pickCategory(db, household.id, t.id, choice);
       record(usageForPick(source));
-      const entry = tree.find((e) => e.subcategories.some((s) => s.id === choice));
+      const entry = current.find((e) => e.subcategories.some((s) => s.id === choice));
       if (choice === null || !entry) {
         onClose(true);
         return;
@@ -148,12 +161,38 @@ export function TransactionSheet({
     );
   }
 
+  if (step.kind === 'new') {
+    return (
+      <NewSubcategorySheet
+        db={db}
+        household={household}
+        tree={tree}
+        offer={step.offer}
+        onBack={() => {
+          setStep({ kind: 'pick' });
+        }}
+        onSaved={(subcategory) => {
+          const grown = tree.map((e) =>
+            e.category.id === subcategory.categoryId
+              ? { ...e, subcategories: [...e.subcategories, subcategory] }
+              : e,
+          );
+          setTree(grown);
+          void pick(subcategory.id, { from: 'new' }, grown);
+        }}
+      />
+    );
+  }
+
   if (step.kind === 'pick') {
     return (
       <CategoryPicker
         tree={tree}
         current={t.subcategoryId}
         onPick={(choice, source) => void pick(choice, source)}
+        onNew={(offer) => {
+          setStep({ kind: 'new', offer: guessCategory(offer) });
+        }}
         onBack={(searched) => {
           if (searched) record({ 'picker.searchNoPick': 1 });
           setStep({ kind: 'file' });

@@ -13,6 +13,7 @@ import type { UsageCounts } from './usage';
 export interface PickerOption {
   id: Id;
   name: string;
+  categoryId: Id;
   categoryName: string;
 }
 
@@ -71,7 +72,12 @@ export function pickableOptions(tree: readonly CategoryTree[]): PickerOption[] {
     .flatMap(({ category, subcategories }) =>
       subcategories
         .filter((s) => !s.archived)
-        .map((s) => ({ id: s.id, name: s.name, categoryName: category.name })),
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          categoryId: category.id,
+          categoryName: category.name,
+        })),
     );
 }
 
@@ -110,6 +116,36 @@ export function searchSubcategories(
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .map((r) => r.option);
+}
+
+/** "+ New sub-category" from a search: its name, and the category it probably goes in. */
+export interface NewSubcategoryOffer {
+  name: string;
+  /** null when nothing typed matches anything. */
+  categoryId: Id | null;
+}
+
+/**
+ * Offered at the end of search results, named from what was typed ("dog walker" →
+ * "Dog walker"). The category is the top result's: for the whole search, else for its
+ * words, longest first ("dog" finds Pets). Not offered when that name already exists.
+ */
+export function newSubcategoryOffer(
+  input: string,
+  tree: readonly CategoryTree[],
+): NewSubcategoryOffer | null {
+  const typed = input.trim().replace(/\s+/g, ' ');
+  if (typed === '') return null;
+  const name = typed.charAt(0).toUpperCase() + typed.slice(1);
+  const key = normalizeForSearch(name);
+  if (pickableOptions(tree).some((o) => normalizeForSearch(o.name) === key)) return null;
+
+  const words = [...new Set(key.split(' '))].sort((a, b) => b.length - a.length);
+  for (const query of [key, ...words]) {
+    const [best] = searchSubcategories(query, tree);
+    if (best) return { name, categoryId: best.categoryId };
+  }
+  return { name, categoryId: null };
 }
 
 export const MAX_GUESSES = 3;
@@ -163,7 +199,9 @@ export type PickSource =
   /** `rank` counts from 1. */
   | { from: 'search'; rank: number }
   /** From the full list; `searched` if something was typed first (search missed). */
-  | { from: 'list'; searched: boolean };
+  | { from: 'list'; searched: boolean }
+  /** A sub-category made from the search ("+ New sub-category"). */
+  | { from: 'new' };
 
 const RANK_EVENTS = ['picker.rank1', 'picker.rank2', 'picker.rank3'] as const;
 
@@ -178,5 +216,7 @@ export function usageForPick(source: PickSource): UsageCounts {
     }
     case 'list':
       return source.searched ? { 'picker.listAfterSearch': 1 } : { 'picker.listOnly': 1 };
+    case 'new':
+      return { 'picker.newSubcategory': 1 };
   }
 }

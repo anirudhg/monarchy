@@ -1,7 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Id } from '../domain/model';
-import { searchSubcategories, type PickSource } from '../domain/picker';
+import {
+  newSubcategoryOffer,
+  searchSubcategories,
+  type NewSubcategoryOffer,
+  type PickSource,
+} from '../domain/picker';
 import { Sheet } from './Sheet';
 
 /**
@@ -12,11 +17,14 @@ export function CategoryPicker({
   tree,
   current,
   onPick,
+  onNew,
   onBack,
 }: {
   tree: readonly CategoryTree[];
   current: Id | null;
   onPick: (subcategoryId: Id | null, source: PickSource) => void;
+  /** "+ New sub-category" from the search: make it, then file under it. */
+  onNew: (offer: NewSubcategoryOffer) => void;
   /** `searched`: something was typed, then nothing picked. */
   onBack: (searched: boolean) => void;
 }) {
@@ -24,6 +32,7 @@ export function CategoryPicker({
   // Whether anything was typed, even if cleared again: a pick from the list then means search missed.
   const searched = useRef(false);
   const results = useMemo(() => searchSubcategories(query, tree), [query, tree]);
+  const offer = useMemo(() => newSubcategoryOffer(query, tree), [query, tree]);
   const groups = tree
     .filter(({ category }) => !category.archived)
     .map(({ category, subcategories }) => ({
@@ -81,6 +90,17 @@ export function CategoryPicker({
         ) : (
           <p className="muted">No matches. Pick from the list below.</p>
         ))}
+      {offer && (
+        <button
+          type="button"
+          className="secondary picker-new"
+          onClick={() => {
+            onNew(offer);
+          }}
+        >
+          + New sub-category “{offer.name}”
+        </button>
+      )}
       {query.trim() !== '' && <h3 className="section-title picker-all">All categories</h3>}
 
       {groups.map(({ category, subcategories }) => (

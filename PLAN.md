@@ -125,12 +125,14 @@ Spec: see `docs/requirements.md`.
 - [x] Rule amounts: Amount and Dates are separate sections on the rule form. Amount offers is,
       between, more than and less than; a rule made from a transaction starts on "is" with its
       amount (decision 0011). No data change: all four save as a lowest and highest amount.
-- [ ] Picker, round 2: "+ New sub-category" at the end of search results, named from the search,
-      asking which category with a guess filled in; it files the transaction and offers "Make a
-      rule?" as usual. ("Find others that might fit?" dropped: the rule offer already finds the same
-      merchant's past transactions, and an AI version would send filed merchants again.) After a
-      few weeks of use, go over the picker usage counts with the user before deciding on true
-      semantic search.
+- [x] Picker, round 2: "+ New sub-category “Dog walker”" at the end of search results, named
+      from the search. It asks which category, with a guess filled in (the top result's, for the
+      whole search or its longest word; else the transaction's current one or first suggestion),
+      files the transaction and offers "Make a rule?" as usual. Not offered when that name exists.
+      ("Find others that might fit?" dropped: the rule offer already finds the same merchant's
+      past transactions, and an AI version would send filed merchants again.)
+- [ ] After a few weeks of use, go over the picker usage counts with the user before deciding on
+      true semantic search.
 - [x] Removed the "· AI" tag from transaction rows (user feedback, Dec 2026). The source is still
       stored, for the AI log.
 
