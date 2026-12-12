@@ -431,7 +431,8 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-input {
+/* Text fields only: checkboxes and switches are styled where they're used. */
+input:not([type='checkbox'], [type='radio']) {
   font: inherit;
   font-size: max(16px, 1rem); /* below 16px, iOS Safari zooms in on focus */
   min-height: 44px;
@@ -669,4 +670,61 @@ select {
 .ai-line button {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* An on/off switch: a checkbox drawn as a track and knob, label on the left like iOS. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+}
+
+.switch-row input {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--muted);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch-row input::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  transition: transform 0.2s;
+}
+
+.switch-row input:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.switch-row input:checked::before {
+  transform: translateX(20px);
+}
+
+.switch-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input,
+  .switch-row input::before {
+    transition: none;
+  }
 }

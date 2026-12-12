@@ -31,6 +31,9 @@ export function SettingsScreen({
   const [busy, setBusy] = useState(false);
   // After turning AI on: how many uncategorized transactions AI could try now.
   const [askNow, setAskNow] = useState(0);
+  // The switch moves as soon as it's tapped, not after the reload. Settings is the only
+  // place that changes it while this screen is open.
+  const [aiOn, setAiOn] = useState<boolean | null>(null);
   const data = useAsync(
     async () => {
       const [settings, usage] = await Promise.all([
@@ -48,6 +51,7 @@ export function SettingsScreen({
     setError(null);
     try {
       await removeApiKey(db, household.id);
+      setAiOn(null);
       setVersion((v) => v + 1);
     } catch {
       setError('Couldn’t remove the key. Try again.');
@@ -60,11 +64,13 @@ export function SettingsScreen({
     setBusy(true);
     setError(null);
     setAskNow(0);
+    setAiOn(on);
     try {
       await setAiEnabled(db, household.id, on);
       if (on) setAskNow(await countAskable(db, household.id));
       setVersion((v) => v + 1);
     } catch {
+      setAiOn(null);
       setError('Couldn’t change that. Try again.');
     } finally {
       setBusy(false);
@@ -100,16 +106,15 @@ export function SettingsScreen({
                   Remove key
                 </button>
               </div>
-              <label className="toggle">
+              <label className="switch-row">
+                Categorize new imports with AI
                 <input
                   type="checkbox"
                   role="switch"
-                  switch=""
-                  checked={data.value.settings.aiEnabled}
+                  checked={aiOn ?? data.value.settings.aiEnabled}
                   disabled={busy}
                   onChange={(event) => void switchAi(event.target.checked)}
                 />
-                Categorize new imports with AI
               </label>
               {askNow > 0 && (
                 <div className="card">
