@@ -19,7 +19,6 @@ import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
-import { BackButton } from './BackButton';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
 import { formatMonth, todayIso } from './format';
@@ -32,15 +31,15 @@ export interface ReportView {
   anchor: IsoDate | null;
   /** Accounts and categories; the period sets the dates. */
   filter: TransactionFilter;
-  /** The category opened to its sub-categories, if any. */
-  categoryId: Id | null;
+  /** Categories opened to show their sub-categories. */
+  expanded: readonly Id[];
 }
 
 export const DEFAULT_REPORT: ReportView = {
   period: 'month',
   anchor: null,
   filter: NO_FILTER,
-  categoryId: null,
+  expanded: [],
 };
 
 const PERIODS: readonly (readonly [Period, string])[] = [
@@ -50,8 +49,8 @@ const PERIODS: readonly (readonly [Period, string])[] = [
 
 /**
  * Spending by category for a month or a year: a ranked list with a bar per row, since
- * spending is usually dominated by a few categories. Tap a category for its sub-categories,
- * and a sub-category for its transactions.
+ * spending is usually dominated by a few categories. Tap a row for its transactions; the
+ * arrow on a category opens its sub-categories in place.
  */
 export function ReportsScreen({
   db,
@@ -101,10 +100,7 @@ export function ReportsScreen({
   const periodName = view.period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
   const inPeriod = applyFilter(transactions, { ...NO_FILTER, from, to });
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
-  const open = tree.find(({ category }) => category.id === view.categoryId)?.category ?? null;
-  const breakdown = open
-    ? subcategoryBreakdown(shown, tree, open.id)
-    : categoryBreakdown(shown, tree);
+  const breakdown = categoryBreakdown(shown, tree);
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -112,9 +108,18 @@ export function ReportsScreen({
   const step = (steps: number) => {
     change({ anchor: shiftPeriod(view.period, anchor, steps) });
   };
-  const showTransactions = (subcategoryId: Id | null) => {
-    onShowTransactions({ ...view.filter, subcategories: [subcategoryId], from, to });
+  const showTransactions = (subcategories: readonly (Id | null)[]) => {
+    const picked = view.filter.subcategories;
+    onShowTransactions({
+      ...view.filter,
+      subcategories:
+        picked === null ? subcategories : subcategories.filter((id) => picked.includes(id)),
+      from,
+      to,
+    });
   };
+  const subcategoriesOf = (categoryId: Id) =>
+    tree.find(({ category }) => category.id === categoryId)?.subcategories.map((s) => s.id) ?? [];
   const subcategoryName = new Map(
     tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
   );
@@ -122,15 +127,7 @@ export function ReportsScreen({
 
   return (
     <section>
-      {open && (
-        <BackButton
-          label="All categories"
-          onBack={() => {
-            change({ categoryId: null });
-          }}
-        />
-      )}
-      <h1>{open ? open.name : 'Reports'}</h1>
+      <h1>Reports</h1>
       <div className="segmented" role="group" aria-label="Period">
         {PERIODS.map(([period, label]) => (
           <button
@@ -203,19 +200,71 @@ export function ReportsScreen({
       {breakdown.rows.length === 0 ? (
         <p className="muted">Nothing spent in {periodName}.</p>
       ) : (
-        <ul className="plain-list breakdown" aria-label={open ? open.name : 'Categories'}>
-          {breakdown.rows.map((row) => (
-            <li key={row.id ?? 'uncategorized'}>
-              <BreakdownBar
-                row={row}
-                currency={household.currency}
-                onOpen={() => {
-                  if (open || row.id === null) showTransactions(row.id);
-                  else change({ categoryId: row.id });
-                }}
-              />
-            </li>
-          ))}
+        <ul className="plain-list breakdown" aria-label="Categories">
+          {breakdown.rows.map((row) => {
+            const id = row.id;
+            if (id === null) {
+              return (
+                <li key="uncategorized">
+                  <div className="breakdown-item">
+                    <BreakdownBar
+                      row={row}
+                      currency={household.currency}
+                      onOpen={() => {
+                        showTransactions([null]);
+                      }}
+                    />
+                    <span className="breakdown-spacer" aria-hidden="true" />
+                  </div>
+                </li>
+              );
+            }
+            const isOpen = view.expanded.includes(id);
+            return (
+              <li key={id}>
+                <div className="breakdown-item">
+                  <BreakdownBar
+                    row={row}
+                    currency={household.currency}
+                    onOpen={() => {
+                      showTransactions(subcategoriesOf(id));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="filter-expand"
+                    aria-label={`Sub-categories of ${row.name}`}
+                    aria-expanded={isOpen}
+                    onClick={() => {
+                      change({
+                        expanded: isOpen
+                          ? view.expanded.filter((e) => e !== id)
+                          : [...view.expanded, id],
+                      });
+                    }}
+                  />
+                </div>
+                {isOpen && (
+                  <ul className="plain-list breakdown-subs" aria-label={row.name}>
+                    {subcategoryBreakdown(shown, tree, id).rows.map((sub) => (
+                      <li key={sub.id ?? 'none'}>
+                        <div className="breakdown-item">
+                          <BreakdownBar
+                            row={sub}
+                            currency={household.currency}
+                            onOpen={() => {
+                              showTransactions([sub.id]);
+                            }}
+                          />
+                          <span className="breakdown-spacer" aria-hidden="true" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="muted small">

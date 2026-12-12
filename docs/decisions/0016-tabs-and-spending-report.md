@@ -22,8 +22,13 @@ The first report is spending by category. It has to decide what counts as spendi
   Refunds count against their category, and a category refunded in full drops out.
   Uncategorized counts only money going out, since it mixes in income and payments.
 - **A month or a year at a time,** stepped with ‹ and ›; the report's filter has accounts
-  and categories but no dates. Tapping a category opens its sub-categories; tapping a
-  sub-category (or Uncategorized) opens Transactions filtered to it for that period.
+  and categories but no dates. Tapping any row (a category, a sub-category or
+  Uncategorized) opens Transactions filtered to it for that period; the arrow on a category
+  opens its sub-categories under it.
+- **Tapping an account** on the Accounts tab opens Transactions filtered to that account.
+
+**Update (2026-12-12, user feedback):** at first, tapping a category opened a separate view of
+its sub-categories. Rows now open their transactions, and sub-categories open in place.
 
 ## Consequences
 

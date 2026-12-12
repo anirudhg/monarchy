@@ -1114,10 +1114,28 @@ section + .picker-list {
   margin: 0.75rem 0;
 }
 
+/* A row opens its transactions; a category's arrow opens its sub-categories under it. */
+.breakdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Rows with no arrow keep its space, so every bar is measured against the same width. */
+.breakdown-spacer {
+  flex: none;
+  width: 44px;
+}
+
+.breakdown-subs {
+  margin: 0 0 0.5rem 1rem;
+}
+
 /* A whole row is the tap target; the bar is thin, square at its start, rounded at its end. */
 .breakdown-row {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 0.6rem 0;
   border-radius: 0;
@@ -1147,4 +1165,30 @@ section + .picker-list {
   height: 8px;
   border-radius: 0 4px 4px 0;
   background: var(--accent);
+}
+
+/* An account on the Accounts tab opens its transactions. */
+.account-card {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding-right: 2.5rem;
+  color: var(--fg);
+  font-weight: inherit;
+  text-align: left;
+}
+
+.account-card > * {
+  display: block;
+  margin: 0.35rem 0;
+}
+
+.account-card::after {
+  content: '›';
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 1.4rem;
 }

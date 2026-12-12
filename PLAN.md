@@ -162,6 +162,8 @@ Spec: see `docs/requirements.md`.
       spent, and a ranked list with a thin bar per category; tap a category for its
       sub-categories, and a sub-category for its transactions. Filter by account and category.
       Expense categories only; refunds count against their category.
+- [x] Tapping a report row or an account opens its transactions (user feedback, Dec 2026); the
+      arrow on a category opens its sub-categories in place.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow (cash flow diagram) · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

@@ -19,15 +19,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Each row's name, amount and share: the text of its innermost parts.
+// Each row's name, amount and share, leaving out rows opened under it.
 const rows = (name: string) =>
-  within(screen.getByRole('list', { name }))
-    .getAllByRole('button')
-    .map((b) =>
-      [...b.querySelectorAll('span')]
-        .filter((part) => !part.querySelector('span') && part.textContent)
-        .map((part) => part.textContent),
-    );
+  [
+    ...screen
+      .getByRole('list', { name })
+      .querySelectorAll(':scope > li > .breakdown-item > .breakdown-row'),
+  ].map((row) =>
+    [...row.querySelectorAll('span')]
+      .filter((part) => !part.querySelector('span') && part.textContent)
+      .map((part) => part.textContent),
+  );
 
 describe('category breakdown', () => {
   it('ranks spending by category, opens sub-categories, then their transactions', async () => {
@@ -51,9 +53,11 @@ describe('category breakdown', () => {
       ['Uncategorized', '$136.25', '44%'],
     ]);
 
-    // A category opens to its sub-categories.
-    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
-    expect(screen.getByRole('heading', { name: 'Food & Dining' })).toBeVisible();
+    // The arrow opens a category's sub-categories in place.
+    const arrow = screen.getByRole('button', { name: 'Sub-categories of Food & Dining' });
+    expect(arrow).toHaveAttribute('aria-expanded', 'false');
+    await user.click(arrow);
+    expect(arrow).toHaveAttribute('aria-expanded', 'true');
     expect(rows('Food & Dining')).toEqual([
       ['Groceries', '$168.20', '96%'],
       ['Restaurants & Bars', '$6.25', '4%'],
@@ -66,10 +70,18 @@ describe('category breakdown', () => {
     );
     expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('2 transactions');
 
-    // The report is as it was left.
+    // The report is as it was left, and a category opens all its transactions.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    expect(await screen.findByRole('heading', { name: 'Food & Dining' })).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Back to All categories' }));
+    expect(
+      await screen.findByRole('button', { name: 'Sub-categories of Food & Dining' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
+    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
+      'Groceries, Restaurants & Bars and 1 more · Dec 1, 2026 – Dec 31, 2026',
+    );
+    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('3 transactions');
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await screen.findByRole('heading', { name: 'December 2026' });
 
     // Only one account.
     await user.click(screen.getByRole('button', { name: 'Filter' }));

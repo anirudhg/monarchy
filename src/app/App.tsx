@@ -15,6 +15,7 @@ import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
 import { useStorage } from './useStorage';
+import { NO_FILTER } from '../domain/transactionFilter';
 
 const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
   persisted: 'Storage: protected from eviction',
@@ -168,6 +169,13 @@ export function App() {
                 dataVersion={dataVersion}
                 onImport={() => {
                   open({ kind: 'import' });
+                }}
+                onOpenAccount={(accountId) => {
+                  setTransactionView({
+                    ...transactionView,
+                    filter: { ...NO_FILTER, accounts: [accountId] },
+                  });
+                  goToTab('transactions');
                 }}
               />
             )}

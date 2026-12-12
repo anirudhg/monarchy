@@ -1,4 +1,4 @@
-import type { Household } from '../domain/model';
+import type { Household, Id } from '../domain/model';
 import { accountCoverage } from '../import/coverage';
 import { listAccounts } from '../storage/accounts';
 import type { MonarchyDb } from '../storage/schema';
@@ -11,10 +11,12 @@ interface Props {
   household: Household;
   dataVersion: number;
   onImport: () => void;
+  /** Opens Transactions for one account. */
+  onOpenAccount: (accountId: Id) => void;
 }
 
 /** The Accounts tab: each account and how far its statements go, with Import one tap away. */
-export function AccountsScreen({ db, household, dataVersion, onImport }: Props) {
+export function AccountsScreen({ db, household, dataVersion, onImport, onOpenAccount }: Props) {
   const data = useAsync(async () => {
     const [accounts, imports] = await Promise.all([
       listAccounts(db, household.id),
@@ -56,16 +58,26 @@ export function AccountsScreen({ db, household, dataVersion, onImport }: Props) 
         {data.value.map(({ account, coverage }) => {
           const missing = coverage.months.filter((m) => m.status === 'not-uploaded');
           return (
-            <li key={account.id} className="card">
-              <strong>{account.name}</strong>
-              {coverage.uploadedThrough && (
-                <p className="muted">Uploaded through {formatDate(coverage.uploadedThrough)}</p>
-              )}
-              {missing.length > 0 && (
-                <p className="muted small">
-                  Not uploaded yet: {missing.map((m) => formatShortMonth(m.month)).join(', ')}
-                </p>
-              )}
+            <li key={account.id}>
+              <button
+                type="button"
+                className="card account-card"
+                onClick={() => {
+                  onOpenAccount(account.id);
+                }}
+              >
+                <strong>{account.name}</strong>
+                {coverage.uploadedThrough && (
+                  <span className="muted">
+                    Uploaded through {formatDate(coverage.uploadedThrough)}
+                  </span>
+                )}
+                {missing.length > 0 && (
+                  <span className="muted small">
+                    Not uploaded yet: {missing.map((m) => formatShortMonth(m.month)).join(', ')}
+                  </span>
+                )}
+              </button>
             </li>
           );
         })}
