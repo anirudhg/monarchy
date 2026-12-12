@@ -7,6 +7,8 @@
  * ("PAYPAL *"). The first match wins, so more specific brands come first ("Uber Eats"
  * before "Uber"). Patterns end at a word boundary, so "TARGETED ADS" isn't Target.
  *
+ * Payment apps (Zelle, Venmo) are left out on purpose: their text names who was paid.
+ *
  * Every brand needs a made-up example in merchant.test.ts. Changing this list renames
  * existing transactions: bump MERCHANT_CLEANUP_VERSION in merchant.ts.
  */

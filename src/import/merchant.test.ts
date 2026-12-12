@@ -118,3 +118,13 @@ describe('known brands', () => {
     for (const { name } of BRANDS) expect(normalizeMerchant(name)).toBe(name);
   });
 });
+
+describe('payment apps', () => {
+  it.each([
+    ['Zelle payment to Jane Doe 12345678', 'Zelle Payment to Jane Doe'],
+    ['Zelle payment from John Roe 87654321', 'Zelle Payment From John Roe'],
+    ['VENMO *JANE DOE', 'Venmo Jane Doe'],
+  ])('keeps who was paid: %j → %j', (input, expected) => {
+    expect(normalizeMerchant(input)).toBe(expected);
+  });
+});
