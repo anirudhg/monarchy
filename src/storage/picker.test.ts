@@ -1,0 +1,119 @@
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { CategorySource, Transaction } from '../domain/model';
+import { minor } from '../domain/money';
+import { openMonarchyDb } from './db';
+import { ensureHousehold, listCategoryTree, type Deps } from './households';
+import { loadGuesses, pickCategory } from './picker';
+import type { MonarchyDb } from './schema';
+
+let counter = 0;
+const opened: MonarchyDb[] = [];
+
+afterEach(() => {
+  for (const db of opened.splice(0)) db.close();
+});
+
+const deps: Deps = {
+  clock: { now: () => new Date('2026-12-12T10:00:00Z') },
+  ids: {
+    newId: (() => {
+      let n = 0;
+      return () => `id-${String(++n)}`;
+    })(),
+  },
+};
+
+async function setup() {
+  const db = await openMonarchyDb(`picker-${String(++counter)}`);
+  opened.push(db);
+  const household = await ensureHousehold(db, deps);
+  const tree = await listCategoryTree(db, household.id);
+  const sub = (key: string) => {
+    const found = tree.flatMap((t) => t.subcategories).find((s) => s.key === key);
+    if (!found) throw new Error(`no ${key}`);
+    return found.id;
+  };
+  const add = async (
+    id: string,
+    merchant: string,
+    filed: { key: string; source: CategorySource } | null = null,
+  ) => {
+    const t: Transaction = {
+      id,
+      householdId: household.id,
+      accountId: 'a1',
+      importId: 'i1',
+      date: '2026-12-01',
+      amount: minor(-2500),
+      currency: 'USD',
+      description: merchant.toUpperCase(),
+      merchant,
+      bankCategory: null,
+      subcategoryId: filed ? sub(filed.key) : null,
+      categorySource: filed?.source ?? null,
+      oneOff: false,
+      note: null,
+      dedupKey: id,
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    await db.add('transactions', t);
+    return t;
+  };
+  const names = async (t: Transaction) =>
+    (await loadGuesses(db, household.id, t, await listCategoryTree(db, household.id))).map(
+      (g) => g.name,
+    );
+  return { db, household, sub, add, names };
+}
+
+describe('loadGuesses', () => {
+  it('uses how you and your rules filed the same merchant, then AI’s answer', async () => {
+    const { db, household, sub, add, names } = await setup();
+    await add('t1', 'Blue Bottle', { key: 'coffee-shops', source: 'user' });
+    await add('t2', 'blue  bottle', { key: 'coffee-shops', source: 'rule' });
+    await add('t3', 'Blue Bottle', { key: 'restaurants-bars', source: 'user' });
+    // AI's own picks aren't "how you filed it"; other merchants don't count.
+    await add('t4', 'Blue Bottle', { key: 'groceries', source: 'llm' });
+    await add('t5', 'Safeway', { key: 'groceries', source: 'user' });
+    await db.put('aiAnswers', {
+      householdId: household.id,
+      merchantKey: 'blue bottle',
+      subcategoryId: sub('shopping'),
+      answeredAt: '2026-12-01T00:00:00Z',
+    });
+    const t = await add('t6', 'Blue Bottle');
+    expect(await names(t)).toEqual(['Coffee Shops', 'Restaurants & Bars', 'Shopping']);
+  });
+
+  it('fills up with recent picks, newest first', async () => {
+    const { db, household, sub, add, names } = await setup();
+    const a = await add('t1', 'Target');
+    const b = await add('t2', 'Chewy');
+    const c = await add('t3', 'Walgreens');
+    await pickCategory(db, household.id, a.id, sub('shopping'));
+    await pickCategory(db, household.id, b.id, sub('pets'));
+    await pickCategory(db, household.id, c.id, sub('medical'));
+    await pickCategory(db, household.id, a.id, sub('shopping'));
+    const t = await add('t4', 'Something New');
+    expect(await names(t)).toEqual(['Shopping', 'Medical', 'Pets']);
+  });
+});
+
+describe('pickCategory', () => {
+  it('files the transaction by hand, and leaving it uncategorized adds no recent pick', async () => {
+    const { db, household, sub, add, names } = await setup();
+    const t = await add('t1', 'Target');
+    await pickCategory(db, household.id, t.id, sub('shopping'));
+    expect(await db.get('transactions', t.id)).toMatchObject({
+      subcategoryId: sub('shopping'),
+      categorySource: 'user',
+    });
+    await pickCategory(db, household.id, t.id, null);
+    expect(await db.get('transactions', t.id)).toMatchObject({
+      subcategoryId: null,
+      categorySource: null,
+    });
+    expect(await names(await add('t2', 'Other'))).toEqual(['Shopping']);
+  });
+});
