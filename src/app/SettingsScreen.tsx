@@ -1,24 +1,34 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import type { Household } from '../domain/model';
 import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
 import {
   getSettingsSummary,
   removeApiKey,
+  saveAiSetupStep,
   saveApiKey,
   setAiEnabled,
   SettingsError,
 } from '../storage/settings';
 import { listUsage } from '../storage/usage';
+import { AiSetup, type KeyClipboard } from './AiSetup';
 import { useAsync } from './useAsync';
 
 /**
- * AI on/off, the API key and on-device usage counts. The key never reaches this
- * screen once saved: only its last 4 characters (decision 0008).
+ * AI on/off, the API key (added through the "Set up AI" walkthrough) and on-device
+ * usage counts. The key never reaches this screen once saved: only its last 4
+ * characters (decision 0008).
  */
-export function SettingsScreen({ db, household }: { db: MonarchyDb; household: Household }) {
+export function SettingsScreen({
+  db,
+  household,
+  clipboard = navigator.clipboard,
+}: {
+  db: MonarchyDb;
+  household: Household;
+  clipboard?: KeyClipboard;
+}) {
   const [version, setVersion] = useState(0);
-  const [keyInput, setKeyInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const data = useAsync(
@@ -46,12 +56,20 @@ export function SettingsScreen({ db, household }: { db: MonarchyDb; household: H
     }
   }
 
-  function submitKey(event: SyntheticEvent) {
-    event.preventDefault();
-    void run(async () => {
-      await saveApiKey(db, household.id, keyInput);
-      setKeyInput('');
-    });
+  const goTo = (step: number | null) => run(() => saveAiSetupStep(db, household.id, step));
+
+  if (data.status === 'ready' && data.value.settings.setupStep !== null) {
+    return (
+      <AiSetup
+        step={data.value.settings.setupStep}
+        busy={busy}
+        error={error}
+        run={run}
+        goTo={goTo}
+        saveKey={(key) => saveApiKey(db, household.id, key)}
+        clipboard={clipboard}
+      />
+    );
   }
 
   return (
@@ -62,7 +80,7 @@ export function SettingsScreen({ db, household }: { db: MonarchyDb; household: H
       )}
       {data.status === 'ready' && (
         <>
-          <h2 className="section-title">AI filing</h2>
+          <h2 className="section-title">AI categorizing</h2>
           <p className="muted small">
             Off unless you turn it on. Only what the README’s “What AI sees” lists is sent, using
             your own Anthropic API key.
@@ -78,31 +96,18 @@ export function SettingsScreen({ db, household }: { db: MonarchyDb; household: H
                 void run(() => setAiEnabled(db, household.id, on));
               }}
             />
-            <span>File with AI</span>
+            <span>Categorize with AI</span>
           </label>
 
           {data.value.settings.keyHint === null ? (
-            <form onSubmit={submitKey}>
-              <label className="field">
-                <span className="muted small">API key</span>
-                <input
-                  type="password"
-                  value={keyInput}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  onChange={(e) => {
-                    setKeyInput(e.target.value);
-                  }}
-                />
-              </label>
+            <>
               <p className="muted small">
-                Stored only on this phone. Use a key just for Monarchy, with a low monthly limit.
+                Takes about 5 minutes. You’ll need a card for $5 of credit.
               </p>
-              <button type="submit" disabled={busy}>
-                Save key
+              <button type="button" disabled={busy} onClick={() => void goTo(0)}>
+                Set up AI
               </button>
-            </form>
+            </>
           ) : (
             <div className="key-row">
               <span>Key ending {data.value.settings.keyHint}</span>

@@ -61,29 +61,33 @@ Spec: see `docs/requirements.md`.
       Stored in IndexedDB, never sent anywhere. Shown in Settings.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [x] Settings tab: AI on/off (needs a key) and the API key (stored per household, shown only as its
-      last 4 characters, removing it turns AI off), plus the usage counts. Built; ships with the AI
-      step so the switch never does nothing.
+      last 4 characters, removing it turns AI off), plus the usage counts.
+- [x] "Set up AI" walkthrough from Settings: one step per screen (Console account, credit, an
+      optional Monarchy workspace with a $5 monthly limit, create the key, paste it), each linking
+      to the right Console page. "Paste key" reads the clipboard and then clears it. The step is
+      saved for 30 minutes, so coming back from Safari reopens it there. Check the Console steps and
+      links on the phone; they can drift.
 - [ ] With the AI step: turning AI on asks, with a count, whether to apply it to past transactions
-      too: all of them (except ones filed by you or a rule) or only uncategorized.
+      too: all of them (except ones you or a rule categorized) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
-      up to about 50 past filings as examples). What's sent is listed once, in the README.
+      up to about 50 of your past picks as examples). What's sent is listed once, in the README.
       The answer is one sub-category or "unsure" (unsure stays uncategorized); the bank's category
       is a hint; each merchant is asked once and the answer reused (AI accuracy doc). Your past
-      filings override the built-in definitions: when an example conflicts with one, AI follows
+      picks override the built-in definitions: when an example conflicts with one, AI follows
       the example.
 - [x] One-line definitions with examples for every built-in sub-category, to send with each
       request (`src/domain/subcategoryDefinitions.ts`, approved in the definitions doc). The same for
       every household; sub-categories you make go to AI by name only.
-- [ ] Accuracy check in Settings, not the main flow: AI files transactions already filed by you,
+- [ ] Accuracy check in Settings, not the main flow: AI categorizes transactions you already categorized,
       without changing them, and shows how often it agreed and said unsure, against the target
       (keep 9 in 10 picks, unsure under 1 in 5). Start with the cheapest model; offer a stronger one
       only if it misses, and only with the user's OK. Usage counts add AI picks changed and unsure.
 - [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
       Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
       once renames every transaction with the same bank text.
-- [ ] Offer AI once, right after the first import: "Let AI file these 46? Only merchant names are
+- [ ] Offer AI once, right after the first import: "Let AI categorize these 46? Only merchant names are
       sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
-      quiet line on the transactions list ("38 uncategorized · Let AI file them") and the switch in
+      quiet line on the transactions list ("38 uncategorized · Let AI categorize them") and the switch in
       Settings. No step asking you to adjust categories first: the default list is built for AI, and
       categories are found by guesses and search, not by scrolling (categories doc).
 - [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
@@ -154,7 +158,7 @@ Future improvements, not scheduled.
 - Custom domain (decision 0009)
 - **AI proxy:** a stateless Cloudflare Worker holding the key and enforcing a fixed request shape;
   closes the exfiltration risks in decision 0008
-- **Security audit** by a strong model (e.g. Fable) once AI filing ships: CSP, dependencies, the AI
+- **Security audit** by a strong model (e.g. Fable) once AI categorizing ships: CSP, dependencies, the AI
   module and decision 0008's safeguards. Include whether the API key is stored the best way a PWA
   can. Today it sits in IndexedDB, readable by any script on the origin; encrypting it there adds
   little. The candidate upgrade: encrypt it with a passkey (WebAuthn PRF), so Face ID unlocks it.

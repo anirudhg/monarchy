@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
+import { getSettingsSummary } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
@@ -36,6 +37,18 @@ export function App() {
   useEffect(() => {
     void requestPersistentStorage().then(setPersistence);
   }, []);
+
+  // Reopen "Set up AI" where it was left, e.g. after iOS closed the app while in Safari.
+  const ready = storage.status === 'ready' ? storage : null;
+  useEffect(() => {
+    if (!ready) return;
+    void getSettingsSummary(ready.db, ready.household.id).then(
+      (s) => {
+        if (s.setupStep !== null) setTab('settings');
+      },
+      () => undefined,
+    );
+  }, [ready]);
 
   return (
     <div className="app">
