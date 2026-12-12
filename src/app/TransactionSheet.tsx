@@ -66,7 +66,12 @@ export function TransactionSheet({
     setError(null);
     try {
       await pickCategory(db, household.id, t.id, choice);
-      record(usageForPick(source));
+      record({
+        ...usageForPick(source),
+        ...(t.categorySource === 'llm' && choice !== t.subcategoryId
+          ? { 'ai.pickChanged': 1 }
+          : {}),
+      });
       const entry = tree.find((e) => e.subcategories.some((s) => s.id === choice));
       if (choice === null || !entry) {
         onClose(true);

@@ -18,7 +18,8 @@ export interface PageVisibility {
   removeEventListener(type: 'visibilitychange', listener: () => void): void;
 }
 
-function messageFor(e: unknown): string {
+/** What to show for an AI failure: our own messages as they are, others by type only. */
+export function aiErrorMessage(e: unknown): string {
   if (e instanceof AiError || e instanceof SettingsError) return e.message;
   // Name the error type (never its message), so a report says what broke.
   // (DOMException isn't always an Error subclass, so read `name` from any object.)
@@ -62,7 +63,7 @@ export function useAiJob(
       (e: unknown) => {
         running.current = false;
         resumeOnReturn.current = leftWhileRunning.current || page.visibilityState === 'hidden';
-        setJob({ status: 'failed', message: messageFor(e) });
+        setJob({ status: 'failed', message: aiErrorMessage(e) });
       },
     );
   }, [storage, onCategorized, page]);

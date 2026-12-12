@@ -5,6 +5,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { countAskable } from '../storage/ai';
 import { getSettingsSummary, removeApiKey, setAiEnabled } from '../storage/settings';
 import { listUsage } from '../storage/usage';
+import { AccuracyCheck } from './AccuracyCheck';
 import { useAsync } from './useAsync';
 
 /**
@@ -144,6 +145,7 @@ export function SettingsScreen({
                   </button>
                 </div>
               )}
+              <AccuracyCheck db={db} household={household} />
             </>
           )}
           {error && (

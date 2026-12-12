@@ -142,7 +142,21 @@ describe('AI after an import', () => {
       expect(screen.queryByText(/AI hasn’t tried yet/)).toBeNull();
     });
     expect(claude.fetchFn).toHaveBeenCalledTimes(1);
+
+    // Moving one of AI's picks elsewhere is counted.
+    const dialog = () => within(screen.getByRole('dialog'));
+    await user.click(
+      await screen.findByRole('button', { name: /^Whole Foods Market.*Groceries · AI/ }),
+    );
+    await user.click(dialog().getByRole('button', { name: 'Category: Groceries' }));
+    await user.click(dialog().getByRole('button', { name: 'Restaurants & Bars' }));
+    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+
     expect(await aiSwitch(user)).not.toBeChecked();
+    await user.click(screen.getByText('Usage counts'));
+    expect(screen.getByText('AI picks you changed').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Categorized by AI').nextElementSibling).toHaveTextContent('10');
   });
 
   it('turning the switch on offers to categorize what’s uncategorized now', async () => {

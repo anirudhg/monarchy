@@ -860,3 +860,17 @@ section + .picker-list {
 .picker-all + section .section-title {
   margin-top: 0.75rem;
 }
+
+/* AI accuracy check (Settings) */
+.accuracy {
+  margin: 0.5rem 0;
+}
+
+.accuracy progress {
+  width: 100%;
+}
+
+.misses li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--surface);
+}
