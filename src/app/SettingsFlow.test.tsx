@@ -20,38 +20,46 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openSettings() {
+async function openSetup() {
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Settings' }));
-  await screen.findByRole('heading', { name: 'AI categories' });
+  await user.click(await screen.findByRole('button', { name: 'Set up AI' }));
+  await screen.findByRole('heading', { name: 'Set up AI' });
   return user;
 }
 
-describe('Settings: adding a Claude key', () => {
-  it('lists every step on one page, each opening one Console page', async () => {
-    await openSettings();
-    const steps = within(screen.getByRole('list', { name: 'Get a key' }));
-    expect(steps.getAllByRole('listitem')).toHaveLength(3);
-    expect(steps.getByRole('link', { name: /Open Billing/ })).toHaveAttribute(
-      'href',
+const steps = () => within(screen.getByRole('list', { name: 'Get a key' }));
+
+describe('Set up AI', () => {
+  it('is its own page, opened from Settings, with every step on it', async () => {
+    const user = await openSetup();
+    expect(steps().getAllByRole('listitem')).toHaveLength(4);
+    expect(steps().getByText('Optional')).toBeVisible();
+    const hrefs = steps()
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
       'https://platform.claude.com/settings/billing',
-    );
-    expect(steps.getByRole('link', { name: /Open API keys/ })).toHaveAttribute(
-      'href',
+      'https://platform.claude.com/settings/workspaces',
+      'https://platform.claude.com/spending/spend-limits',
       'https://platform.claude.com/keys/api-keys',
-    );
-    expect(steps.queryByRole('link', { name: 'Open in Safari' })).toBeNull();
+    ]);
+    expect(steps().getByText(/identity federation/)).toBeVisible();
     // No switch that does nothing yet.
     expect(screen.queryByRole('switch')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Set up AI' })).toBeNull();
   });
 
   it('on an iPhone, opens the Console in Safari, not the in-app browser', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15',
     );
-    await openSettings();
-    const billing = screen.getByRole('link', { name: /Open Billing/ });
+    await openSetup();
+    const billing = steps().getByRole('link', { name: /Open Billing/ });
     expect(billing).toHaveAttribute(
       'href',
       'x-safari-https://platform.claude.com/settings/billing',
@@ -59,30 +67,30 @@ describe('Settings: adding a Claude key', () => {
     expect(billing).not.toHaveAttribute('target');
   });
 
-  it('pastes the key in one tap, clears the clipboard, and can remove it', async () => {
-    const user = await openSettings();
+  it('pastes the key in one tap, clears the clipboard, and goes back to Settings', async () => {
+    const user = await openSetup();
     await navigator.clipboard.writeText(`${KEY}\n`);
     await user.click(screen.getByRole('button', { name: 'Paste key' }));
 
     expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
-    expect(screen.queryByRole('list', { name: 'Get a key' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeVisible();
     // (The test clipboard reports an emptied clipboard as an error.)
     expect(await navigator.clipboard.readText().catch(() => '')).toBe('');
     expect(document.body.textContent).not.toContain('sk-ant-api');
 
     await user.click(screen.getByRole('button', { name: 'Remove key' }));
-    expect(await screen.findByRole('button', { name: 'Paste key' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
   });
 
   it('says so when nothing is copied yet', async () => {
-    const user = await openSettings();
+    const user = await openSetup();
     await navigator.clipboard.writeText('  ');
     await user.click(screen.getByRole('button', { name: 'Paste key' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Nothing copied yet');
   });
 
   it('takes a typed key too, and refuses something else without repeating it', async () => {
-    const user = await openSettings();
+    const user = await openSetup();
     await user.click(screen.getByText('Or type it'));
     await user.type(screen.getByLabelText('Key'), 'hello there');
     await user.click(screen.getByRole('button', { name: 'Save key' }));
@@ -96,9 +104,20 @@ describe('Settings: adding a Claude key', () => {
     expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
   });
 
+  it('closes when you go to another tab', async () => {
+    const user = await openSetup();
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
+  });
+});
+
+describe('Settings', () => {
   it('shows the on-device usage counts', async () => {
-    const user = await openSettings();
-    await user.click(screen.getByText('Usage counts'));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByText('Usage counts'));
     expect(screen.getByText('Rules created').nextElementSibling?.textContent).toBe('0');
   });
 });

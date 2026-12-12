@@ -62,11 +62,13 @@ Spec: see `docs/requirements.md`.
 - [x] Category editing in the Transactions list (tap a transaction)
 - [x] Settings tab: the API key (stored per household, shown only as its
       last 4 characters, removing it turns AI off), plus the usage counts.
-- [x] Getting a key, on the Settings page itself: three numbered steps (buy $5 of credit with
-      auto-reload off, which also caps spending; create a key and copy it; Paste key). Each Console
-      button does one thing and opens in Safari on iOS (undocumented `x-safari-https:`, works from
-      the home-screen app), a plain link elsewhere. The steps are still in view when you come back.
-      "Paste key" reads the clipboard and then clears it. The AI switch returns with the AI step.
+- [x] "Set up AI" page, its own page so it opens from Settings now and after an import later, and
+      goes back there when done (Apple: don't use Settings for setup). Every step on one page: buy
+      $5 of credit with auto-reload off; optional Monarchy workspace with a $5 monthly limit; create
+      a key (past the identity federation offer) and copy it; Paste key. Console buttons open in
+      Safari on iOS (undocumented `x-safari-https:`, works from the home-screen app), a plain link
+      elsewhere. "Paste key" reads the clipboard and then clears it. Settings shows only the key's
+      state. The AI switch returns with the AI step.
 - [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it
       on asks, with a count, whether to apply it to past transactions
       too: all of them (except ones you or a rule categorized) or only uncategorized.
@@ -86,11 +88,12 @@ Spec: see `docs/requirements.md`.
 - [ ] Cleaner merchant names on the device: common bank spellings of big brands ("AMZN MKTP" →
       Amazon), more prefixes as found (each with a made-up test example), and renaming a merchant
       once renames every transaction with the same bank text.
-- [ ] Offer AI once, right after the first import: "Let AI categorize these 46? Only merchant names are
-      sent, using your API key. [Turn on] [Not now]". Never on app open. After "Not now", only a
-      quiet line on the transactions list ("38 uncategorized · Let AI categorize them") and the switch in
-      Settings. No step asking you to adjust categories first: the default list is built for AI, and
-      categories are found by guesses and search, not by scrolling (categories doc).
+- [ ] Offer AI once, right after the first import (opening "Set up AI" if there's no key yet): "Let
+      AI categorize these 46? Only merchant names are sent, using your API key. [Turn on] [Not
+      now]". Never on app open. After "Not now", only a quiet line on the transactions list ("38
+      uncategorized · Let AI categorize them") and the switch in Settings. No step asking you to
+      adjust categories first: the default list is built for AI, and categories are found by
+      guesses and search, not by scrolling (categories doc).
 - [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
       later (AI on/off and category editing in Settings).
 

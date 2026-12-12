@@ -1,57 +1,26 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import type { Household } from '../domain/model';
-import { checkApiKey } from '../domain/settings';
 import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
-import { getSettingsSummary, removeApiKey, saveApiKey, SettingsError } from '../storage/settings';
+import { getSettingsSummary, removeApiKey } from '../storage/settings';
 import { listUsage } from '../storage/usage';
-import { consoleHref, isAppleMobile, type DeviceInfo } from './device';
 import { useAsync } from './useAsync';
 
-export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
-
-function ConsoleLink({
-  path,
-  label,
-  inSafari,
-}: {
-  path: string;
-  label: string;
-  inSafari: boolean;
-}) {
-  const href = consoleHref(path, inSafari);
-  // Safari is a separate app, so the link needs no new tab.
-  return inSafari ? (
-    <a className="button" href={href}>
-      {label} ↗
-    </a>
-  ) : (
-    <a className="button" href={href} target="_blank" rel="noreferrer">
-      {label} ↗
-    </a>
-  );
-}
-
 /**
- * The Claude API key and on-device usage counts. Getting a key takes two trips to
- * the Claude Console, one thing each, with every step on this page so it's still
- * in view when you come back. Once saved, the key is only ever shown by its last
- * 4 characters (decision 0008).
+ * Settings shows state, not setup: the Claude key (added on the "Set up AI" page,
+ * then only ever shown by its last 4 characters, decision 0008) and on-device
+ * usage counts.
  */
 export function SettingsScreen({
   db,
   household,
-  clipboard = navigator.clipboard,
-  device = navigator,
+  onSetUpAi,
 }: {
   db: MonarchyDb;
   household: Household;
-  clipboard?: KeyClipboard;
-  device?: DeviceInfo;
+  onSetUpAi: () => void;
 }) {
-  const inSafari = isAppleMobile(device);
   const [version, setVersion] = useState(0);
-  const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const data = useAsync(
@@ -66,45 +35,17 @@ export function SettingsScreen({
     { keepPrevious: true },
   );
 
-  async function run(change: () => Promise<void>) {
+  async function removeKey() {
     setBusy(true);
     setError(null);
     try {
-      await change();
+      await removeApiKey(db, household.id);
       setVersion((v) => v + 1);
-    } catch (e) {
-      setError(e instanceof SettingsError ? e.message : 'Couldn’t save. Try again.');
+    } catch {
+      setError('Couldn’t remove the key. Try again.');
     } finally {
       setBusy(false);
     }
-  }
-
-  function pasteKey() {
-    void run(async () => {
-      let text: string;
-      try {
-        text = await clipboard.readText();
-      } catch {
-        throw new SettingsError('Couldn’t read the clipboard. Use “Or type it” instead.');
-      }
-      const checked = checkApiKey(text);
-      if (!checked.ok) {
-        throw new SettingsError(
-          text.trim() ? checked.message : 'Nothing copied yet. Copy the key in the Console first.',
-        );
-      }
-      // Don't leave the key on the clipboard. Best effort: not every browser allows it.
-      await clipboard.writeText('').catch(() => undefined);
-      await saveApiKey(db, household.id, checked.key);
-    });
-  }
-
-  function submitTyped(event: SyntheticEvent) {
-    event.preventDefault();
-    void run(async () => {
-      await saveApiKey(db, household.id, typed);
-      setTyped('');
-    });
   }
 
   return (
@@ -116,55 +57,13 @@ export function SettingsScreen({
       {data.status === 'ready' && (
         <>
           <h2 className="section-title">AI categories</h2>
-          <p className="muted small">
-            Claude suggests a category for each new merchant. Only merchant names and categories are
-            sent, never amounts or dates. About 1¢ to $1 per import, paid to Anthropic.
-          </p>
-
           {data.value.settings.keyHint === null ? (
-            <ol className="steps" aria-label="Get a key">
-              <li>
-                <strong>Buy $5 of credit</strong>
-                <span className="muted small">
-                  Sign in or sign up (it’s separate from the Claude app). Leave auto-reload off, so
-                  $5 is the most it can spend.
-                </span>
-                <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
-              </li>
-              <li>
-                <strong>Create a key and copy it</strong>
-                <span className="muted small">Name it Monarchy. It’s shown only once.</span>
-                <ConsoleLink path="/keys/api-keys" label="Open API keys" inSafari={inSafari} />
-              </li>
-              <li>
-                <strong>Paste it here</strong>
-                <span className="muted small">Stored only on this phone.</span>
-                <button type="button" disabled={busy} onClick={pasteKey}>
-                  Paste key
-                </button>
-                <details>
-                  <summary>Or type it</summary>
-                  <form onSubmit={submitTyped}>
-                    <label className="field">
-                      <span className="muted small">Key</span>
-                      <input
-                        type="password"
-                        value={typed}
-                        autoComplete="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        onChange={(e) => {
-                          setTyped(e.target.value);
-                        }}
-                      />
-                    </label>
-                    <button type="submit" className="secondary" disabled={busy}>
-                      Save key
-                    </button>
-                  </form>
-                </details>
-              </li>
-            </ol>
+            <>
+              <p className="muted small">Claude suggests a category for each new merchant.</p>
+              <button type="button" onClick={onSetUpAi}>
+                Set up AI
+              </button>
+            </>
           ) : (
             <>
               <div className="key-row">
@@ -173,9 +72,7 @@ export function SettingsScreen({
                   type="button"
                   className="secondary"
                   disabled={busy}
-                  onClick={() => {
-                    void run(() => removeApiKey(db, household.id));
-                  }}
+                  onClick={() => void removeKey()}
                 >
                   Remove key
                 </button>

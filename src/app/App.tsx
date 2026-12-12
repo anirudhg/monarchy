@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
+import { AiSetupScreen } from './AiSetupScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
 import { ImportScreen } from './ImportScreen';
@@ -30,6 +31,8 @@ export function App() {
   const storage = useStorage();
   const [persistence, setPersistence] = useState<PersistenceStatus | null>(null);
   const [tab, setTab] = useState<Tab>('home');
+  // "Set up AI" is its own page, opened over a tab and closed back to it.
+  const [aiSetupOpen, setAiSetupOpen] = useState(false);
   // Bumped after data changes so screens reload.
   const [dataVersion, setDataVersion] = useState(0);
 
@@ -64,7 +67,17 @@ export function App() {
             </p>
           </section>
         )}
-        {storage.status === 'ready' && (
+        {storage.status === 'ready' && aiSetupOpen && (
+          <AiSetupScreen
+            db={storage.db}
+            household={storage.household}
+            backLabel={TABS.find(([value]) => value === tab)?.[1] ?? 'Settings'}
+            onClose={() => {
+              setAiSetupOpen(false);
+            }}
+          />
+        )}
+        {storage.status === 'ready' && !aiSetupOpen && (
           <>
             {tab === 'home' && (
               <HomeScreen
@@ -98,7 +111,15 @@ export function App() {
             {tab === 'categories' && (
               <CategoriesScreen db={storage.db} household={storage.household} />
             )}
-            {tab === 'settings' && <SettingsScreen db={storage.db} household={storage.household} />}
+            {tab === 'settings' && (
+              <SettingsScreen
+                db={storage.db}
+                household={storage.household}
+                onSetUpAi={() => {
+                  setAiSetupOpen(true);
+                }}
+              />
+            )}
           </>
         )}
       </main>
@@ -117,6 +138,7 @@ export function App() {
               aria-current={tab === value ? 'page' : undefined}
               onClick={() => {
                 setTab(value);
+                setAiSetupOpen(false);
               }}
             >
               <TabIcon name={value} />
