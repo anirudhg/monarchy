@@ -41,7 +41,12 @@ export type UsageEvent =
   | 'picker.rank1'
   | 'picker.rank2'
   | 'picker.rank3'
-  | 'picker.rank4plus';
+  | 'picker.rank4plus'
+  /** AI categorizing on imports: transactions it filed, and ones it was unsure of. */
+  | 'ai.categorized'
+  | 'ai.unsure'
+  /** Transactions AI filed that you then moved to another category. */
+  | 'ai.pickChanged';
 
 export type UsageCounts = Partial<Record<UsageEvent, number>>;
 
@@ -68,6 +73,9 @@ export const USAGE_LABELS: readonly (readonly [UsageEvent, string])[] = [
   ['picker.listAfterSearch', 'Picked from the list after searching'],
   ['picker.listOnly', 'Picked from the list without searching'],
   ['picker.searchNoPick', 'Searched without picking'],
+  ['ai.categorized', 'Categorized by AI'],
+  ['ai.unsure', 'AI unsure'],
+  ['ai.pickChanged', 'AI picks you changed'],
 ];
 
 function choiceCounts(group: { toMove: string[]; handFiled: string[] }, choice: ApplyChoice) {
