@@ -34,7 +34,8 @@
 /*
  * iOS 26 home-screen apps can lay out a page as if it were shorter than the screen (by about the
  * status bar's height) until it scrolls, leaving a gap under the fixed tab bar. Making the root
- * that much taller is a reported workaround; check on a phone after changing this.
+ * that much taller fixes it (checked on an iPhone with v0.9.1). Check again on a phone after
+ * changing this.
  */
 html {
   min-height: calc(100% + env(safe-area-inset-top));
