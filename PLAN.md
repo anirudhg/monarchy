@@ -103,18 +103,19 @@ Spec: see `docs/requirements.md`.
       [Categorize with AI], which runs AI once without turning the switch on. No step asking you
       to adjust categories first: the default list is built for AI, and categories are found by
       guesses and search, not by scrolling (categories doc).
-- [ ] Next after part 2, before the accuracy check (decided Dec 2026). Overhaul picking a category
-      (prototype UX today): tapping anywhere on a row is surprising and
-      not discoverable, the sub-category list is too long to scan, and it doesn't spark joy. Explore
-      search, recent picks, and a clearer affordance. Ideas in the categories doc: guesses first,
-      on-device search by related words, "+ New" from search, reports rolled up by category.
-- [ ] With it, picker search: start with on-device word lists per sub-category, then decide whether true
-      semantic search is worth it (it means sending typed text to the AI, needing a new decision record,
-      or shipping a large model). The goal is no scrolling: the guesses or search should find it. Log
-      on-device counts only, never the typed text: picks from guesses, from search, from scrolling after a
-      search (search missed), and from scrolling without searching (guesses missed); searches with no
-      pick; and the rank of the result picked. After a few weeks of use, interview the user with those
-      counts before deciding.
+- [x] Picking a category, overhauled (Dec 2026). The transaction sheet shows the category as a
+      button and up to 3 one-tap guesses: how you or your rules filed the same merchant, then AI's
+      saved answer, then your recent picks. A pick saves straight away (then "Make a rule?").
+      The button opens the picker: search at the top, the full list below grouped by category.
+      Search runs on the phone over names, category names, the merchants in the definitions and a
+      list of related words per built-in sub-category (`src/domain/relatedWords.ts`, "daycare" →
+      Child Care). Usage counts, never the typed text: picks from guesses, from search (and the
+      result's rank), from the list after searching or without searching, and searches with no pick.
+- [ ] Picker, round 2: "+ New sub-category" from a search with no good match, asking which category
+      with a guess filled in, then "Find others that might fit?" (AI checks past transactions; you
+      tick through; nothing moves until you confirm). Then decide whether true semantic search is
+      worth it (sending typed text to AI needs a decision record). After a few weeks of use, go
+      over the picker usage counts with the user before deciding.
 - [ ] Design a day-1 setup walkthrough (first import, AI), and make its controls easy to find again
       later (AI on/off and category editing in Settings).
 
