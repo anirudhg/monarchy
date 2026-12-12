@@ -111,6 +111,9 @@ Spec: see `docs/requirements.md`.
       list of related words per built-in sub-category (`src/domain/relatedWords.ts`, "daycare" →
       Child Care). Usage counts, never the typed text: picks from guesses, from search (and the
       result's rank), from the list after searching or without searching, and searches with no pick.
+- [x] Rule amounts: Amount and Dates are separate sections on the rule form. Amount offers is,
+      between, more than and less than; a rule made from a transaction starts on "is" with its
+      amount (decision 0011). No data change: all four save as a lowest and highest amount.
 - [ ] Picker, round 2: "+ New sub-category" from a search with no good match, asking which category
       with a guess filled in, then "Find others that might fit?" (AI checks past transactions; you
       tick through; nothing moves until you confirm). Then decide whether true semantic search is

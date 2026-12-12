@@ -15,7 +15,10 @@ simple.
    (a fixed table inside the app, never shown), else uncategorized. Existing transactions are never
    re-filed by an import.
 2. **A rule** matches the cleaned merchant with contains, starts with or ends with (ignoring case
-   and extra spaces), plus an optional amount range (by size, ignoring sign) and date range. The
+   and extra spaces), plus an optional amount and date range. The amount is by size, ignoring sign, and the form
+   offers is, between, more than and less than (since v0.14; a rule made from a transaction starts
+   on "is" with its amount). All four save as the same inclusive lowest and highest amount: amounts
+   are whole cents, so "more than $100" is exactly "at least $100.01". The
    merchant cleanup already drops card and account numbers ("Payment to Chase Card Ending in"). The
    engine can also match the bank's description, but the app doesn't offer it or show the
    description for now; it comes back if the merchant misses real cases. There are no default rules
