@@ -16,6 +16,8 @@ afterEach(() => {
   for (const db of opened.splice(0)) db.close();
 });
 
+const noProgress = () => undefined;
+
 const deps: Deps = {
   clock: { now: () => new Date('2026-12-12T10:00:00Z') },
   ids: {
@@ -68,7 +70,7 @@ async function setup({ key = true } = {}) {
 /** A fake Claude that answers from a merchant → code table, and records what it was sent. */
 function fakeClaude(table: Record<string, string>) {
   const sent: { merchants: { i: number; merchant: string }[]; examples: unknown[] }[] = [];
-  const send = vi.fn((_key: string, body: string) => {
+  const send = vi.fn((_key: string, body: string, onText: (text: string) => void) => {
     const request = JSON.parse(body) as { messages: { content: string }[] };
     const content = JSON.parse(request.messages[0]?.content ?? '{}') as (typeof sent)[number];
     sent.push(content);
@@ -76,6 +78,10 @@ function fakeClaude(table: Record<string, string>) {
       i,
       pick: table[merchant] ?? 'unsure',
     }));
+    // The reply arrives in two parts: the first answer, then the rest.
+    const text = JSON.stringify({ answers });
+    onText(text.slice(0, text.indexOf('}') + 1));
+    onText(text);
     return Promise.resolve({
       stop_reason: 'end_turn',
       content: [{ type: 'text', text: JSON.stringify({ answers }) }],
@@ -94,7 +100,10 @@ describe('categorizeWithAi', () => {
     const claude = fakeClaude({ Costco: 'groceries' });
 
     expect(await countUncategorized(db, household.id)).toBe(3);
-    const result = await categorizeWithAi(db, household.id, { ...deps, send: claude.send });
+    const result = await categorizeWithAi(db, household.id, noProgress, {
+      ...deps,
+      send: claude.send,
+    });
 
     expect(result).toEqual({ categorized: 2, unsure: 1 });
     expect(claude.sent[0]?.merchants.map((m) => m.merchant)).toEqual(['Costco', 'Zelle']);
@@ -109,11 +118,14 @@ describe('categorizeWithAi', () => {
     await add('t1', 'Costco');
     await add('t2', 'Zelle');
     const claude = fakeClaude({ Costco: 'groceries' });
-    await categorizeWithAi(db, household.id, { ...deps, send: claude.send });
+    await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send });
 
     await add('t3', 'Costco');
     await add('t4', 'Zelle');
-    const result = await categorizeWithAi(db, household.id, { ...deps, send: claude.send });
+    const result = await categorizeWithAi(db, household.id, noProgress, {
+      ...deps,
+      send: claude.send,
+    });
     expect(claude.send).toHaveBeenCalledTimes(1);
     // Both Zelle payments stay uncategorized.
     expect(result).toEqual({ categorized: 1, unsure: 2 });
@@ -127,7 +139,7 @@ describe('categorizeWithAi', () => {
     await add('t3', 'Etsy', { subcategoryId: sub('shopping'), source: 'llm' });
     await add('t4', 'Costco');
     const claude = fakeClaude({});
-    await categorizeWithAi(db, household.id, { ...deps, send: claude.send });
+    await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send });
     expect(claude.sent[0]?.examples).toEqual([
       { merchant: 'Amazon', pick: 'shopping' },
       { merchant: 'Safeway', pick: 'groceries' },
@@ -138,18 +150,38 @@ describe('categorizeWithAi', () => {
     const { db, household, sub, add } = await setup();
     await add('t1', 'Safeway', { subcategoryId: sub('groceries'), source: 'user' });
     const claude = fakeClaude({});
-    expect(await categorizeWithAi(db, household.id, { ...deps, send: claude.send })).toEqual({
+    expect(
+      await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send }),
+    ).toEqual({
       categorized: 0,
       unsure: 0,
     });
     expect(claude.send).not.toHaveBeenCalled();
   });
 
+  it('reports progress as answers arrive', async () => {
+    const { db, household, add } = await setup();
+    await add('t1', 'Costco');
+    await add('t2', 'Zelle');
+    await add('t3', 'Etsy');
+    const progress: unknown[] = [];
+    await categorizeWithAi(db, household.id, (p) => progress.push(p), {
+      ...deps,
+      send: fakeClaude({}).send,
+    });
+    expect(progress).toEqual([
+      { done: 0, total: 3 },
+      { done: 1, total: 3 },
+      { done: 3, total: 3 },
+      { done: 3, total: 3 },
+    ]);
+  });
+
   it('needs a key', async () => {
     const { db, household, add } = await setup({ key: false });
     await add('t1', 'Costco');
     await expect(
-      categorizeWithAi(db, household.id, { ...deps, send: fakeClaude({}).send }),
+      categorizeWithAi(db, household.id, noProgress, { ...deps, send: fakeClaude({}).send }),
     ).rejects.toThrow(SettingsError);
   });
 });

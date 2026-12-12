@@ -1,5 +1,6 @@
 import {
   buildCategorizeRequest,
+  countAnswers,
   MAX_MERCHANTS_PER_REQUEST,
   merchantKey,
   readAnswers,
@@ -17,13 +18,19 @@ import { listTransactions } from './transactions';
 
 export interface AiDeps {
   clock: Clock;
-  send: (apiKey: string, body: string) => Promise<unknown>;
+  send: (apiKey: string, body: string, onText: (textSoFar: string) => void) => Promise<unknown>;
 }
 
 const defaultAiDeps: AiDeps = {
   clock: defaultDeps.clock,
-  send: (apiKey, body) => sendCategorizeRequest(apiKey, body),
+  send: (apiKey, body, onText) => sendCategorizeRequest(apiKey, body, onText),
 };
+
+/** Merchants answered so far, of those being asked about. */
+export interface AiProgress {
+  done: number;
+  total: number;
+}
 
 export interface AiResult {
   /** Transactions AI put in a sub-category. */
@@ -63,6 +70,7 @@ function pastPicks(transactions: readonly Transaction[]): PastPick[] {
 export async function categorizeWithAi(
   db: MonarchyDb,
   householdId: Id,
+  onProgress: (progress: AiProgress) => void = () => undefined,
   deps: AiDeps = defaultAiDeps,
 ): Promise<AiResult> {
   const apiKey = await readApiKey(db, householdId);
@@ -96,11 +104,15 @@ export async function categorizeWithAi(
       );
     const examples = pastPicks(transactions);
     const keys = [...toAsk.keys()];
+    const total = keys.length;
+    onProgress({ done: 0, total });
     for (let start = 0; start < keys.length; start += MAX_MERCHANTS_PER_REQUEST) {
       const batch = keys.slice(start, start + MAX_MERCHANTS_PER_REQUEST);
       const merchants = batch.map((key) => toAsk.get(key)).filter((m) => m !== undefined);
       const request = buildCategorizeRequest({ merchants, examples, options });
-      const reply = await deps.send(apiKey, request.body);
+      const reply = await deps.send(apiKey, request.body, (text) => {
+        onProgress({ done: Math.min(start + countAnswers(text), total), total });
+      });
       const answers = readAnswers(reply, request.codes, merchants.length);
       const answeredAt = deps.clock.now().toISOString();
       await saveAnswers(
@@ -112,6 +124,8 @@ export async function categorizeWithAi(
             : [{ householdId, merchantKey: key, subcategoryId, answeredAt }];
         }),
       );
+      // Complete even if some merchants got no answer (they're asked again next time).
+      onProgress({ done: Math.min(start + batch.length, total), total });
     }
   }
   return applyAnswers(db, householdId);

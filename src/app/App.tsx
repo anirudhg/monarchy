@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
+import { AiBanner } from './AiBanner';
 import { AiSetupScreen } from './AiSetupScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
@@ -9,6 +10,7 @@ import { ImportScreen } from './ImportScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { TabIcon } from './TabIcon';
 import { TransactionsScreen } from './TransactionsScreen';
+import { useAiJob } from './useAiJob';
 import { useStorage } from './useStorage';
 
 const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
@@ -39,13 +41,18 @@ export function App() {
   };
   // Bumped after data changes so screens reload.
   const [dataVersion, setDataVersion] = useState(0);
+  const ready = storage.status === 'ready' ? storage : null;
+  const reload = useCallback(() => {
+    setDataVersion((v) => v + 1);
+  }, []);
+  const ai = useAiJob(ready, reload);
 
   useEffect(() => {
     void requestPersistentStorage().then(setPersistence);
   }, []);
 
   return (
-    <div className="app">
+    <div className={ai.job.status === 'idle' ? 'app' : 'app with-banner'}>
       <UpdateBanner />
       <main>
         {storage.status === 'error' && storage.error instanceof MigrationFailedError && (
@@ -113,6 +120,7 @@ export function App() {
                   setDataVersion((v) => v + 1);
                 }}
                 onSetUpAi={openAiSetup}
+                onStartAi={ai.start}
                 onDone={() => {
                   setTab('transactions');
                 }}
@@ -141,22 +149,34 @@ export function App() {
         </p>
       </footer>
       {storage.status === 'ready' && (
-        <nav className="tabs" aria-label="Sections">
-          {TABS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-current={tab === value ? 'page' : undefined}
-              onClick={() => {
-                setTab(value);
-                setAiSetup(null);
-              }}
-            >
-              <TabIcon name={value} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="bottom-bar">
+          <AiBanner
+            job={ai.job}
+            onSee={() => {
+              setTab('transactions');
+              setAiSetup(null);
+              ai.dismiss();
+            }}
+            onRetry={ai.start}
+            onDismiss={ai.dismiss}
+          />
+          <nav className="tabs" aria-label="Sections">
+            {TABS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-current={tab === value ? 'page' : undefined}
+                onClick={() => {
+                  setTab(value);
+                  setAiSetup(null);
+                }}
+              >
+                <TabIcon name={value} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
       )}
     </div>
   );

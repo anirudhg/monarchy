@@ -91,6 +91,8 @@ Spec: see `docs/requirements.md`.
       once renames every transaction with the same bank text.
 - [x] After an import, offer "Let AI categorize the 46 uncategorized transactions?" [Categorize
       with AI] [Not now]. With no key, it opens "Set up AI" and carries on once a key is saved.
+      It runs app-wide: a banner above the tabs shows progress ("12 of 38 merchants", counted from
+      the streamed reply), so you can leave the page, then the result with [See] and dismiss.
 - [ ] Part 2: after "Not now", only a quiet line on the transactions list ("38 uncategorized · Let
       AI categorize them") and the switch in Settings. Offer it once (after the first import), not
       after every import. Never on app open. No step asking you to adjust categories first: the

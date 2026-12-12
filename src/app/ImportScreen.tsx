@@ -29,6 +29,8 @@ interface Props {
   onDone: () => void;
   /** Opens "Set up AI"; `then` runs once a key is saved. */
   onSetUpAi: (then: () => void) => void;
+  /** Starts AI categorizing (app-wide). */
+  onStartAi: () => void;
 }
 
 type GoodFile = Extract<ReadFile, { ok: true }>;
@@ -46,7 +48,7 @@ type Stage =
   | { name: 'done'; added: number; skipped: number }
   | { name: 'error'; message: string };
 
-export function ImportScreen({ db, household, onImported, onDone, onSetUpAi }: Props) {
+export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onStartAi }: Props) {
   const [stage, setStage] = useState<Stage>({ name: 'pick' });
   const [accounts, setAccounts] = useState<Account[]>([]);
 
@@ -166,7 +168,7 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi }: P
           <p className="muted">Skipped {stage.skipped.toLocaleString()} already imported.</p>
         )}
       </div>
-      <AiOffer db={db} household={household} onSetUpAi={onSetUpAi} onCategorized={onImported} />
+      <AiOffer db={db} household={household} onStart={onStartAi} onSetUpAi={onSetUpAi} />
       <button type="button" onClick={onDone}>
         See transactions
       </button>

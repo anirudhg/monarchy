@@ -5,12 +5,14 @@ import {
   AI_MODEL,
   AiError,
   buildCategorizeRequest,
+  countAnswers,
   MAX_EXAMPLES,
   merchantKey,
   readAnswers,
   sendCategorizeRequest,
   type SubcategoryOption,
 } from './categorize';
+import { sseBody, streamedAnswers } from '../test/fakeClaude';
 
 const OPTIONS: SubcategoryOption[] = [
   { id: 'sub-groceries', key: 'groceries', name: 'Groceries', categoryName: 'Food & Dining' },
@@ -47,6 +49,7 @@ function parsed(body: string) {
     messages: { role: string; content: string }[];
     output_config: { format: { schema: { properties: { answers: { items: unknown } } } } };
     tools?: unknown;
+    stream?: boolean;
   };
 }
 
@@ -86,6 +89,7 @@ describe('buildCategorizeRequest', () => {
     });
     const request = parsed(body);
     expect(request.model).toBe(AI_MODEL);
+    expect(request.stream).toBe(true);
     expect(request.tools).toBeUndefined();
     expect(JSON.stringify(request.output_config.format.schema)).toContain(
       '"enum":["groceries","shopping","custom-1","unsure"]',
@@ -172,12 +176,13 @@ describe('readAnswers', () => {
 
 describe('sendCategorizeRequest', () => {
   const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
-  const ok = () => new Response(JSON.stringify({ content: [] }), { status: 200 });
+  const ok = () => streamedAnswers([]);
   const noWait = () => Promise.resolve();
+  const noProgress = () => undefined;
 
   it('sends to the Anthropic API only, without cookies or a referrer', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(ok()));
-    await sendCategorizeRequest(KEY, '{}', { fetchFn, wait: noWait });
+    await sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait });
     const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe('https://api.anthropic.com/v1/messages');
     expect(init).toMatchObject({
@@ -192,12 +197,46 @@ describe('sendCategorizeRequest', () => {
     });
   });
 
+  it('streams the reply, reporting the text so far, and returns the whole message', async () => {
+    const text = JSON.stringify({
+      answers: [
+        { i: 0, pick: 'groceries' },
+        { i: 1, pick: 'unsure' },
+      ],
+    });
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(sseBody(text), { headers: { 'content-type': 'text/event-stream' } }),
+      ),
+    );
+    const seen: string[] = [];
+    const reply = await sendCategorizeRequest(KEY, '{"stream":true}', (t) => seen.push(t), {
+      fetchFn,
+      wait: noWait,
+    });
+    expect(reply).toEqual({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.at(-1)).toBe(text);
+  });
+
+  it('explains Claude running out of capacity mid-reply', async () => {
+    const body =
+      'event: message_start\ndata: {"type":"message_start","message":{}}\n\n' +
+      'event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"x"}}\n\n';
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(body, { headers: { 'content-type': 'text/event-stream' } })),
+    );
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait }),
+    ).rejects.toThrow('Claude is busy');
+  });
+
   it('retries once when Claude is busy', async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response('{}', { status: 529 }))
       .mockResolvedValueOnce(ok());
-    await sendCategorizeRequest(KEY, '{}', { fetchFn, wait: noWait });
+    await sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait });
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
@@ -208,9 +247,10 @@ describe('sendCategorizeRequest', () => {
     [529, '{}', 'Claude is busy'],
   ])('explains a %i without ever repeating the key', async (status, body, message) => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(body, { status })));
-    const error = await sendCategorizeRequest(KEY, '{}', { fetchFn, wait: noWait }).catch(
-      (e: unknown) => e,
-    );
+    const error = await sendCategorizeRequest(KEY, '{}', noProgress, {
+      fetchFn,
+      wait: noWait,
+    }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AiError);
     expect((error as AiError).message).toContain(message);
     expect((error as AiError).message).not.toContain('sk-ant');
@@ -218,9 +258,16 @@ describe('sendCategorizeRequest', () => {
 
   it('explains being offline', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Load failed')));
-    await expect(sendCategorizeRequest(KEY, '{}', { fetchFn, wait: noWait })).rejects.toThrow(
-      'Couldn’t reach Claude',
-    );
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait }),
+    ).rejects.toThrow('Couldn’t reach Claude');
+  });
+});
+
+describe('countAnswers', () => {
+  it('counts answers in a reply that is still arriving', () => {
+    expect(countAnswers('')).toBe(0);
+    expect(countAnswers('{"answers":[{"i":0,"pick":"groceries"},{"i":1,"pi')).toBe(1);
   });
 });
 

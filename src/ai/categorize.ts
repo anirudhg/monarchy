@@ -133,6 +133,8 @@ export function buildCategorizeRequest(input: {
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     system,
     messages: [{ role: 'user', content: JSON.stringify({ examples, merchants }) }],
+    // Streamed, so answers can be counted as they arrive (progress).
+    stream: true,
   });
   return {
     body,
@@ -188,6 +190,11 @@ function replyText(reply: unknown): string | null {
   return null;
 }
 
+/** How many answers a reply has so far, while it's still arriving. */
+export function countAnswers(textSoFar: string): number {
+  return textSoFar.match(/"pick"\s*:\s*"[^"]*"/g)?.length ?? 0;
+}
+
 export interface SendDeps {
   fetchFn: typeof fetch;
   wait: (ms: number) => Promise<void>;
@@ -201,10 +208,14 @@ const defaultSendDeps: SendDeps = {
     }),
 };
 
-/** Sends a built request with the user's key. Returns the parsed reply. */
+/**
+ * Sends a built request with the user's key. The reply streams in: `onText` gets the
+ * text so far as it grows. Returns the whole reply as `{ stop_reason, content }`.
+ */
 export async function sendCategorizeRequest(
   apiKey: string,
   body: string,
+  onText: (textSoFar: string) => void,
   deps: SendDeps = defaultSendDeps,
 ): Promise<unknown> {
   for (let attempt = 1; ; attempt++) {
@@ -227,13 +238,7 @@ export async function sendCategorizeRequest(
     } catch {
       throw new AiError('Couldn’t reach Claude. Check your connection and try again.');
     }
-    if (response.ok) {
-      try {
-        return (await response.json()) as unknown;
-      } catch {
-        throw new AiError('Couldn’t read Claude’s answer. Try again.');
-      }
-    }
+    if (response.ok) return readStream(response, onText);
     const busy = response.status === 429 || response.status >= 500;
     if (busy && attempt === 1) {
       await deps.wait(2000);
@@ -241,6 +246,57 @@ export async function sendCategorizeRequest(
     }
     throw await errorFor(response);
   }
+}
+
+/** Reads a streamed reply (server-sent events) into `{ stop_reason, content }`. */
+async function readStream(
+  response: Response,
+  onText: (textSoFar: string) => void,
+): Promise<unknown> {
+  const unreadable = () => new AiError('Couldn’t read Claude’s answer. Try again.');
+  if (!response.body) throw unreadable();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  let text = '';
+  let stopReason: unknown = null;
+  for (;;) {
+    let chunk: ReadableStreamReadResult<string>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new AiError('The connection to Claude dropped. Try again.');
+    }
+    if (chunk.done) break;
+    buffer += chunk.value;
+    const events = buffer.split('\n\n');
+    buffer = events.pop() ?? '';
+    for (const event of events) {
+      const data = event
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .join('');
+      if (!data) continue;
+      let parsed: {
+        type?: unknown;
+        delta?: { type?: unknown; text?: unknown; stop_reason?: unknown };
+      };
+      try {
+        parsed = JSON.parse(data) as typeof parsed;
+      } catch {
+        throw unreadable();
+      }
+      if (parsed.type === 'error') throw new AiError('Claude is busy. Try again in a minute.');
+      if (parsed.type === 'content_block_delta' && typeof parsed.delta?.text === 'string') {
+        text += parsed.delta.text;
+        onText(text);
+      }
+      if (parsed.type === 'message_delta' && parsed.delta?.stop_reason !== undefined) {
+        stopReason = parsed.delta.stop_reason;
+      }
+    }
+  }
+  return { stop_reason: stopReason, content: [{ type: 'text', text }] };
 }
 
 async function errorFor(response: Response): Promise<AiError> {

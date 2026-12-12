@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import amexCsv from '../import/fixtures/amex.csv?raw';
+import { answerRequest, streamedAnswers } from '../test/fakeClaude';
 import { App } from './App';
 
 vi.mock('virtual:pwa-register/react', () => ({
@@ -12,32 +13,33 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
 
-/** A fake Anthropic API: Whole Foods is groceries, Delta is unsure, the rest shopping. */
-function fakeClaude() {
+/** Whole Foods is groceries, Delta is unsure, the rest shopping. */
+const pick = (merchant: string) =>
+  /whole foods/i.test(merchant) ? 'groceries' : /delta/i.test(merchant) ? 'unsure' : 'shopping';
+
+/** A fake Anthropic API. With `hold`, replies wait until `release()` is called. */
+function fakeClaude({ hold = false } = {}) {
   const bodies: string[] = [];
-  const fetchFn = vi.fn((_url: string, init?: RequestInit) => {
+  let release: () => void = () => undefined;
+  const gate = hold
+    ? new Promise<void>((resolve) => {
+        release = resolve;
+      })
+    : Promise.resolve();
+  const fetchFn = vi.fn(async (_url: string, init?: RequestInit) => {
     const body = typeof init?.body === 'string' ? init.body : '';
     bodies.push(body);
-    const request = JSON.parse(body) as { messages: { content: string }[] };
-    const { merchants } = JSON.parse(request.messages[0]?.content ?? '{}') as {
-      merchants: { i: number; merchant: string }[];
-    };
-    const answers = merchants.map(({ i, merchant }) => ({
-      i,
-      pick: /whole foods/i.test(merchant)
-        ? 'groceries'
-        : /delta/i.test(merchant)
-          ? 'unsure'
-          : 'shopping',
-    }));
-    const reply = {
-      stop_reason: 'end_turn',
-      content: [{ type: 'text', text: JSON.stringify({ answers }) }],
-    };
-    return Promise.resolve(new Response(JSON.stringify(reply), { status: 200 }));
+    await gate;
+    return streamedAnswers(answerRequest(body, pick));
   });
   vi.stubGlobal('fetch', fetchFn);
-  return { fetchFn, bodies };
+  return {
+    fetchFn,
+    bodies,
+    release: () => {
+      release();
+    },
+  };
 }
 
 beforeEach(() => {
@@ -61,29 +63,53 @@ async function importAmex() {
   return user;
 }
 
+async function categorizeWithNewKey(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Categorize with AI' }));
+  expect(await screen.findByRole('heading', { name: 'Set up AI' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back to Import' })).toBeVisible();
+  await navigator.clipboard.writeText(KEY);
+  await user.click(screen.getByRole('button', { name: 'Paste key' }));
+}
+
+const banner = () => within(screen.getByRole('region', { name: 'AI categorizing' }));
+
 describe('AI after an import', () => {
-  it('offers AI, sets up a key on the way, then categorizes and comes back', async () => {
+  it('offers AI, sets up a key on the way, categorizes, and says when it’s done', async () => {
     const claude = fakeClaude();
     const user = await importAmex();
     expect(
       await screen.findByText('Let AI categorize the 5 uncategorized transactions?'),
     ).toBeVisible();
+    await categorizeWithNewKey(user);
 
-    // No key yet: Set up AI opens, and saving the key comes back here and carries on.
-    await user.click(screen.getByRole('button', { name: 'Categorize with AI' }));
-    expect(await screen.findByRole('heading', { name: 'Set up AI' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Back to Import' })).toBeVisible();
-    await navigator.clipboard.writeText(KEY);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
-
-    expect(await screen.findByText(/AI categorized 4 transactions\./)).toBeVisible();
-    expect(screen.getByText(/1 left uncategorized: AI wasn’t sure\./)).toBeVisible();
+    expect(await banner().findByText('AI categorized 4 transactions.')).toBeVisible();
+    expect(banner().getByText('1 left uncategorized: AI wasn’t sure.')).toBeVisible();
+    expect(screen.queryByText(/Let AI categorize/)).toBeNull();
     expect(claude.fetchFn).toHaveBeenCalledTimes(1);
     // Only merchant names and the bank's categories went out: no amounts or dates.
     expect(claude.bodies[0]).not.toMatch(/112\.8|11280|2026-12-01|activity\.csv/);
 
-    await user.click(screen.getByRole('button', { name: 'See transactions' }));
-    expect((await screen.findAllByText(/Groceries · AI/)).length).toBe(1);
+    await user.click(banner().getByRole('button', { name: 'See' }));
+    expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
+    expect(await screen.findByText(/Groceries · AI/)).toBeVisible();
+    // Seeing the result clears the banner.
+    expect(screen.queryByRole('region', { name: 'AI categorizing' })).toBeNull();
+  });
+
+  it('shows progress, keeps going when you leave the page, and tells you when it’s done', async () => {
+    const claude = fakeClaude({ hold: true });
+    const user = await importAmex();
+    await categorizeWithNewKey(user);
+
+    expect(await banner().findByText('Categorizing with AI… 0 of 5 merchants')).toBeVisible();
+    expect(banner().getByRole('progressbar')).toHaveAttribute('max', '5');
+    expect(banner().getByText('You can keep using the app.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    claude.release();
+    expect(await banner().findByText('AI categorized 4 transactions.')).toBeVisible();
+    await user.click(banner().getByRole('button', { name: 'See' }));
+    expect(await screen.findByText(/Groceries · AI/)).toBeVisible();
   });
 
   it('Not now hides the offer', async () => {
@@ -93,16 +119,18 @@ describe('AI after an import', () => {
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
   });
 
-  it('explains an error from Claude without losing the import', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response('{}', { status: 401 }))),
-    );
+  it('explains an error from Claude, and can try again', async () => {
+    const fetchFn = vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })));
+    vi.stubGlobal('fetch', fetchFn);
     const user = await importAmex();
-    await user.click(await screen.findByRole('button', { name: 'Categorize with AI' }));
-    await navigator.clipboard.writeText(KEY);
-    await user.click(await screen.findByRole('button', { name: 'Paste key' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('didn’t accept your key');
+    await categorizeWithNewKey(user);
+    expect(await banner().findByRole('alert')).toHaveTextContent('didn’t accept your key');
     expect(screen.getByText('Added 5 transactions.')).toBeVisible();
+    expect(banner().getByRole('button', { name: 'Dismiss' })).toBeVisible();
+
+    await user.click(banner().getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -107,9 +107,12 @@ button {
   padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
 
-.tabs {
+.bottom-bar {
   position: fixed;
   inset: auto 0 0;
+}
+
+.tabs {
   display: flex;
   justify-content: space-around;
   padding: 6px max(1rem, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
@@ -612,4 +615,44 @@ select {
   min-height: 44px;
   line-height: 44px;
   color: var(--accent);
+}
+
+/* AI categorizing: progress and result, above the tabs on every page */
+.app.with-banner {
+  padding-bottom: calc(160px + env(safe-area-inset-bottom));
+}
+
+.ai-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.75rem 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.ai-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.ai-banner progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.ai-banner button {
+  margin: 0;
+}
+
+.ai-banner .link-button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.4rem;
 }
