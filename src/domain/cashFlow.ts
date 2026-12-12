@@ -1,17 +1,19 @@
 import { categoryBreakdown, subcategoryBreakdown } from './breakdown';
 import type { CategoryTree } from './categories';
 import type { Id, Transaction } from './model';
-import { minor, type Minor } from './money';
+import { minor, negate, type Minor } from './money';
 
-export type FlowKind = 'income' | 'fromSavings' | 'spending' | 'saving' | 'leftOver';
+export type FlowKind = 'income' | 'fromSavings' | 'spending' | 'saving' | 'leftOver' | 'check';
 
 /** A box in the cash flow diagram. */
 export interface FlowNode {
   key: string;
   label: string;
   kind: FlowKind;
-  /** Positive. */
+  /** Positive: a negative amount moves the box to the other side, as `check`. */
   amount: Minor;
+  /** Something to look at: uncategorized money in, or transfers that don't net to zero. */
+  check: boolean;
   /** The category, for a whole category that can be split into sub-categories. */
   categoryId: Id | null;
   /** For a sub-category split out of a category: that category. */
@@ -21,7 +23,10 @@ export interface FlowNode {
 }
 
 export interface CashFlow {
-  /** Money in: income sources, plus "From savings" when more went out than came in. */
+  /**
+   * Money in: income sources, then negative spending to check (such as an uncategorized
+   * deposit), then "From savings" when more went out than came in.
+   */
   left: FlowNode[];
   /** Money out: spending (largest first), savings, then what was left. */
   right: FlowNode[];
@@ -36,10 +41,11 @@ type Flow = Pick<Transaction, 'amount' | 'subcategoryId'>;
 
 /**
  * Where the money came from and went. Income is money in under income categories; spending is
- * the same as the spending report (expense categories, refunds counted against them, and
- * uncategorized money going out); savings is money out under saving categories. Transfers between
- * accounts, and uncategorized money in, are left out. Past `maxCategories` the smallest spending
- * categories fold into "Other"; `expanded` categories show their sub-categories instead.
+ * the same as the spending report (decision 0016: refunds counted against their category, and
+ * uncategorized and transfers netted in full, flagged to check); savings is money out under
+ * saving categories. A Sankey can't draw a negative flow, so negative spending is shown on the
+ * money-in side. Past `maxCategories` the smallest spending categories fold into "Other" (never
+ * the ones to check); `expanded` categories show their sub-categories instead.
  */
 export function cashFlow(
   transactions: readonly Flow[],
@@ -73,34 +79,49 @@ export function cashFlow(
 
   const spending = categoryBreakdown(transactions, tree);
   const right: FlowNode[] = [];
-  const shown = spending.rows.slice(0, maxCategories);
-  const folded = spending.rows.slice(maxCategories);
-  for (const row of shown) {
+  const checks: FlowNode[] = [];
+  // Money out goes on the right; negative spending goes on the left, to check.
+  const place = (n: FlowNode) => {
+    if (n.amount > 0) right.push(n);
+    else checks.push({ ...n, kind: 'check', amount: negate(n.amount), check: true });
+  };
+  const ordinary = spending.rows.filter((row) => !row.check && row.amount > 0);
+  const folded = new Set(ordinary.slice(maxCategories));
+  for (const row of spending.rows) {
+    if (folded.has(row)) continue;
     const id = row.id;
     if (id === null) {
-      right.push(node('uncategorized', row.name, 'spending', row.amount, [null]));
+      place(node('uncategorized', row.name, 'spending', row.amount, [null], row.check));
     } else if (expanded.includes(id)) {
       for (const sub of subcategoryBreakdown(transactions, tree, id).rows) {
-        right.push({
-          ...node(`sub:${String(sub.id)}`, sub.name, 'spending', sub.amount, [sub.id]),
+        place({
+          ...node(`sub:${String(sub.id)}`, sub.name, 'spending', sub.amount, [sub.id], sub.check),
           parent: { id, name: row.name },
         });
       }
     } else {
-      right.push({
-        ...node(`cat:${id}`, row.name, 'spending', row.amount, subcategoriesOf(tree, id)),
+      place({
+        ...node(
+          `cat:${id}`,
+          row.name,
+          'spending',
+          row.amount,
+          subcategoriesOf(tree, id),
+          row.check,
+        ),
         categoryId: id,
       });
     }
   }
-  if (folded.length > 0) {
+  if (folded.size > 0) {
+    const rows = [...folded];
     right.push(
       node(
         'other',
         'Other',
         'spending',
-        folded.reduce((sum, row) => sum + row.amount, 0),
-        folded.flatMap((row) => (row.id === null ? [null] : subcategoriesOf(tree, row.id))),
+        rows.reduce((sum, row) => sum + row.amount, 0),
+        rows.flatMap((row) => (row.id === null ? [null] : subcategoriesOf(tree, row.id))),
       ),
     );
   }
@@ -112,9 +133,13 @@ export function cashFlow(
   }
 
   const income = left.reduce((sum, n) => sum + n.amount, 0);
+  left.push(...checks.sort((a, b) => b.amount - a.amount));
+  const moneyIn = left.reduce((sum, n) => sum + n.amount, 0);
   const out = right.reduce((sum, n) => sum + n.amount, 0);
-  if (income > out) right.push(node('left', 'Left over', 'leftOver', income - out, []));
-  if (out > income) left.push(node('fromSavings', 'From savings', 'fromSavings', out - income, []));
+  if (moneyIn > out) right.push(node('left', 'Left over', 'leftOver', moneyIn - out, []));
+  if (out > moneyIn) {
+    left.push(node('fromSavings', 'From savings', 'fromSavings', out - moneyIn, []));
+  }
 
   return {
     left,
@@ -132,8 +157,18 @@ function node(
   kind: FlowKind,
   cents: number,
   subcategoryIds: (Id | null)[],
+  check = false,
 ): FlowNode {
-  return { key, label, kind, amount: minor(cents), categoryId: null, parent: null, subcategoryIds };
+  return {
+    key,
+    label,
+    kind,
+    amount: minor(cents),
+    check,
+    categoryId: null,
+    parent: null,
+    subcategoryIds,
+  };
 }
 
 function subcategoriesOf(tree: readonly CategoryTree[], categoryId: Id): Id[] {

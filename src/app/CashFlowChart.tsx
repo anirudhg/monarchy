@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { sankeyLayout, type CashFlow, type FlowNode } from '../domain/cashFlow';
 import type { Id } from '../domain/model';
-import { formatMoney, type CurrencyCode } from '../domain/money';
+import { formatMoney, negate, type CurrencyCode } from '../domain/money';
 
 // Drawn in a 358-wide box that scales to the screen: labels left of the money-in boxes and
 // right of the money-out boxes, with one trunk in between.
@@ -40,13 +40,17 @@ export function CashFlowChart({
   const total = flow.right.reduce((sum, n) => sum + n.amount, 0);
   const all = [...flow.left, ...flow.right];
   const selected = all.find((n) => n.key === selectedKey) ?? null;
-  const money = (n: FlowNode) => formatMoney(n.amount, currency, { whole: true });
+  // Boxes to check on the money-in side are negative spending, and say so.
+  const signed = (n: FlowNode) => (n.kind === 'check' ? negate(n.amount) : n.amount);
+  const money = (n: FlowNode) => formatMoney(signed(n), currency, { whole: true });
   const share = (n: FlowNode) => {
     const percent = Math.round((n.amount / total) * 100);
     return percent < 1 ? '<1%' : `${String(percent)}%`;
   };
   const describe = (n: FlowNode) =>
-    `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}`;
+    `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}${
+      n.check ? ', check this' : ''
+    }`;
   const toggle = (n: FlowNode) => {
     setSelectedKey(n.key === selectedKey ? null : n.key);
   };
@@ -178,10 +182,18 @@ export function CashFlowChart({
             </strong>
             <br />
             <span className="muted">
-              {formatMoney(selected.amount, currency)} · {share(selected)} of money{' '}
+              {formatMoney(signed(selected), currency)} · {share(selected)} of money{' '}
               {flow.left.includes(selected) ? 'in' : 'out'}
             </span>
           </p>
+          {selected.check && (
+            <p className="check-note">
+              ⚠{' '}
+              {selected.kind === 'check'
+                ? 'More came in than went out here. Filing these transactions fixes it.'
+                : 'Transfers net to zero when both accounts are imported. Check for a missing account or a payment filed under the wrong category.'}
+            </p>
+          )}
           {selected.subcategoryIds.length > 0 && (
             <button
               type="button"
@@ -237,7 +249,8 @@ function Label({
 }) {
   return (
     <text x={x} y={y} textAnchor={anchor} className="flow-label">
-      <tspan x={x} dy="-0.2em">
+      <tspan x={x} dy="-0.2em" className={node.check ? 'check-note' : undefined}>
+        {node.check ? '⚠ ' : ''}
         {shorten(node.label, anchor === 'end' ? 13 : 20)}
       </tspan>
       <tspan x={x} dy="1.15em" className="flow-amount">

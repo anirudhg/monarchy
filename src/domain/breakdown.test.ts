@@ -43,7 +43,7 @@ describe('categoryBreakdown', () => {
       tree,
     );
     expect(result.total).toBe(minor(192000));
-    expect(result.rows.map((r) => [r.name, r.amount, Math.round(r.share * 1000)])).toEqual([
+    expect(result.rows.map((r) => [r.name, r.amount, Math.round((r.share ?? 0) * 1000)])).toEqual([
       ['Housing', minor(150000), 781],
       ['Food & Dining', minor(36000), 188],
       ['Uncategorized', minor(6000), 31],
@@ -51,7 +51,7 @@ describe('categoryBreakdown', () => {
     expect(result.rows.map((r) => r.id)).toEqual(['home', 'food', null]);
   });
 
-  it('leaves out income, transfers and savings', () => {
+  it('leaves out income and savings, but counts transfers that don’t net to zero', () => {
     const result = categoryBreakdown(
       [
         tx('Paychecks', 5000),
@@ -61,16 +61,33 @@ describe('categoryBreakdown', () => {
       ],
       tree,
     );
-    expect(result.rows.map((r) => r.name)).toEqual(['Travel & Lifestyle']);
-    expect(result.total).toBe(minor(5000));
+    expect(result.rows.map((r) => [r.name, r.amount / 100, r.check])).toEqual([
+      ['Transfers', 800, true],
+      ['Travel & Lifestyle', 50, false],
+    ]);
+    expect(result.total).toBe(minor(85000));
   });
 
-  it('counts only money going out when uncategorized, and drops categories refunded in full', () => {
+  it('drops transfers that net to zero, and categories refunded in full', () => {
     const result = categoryBreakdown(
-      [tx(null, -20), tx(null, 900), tx('Hobbies', -30), tx('Hobbies', 30)],
+      [
+        tx('Credit Card Payment', -800),
+        tx('Credit Card Payment', 800),
+        tx('Hobbies', -30),
+        tx('Hobbies', 30),
+      ],
       tree,
     );
-    expect(result.rows.map((r) => [r.name, r.amount])).toEqual([['Uncategorized', minor(2000)]]);
+    expect(result.rows).toEqual([]);
+  });
+
+  it('counts uncategorized money in full, so money in shows as negative spending to check', () => {
+    const result = categoryBreakdown([tx(null, -20), tx(null, 900), tx('Hobbies', -100)], tree);
+    expect(result.rows.map((r) => [r.name, r.amount / 100, r.share, r.check])).toEqual([
+      ['Travel & Lifestyle', 100, 1, false],
+      ['Uncategorized', -880, null, true],
+    ]);
+    expect(result.total / 100).toBe(-780);
   });
 
   it('is empty with nothing spent', () => {
@@ -79,6 +96,13 @@ describe('categoryBreakdown', () => {
 });
 
 describe('subcategoryBreakdown', () => {
+  it('flags transfers that don’t net to zero', () => {
+    const result = subcategoryBreakdown([tx('Credit Card Payment', -800)], tree, 'moves');
+    expect(result.rows.map((r) => [r.name, r.amount / 100, r.check])).toEqual([
+      ['Credit Card Payment', 800, true],
+    ]);
+  });
+
   it('ranks one category’s sub-categories', () => {
     const result = subcategoryBreakdown(
       [tx('Coffee Shops', -100), tx('Groceries', -300), tx('Rent', -1500)],

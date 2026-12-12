@@ -17,8 +17,12 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   Only the right side grows, and it grows downward, so the chart fits the width and scrolls
   the usual way. Boxes are sized by amount, with at least enough room for a two-line label.
 - **What counts:** money in is income categories; spending matches the spending report
-  (decision 0016); savings is money out under saving categories. Transfers between accounts and
-  uncategorized money in are left out. "Kept" is (income − spending) / income.
+  (decision 0016), with uncategorized and transfers netted in full; savings is money out under
+  saving categories. "Kept" is (income − spending) / income.
+- **Anomalies show, marked "⚠".** A Sankey can't draw a negative flow, so negative spending
+  (such as an uncategorized deposit) is a box on the money-in side, shown as a minus amount.
+  Transfers that don't net to zero are a box on the money-out side. Neither is ever folded
+  into "Other".
 - **Overspending balances** with a "From savings" box on the left.
 - **Past 7 spending categories,** the smallest fold into "Other".
 - **Tapping a box** highlights its flow and shows its amount and share, with See transactions,
@@ -32,6 +36,6 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
 
 ## Consequences
 
-- With little categorized, Uncategorized dominates the right side.
+- With little categorized, Uncategorized dominates the chart, on whichever side it nets to.
 - If the two-sided Sankey doesn't work on the phone in practice, the fallback is Copilot's
   pattern: stacked Income and Out bars over a ranked list.

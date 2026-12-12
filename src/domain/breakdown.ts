@@ -6,33 +6,39 @@ import { minor, type Minor } from './money';
 export interface BreakdownRow {
   id: Id | null;
   name: string;
-  /** Money spent, as a positive amount. */
+  /** Money spent. Negative when more came in than went out (uncategorized only). */
   amount: Minor;
-  /** Share of the total, 0 to 1. */
-  share: number;
+  /** Share of everything spent, 0 to 1; null for a negative amount. */
+  share: number | null;
+  /** Something to look at: uncategorized money in, or transfers that don't net to zero. */
+  check: boolean;
 }
 
 export interface Breakdown {
+  /** Net: negative rows bring it down. */
   total: Minor;
-  /** Largest first. */
+  /** Largest first; negative rows last. */
   rows: BreakdownRow[];
 }
 
 type Spend = Pick<Transaction, 'amount' | 'subcategoryId'>;
 
 /**
- * Spending by category: expense categories only (income, transfers and savings are left out).
- * Refunds count against their category, and a category refunded in full drops out.
- * Uncategorized counts only money going out, since it mixes in income and payments.
+ * Spending by category. Expense categories, with refunds counted against them (a category
+ * refunded in full drops out). Uncategorized counts in full, money in included, so an
+ * uncategorized deposit shows up as negative spending to check. Transfers count too: when both
+ * sides are imported they net to zero and drop out, so what's left is something to check.
+ * Income and savings are left out.
  */
 export function categoryBreakdown(
   transactions: readonly Spend[],
   tree: readonly CategoryTree[],
 ): Breakdown {
-  const categoryOf = new Map<Id, { id: Id; name: string }>();
+  const categoryOf = new Map<Id, Bucket>();
   for (const { category, subcategories } of tree) {
-    if (category.kind !== 'expense') continue;
-    for (const sub of subcategories) categoryOf.set(sub.id, category);
+    if (category.kind !== 'expense' && category.kind !== 'transfer') continue;
+    const bucket = { id: category.id, name: category.name, check: category.kind === 'transfer' };
+    for (const sub of subcategories) categoryOf.set(sub.id, bucket);
   }
   return rank(transactions, (t) =>
     t.subcategoryId === null ? UNCATEGORIZED : categoryOf.get(t.subcategoryId),
@@ -45,37 +51,49 @@ export function subcategoryBreakdown(
   tree: readonly CategoryTree[],
   categoryId: Id,
 ): Breakdown {
-  const subs = new Map<Id, { id: Id; name: string }>(
-    tree
-      .find(({ category }) => category.id === categoryId)
-      ?.subcategories.map((s): [Id, { id: Id; name: string }] => [s.id, s]) ?? [],
+  const group = tree.find(({ category }) => category.id === categoryId);
+  const check = group?.category.kind === 'transfer';
+  const subs = new Map<Id, Bucket>(
+    group?.subcategories.map((s): [Id, Bucket] => [s.id, { id: s.id, name: s.name, check }]) ?? [],
   );
   return rank(transactions, (t) =>
     t.subcategoryId === null ? undefined : subs.get(t.subcategoryId),
   );
 }
 
-const UNCATEGORIZED = { id: null, name: 'Uncategorized' };
+/** What a row adds up. `check` rows are kept at any amount but zero, and flagged. */
+interface Bucket {
+  id: Id | null;
+  name: string;
+  check: boolean;
+}
 
-function rank(
-  transactions: readonly Spend[],
-  rowOf: (t: Spend) => { id: Id | null; name: string } | undefined,
-): Breakdown {
-  const spent = new Map<Id | null, { name: string; cents: number }>();
+const UNCATEGORIZED: Bucket = { id: null, name: 'Uncategorized', check: true };
+
+function rank(transactions: readonly Spend[], rowOf: (t: Spend) => Bucket | undefined): Breakdown {
+  const spent = new Map<Id | null, { bucket: Bucket; cents: number }>();
   for (const t of transactions) {
-    const row = rowOf(t);
-    if (row === undefined) continue;
-    if (row.id === null && t.amount > 0) continue;
-    const entry = spent.get(row.id) ?? { name: row.name, cents: 0 };
+    const bucket = rowOf(t);
+    if (bucket === undefined) continue;
+    const entry = spent.get(bucket.id) ?? { bucket, cents: 0 };
     entry.cents -= t.amount;
-    spent.set(row.id, entry);
+    spent.set(bucket.id, entry);
   }
-  const kept = [...spent].filter(([, { cents }]) => cents > 0);
-  const total = kept.reduce((sum, [, { cents }]) => sum + cents, 0);
+  const kept = [...spent.values()].filter(({ bucket, cents }) =>
+    bucket.check ? cents !== 0 : cents > 0,
+  );
+  const positive = kept.reduce((sum, { cents }) => sum + Math.max(cents, 0), 0);
   const rows = kept
-    .map(([id, { name, cents }]) => ({ id, name, amount: minor(cents), share: cents / total }))
+    .map(({ bucket, cents }) => ({
+      id: bucket.id,
+      name: bucket.name,
+      amount: minor(cents),
+      share: cents > 0 ? cents / positive : null,
+      // Uncategorized spending is ordinary until it's filed; money in there isn't.
+      check: bucket.id === null ? cents < 0 : bucket.check,
+    }))
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
-  return { total: minor(total), rows };
+  return { total: minor(kept.reduce((sum, { cents }) => sum + cents, 0)), rows };
 }
 
 export type Period = 'month' | 'year';

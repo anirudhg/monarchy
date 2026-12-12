@@ -43,35 +43,40 @@ describe('cashFlow', () => {
         tx('Groceries', -300),
         tx('Groceries', 40), // a refund
         tx('Brokerage', -1000),
-        tx('Credit Card Payment', -800), // money moving between accounts
+        tx('Credit Card Payment', -800), // only one side of a transfer
         tx(null, -60),
-        tx(null, 900), // uncategorized money in isn't counted as income
+        tx(null, 900), // an uncategorized check deposited
       ],
       tree,
     );
+    // Uncategorized money in outweighs money out: it's negative spending, shown as money in
+    // to check. Transfers that don't net to zero are money out to check.
     expect(summary(flow.left)).toEqual([
       ['Paychecks', 5000],
       ['Interest', 20],
+      ['Uncategorized', 840],
     ]);
+    expect(flow.left.map((n) => n.check)).toEqual([false, false, true]);
     expect(summary(flow.right)).toEqual([
       ['Housing', 1500],
+      ['Transfers', 800],
       ['Food & Dining', 260],
-      ['Uncategorized', 60],
       ['Savings', 1000],
-      ['Left over', 2200],
+      ['Left over', 2300],
     ]);
-    expect(flow.right.map((n) => n.kind)).toEqual([
-      'spending',
-      'spending',
-      'spending',
-      'saving',
-      'leftOver',
+    expect(flow.right.map((n) => [n.kind, n.check])).toEqual([
+      ['spending', false],
+      ['spending', true],
+      ['spending', false],
+      ['saving', false],
+      ['leftOver', false],
     ]);
     expect(flow.income / 100).toBe(5020);
-    expect(flow.spent / 100).toBe(1820);
+    // 1500 + 800 + 260 - 840
+    expect(flow.spent / 100).toBe(1720);
     expect(flow.saved / 100).toBe(1000);
     // (income - spending) / income
-    expect(Math.round((flow.savingRate ?? 0) * 1000)).toBe(637);
+    expect(Math.round((flow.savingRate ?? 0) * 1000)).toBe(657);
   });
 
   it('balances an overspent period with money from savings', () => {

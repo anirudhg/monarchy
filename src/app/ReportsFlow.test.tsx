@@ -98,14 +98,20 @@ describe('category breakdown', () => {
     // Last month, then the whole year.
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeVisible();
-    expect(screen.getByText('$428.09')).toBeVisible();
+    // Only the cards are imported, so their payments came in uncategorized: negative spending,
+    // marked to check, which brings the total down.
+    expect(screen.getByText('-$1,646.91')).toBeVisible();
+    expect(rows('Categories')).toEqual([
+      ['Travel & Lifestyle', '$15.49', '100%'],
+      ['Uncategorized', '-$1,662.40', '⚠ Check this'],
+    ]);
     await user.click(screen.getByRole('button', { name: 'Year' }));
     expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
-    expect(screen.getByText('$738.79')).toBeVisible();
+    expect(screen.getByText('-$1,336.21')).toBeVisible();
     expect(rows('Categories').map(([name]) => name)).toEqual([
-      'Uncategorized',
       'Food & Dining',
       'Travel & Lifestyle',
+      'Uncategorized',
     ]);
 
     // Uncategorized goes straight to its transactions.
@@ -150,13 +156,19 @@ describe('cash flow', () => {
       within(screen.getByRole('group', { name: 'Cash flow' }))
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'));
+    // The card payments came in uncategorized and outweigh what went out uncategorized, so
+    // Uncategorized is negative spending, on the money-in side, marked to check.
     expect(boxes()).toEqual([
       'Paychecks, $4,500, 100%',
-      'Uncategorized, $2,055, 46%',
+      'Uncategorized, -$20, <1%, check this',
       'Travel & Lifestyle, $15, <1%',
-      'Left over, $2,430, 54%',
+      'Left over, $4,505, 100%',
     ]);
-    expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent$2,070Kept54%');
+    expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent-$5Kept100%');
+    await user.click(screen.getByRole('button', { name: /^Uncategorized, / }));
+    expect(screen.getByRole('region', { name: 'Selected' })).toHaveTextContent(
+      'More came in than went out here.',
+    );
 
     // December has no income yet: what was spent came from savings.
     await user.click(screen.getByRole('button', { name: 'Next month' }));

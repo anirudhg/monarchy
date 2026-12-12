@@ -343,8 +343,9 @@ export function ReportsScreen({
             </ul>
           )}
           <p className="muted small">
-            Spending only: income, transfers and savings are left out. Refunds count against their
-            category.
+            Income and savings are left out. Refunds count against their category. Uncategorized
+            money and transfers count in full: ⚠ marks money that came in uncategorized, and
+            transfers that don’t net to zero.
           </p>
         </>
       )}
@@ -370,7 +371,10 @@ export function ReportsScreen({
   );
 }
 
-/** A row: name and amount, and under them a bar as long as its share of the total. */
+/**
+ * A row: name and amount, and under them a bar as long as its share of what was spent.
+ * A negative amount (more came in than went out) has no bar. Rows to check say so.
+ */
 function BreakdownBar({
   row,
   currency,
@@ -380,7 +384,8 @@ function BreakdownBar({
   currency: string;
   onOpen: () => void;
 }) {
-  const percent = Math.round(row.share * 100);
+  const share = row.share;
+  const percent = share === null ? null : Math.round(share * 100);
   return (
     <button type="button" className="breakdown-row" onClick={onOpen}>
       <span className="breakdown-label">
@@ -388,11 +393,16 @@ function BreakdownBar({
         <span>{formatMoney(row.amount, currency)}</span>
       </span>
       <span className="breakdown-bar-line">
-        <span
-          className="breakdown-bar"
-          style={{ width: `${String(Math.max(row.share * 100, 1))}%` }}
-        />
-        <span className="muted small">{percent < 1 ? '<1%' : `${String(percent)}%`}</span>
+        {share !== null && (
+          <span
+            className="breakdown-bar"
+            style={{ width: `${String(Math.max(share * 100, 1))}%` }}
+          />
+        )}
+        {percent !== null && (
+          <span className="muted small">{percent < 1 ? '<1%' : `${String(percent)}%`}</span>
+        )}
+        {row.check && <span className="check-note small">⚠ Check this</span>}
       </span>
     </button>
   );

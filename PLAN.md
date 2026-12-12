@@ -168,6 +168,10 @@ Spec: see `docs/requirements.md`.
       on the right through one trunk; In, Spent and Kept at the top; tap a box for its amount,
       its transactions, or to split a category into sub-categories. Reports switch between
       Spending and Cash flow.
+- [x] Expose anomalies in both reports (user feedback, Dec 2026): uncategorized money and
+      transfers count in full, netted. An uncategorized deposit is negative spending, and
+      transfers that don't net to zero are marked "⚠ Check this"; in the Sankey a negative box
+      moves to the money-in side.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

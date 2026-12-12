@@ -1270,7 +1270,8 @@ section + .picker-list {
 }
 
 .flow-leftOver,
-.flow-fromSavings {
+.flow-fromSavings,
+.flow-check {
   fill: var(--flow-neutral);
 }
 
@@ -1301,4 +1302,11 @@ section + .picker-list {
 
 .flow-detail p {
   margin-top: 0;
+}
+
+/* A row or box worth a look: uncategorized money in, or transfers that don't net to zero. */
+.check-note {
+  color: var(--fg);
+  fill: var(--fg);
+  font-weight: 600;
 }
