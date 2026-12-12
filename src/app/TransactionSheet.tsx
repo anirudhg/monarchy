@@ -180,6 +180,9 @@ export function TransactionSheet({
       <p className="muted small">
         {formatDate(t.date)} · {accountName}
       </p>
+      {sameText(t.description, t.merchant) ? null : (
+        <p className="muted small bank-text">Bank text: {t.description}</p>
+      )}
       <button
         type="button"
         className="field-button"
@@ -230,4 +233,10 @@ export function TransactionSheet({
       </button>
     </Sheet>
   );
+}
+
+/** Whether the bank's text says the same as the name, ignoring case and spacing. */
+function sameText(description: string, merchant: string): boolean {
+  const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toUpperCase();
+  return plain(description) === plain(merchant);
 }

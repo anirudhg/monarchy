@@ -46,8 +46,8 @@ describe('rules', () => {
     // File one Trader Joe's and make a rule: it offers to file the other one too.
     const [traderJoes] = await screen.findAllByRole('button', { name: /^Trader Joe's/ });
     if (traderJoes) await user.click(traderJoes);
-    // Only the merchant is shown, not the bank's description or category.
-    expect(within(sheet()).queryByText(/TRADER JOE'S #123/)).not.toBeInTheDocument();
+    // The bank's text is shown under the name, in case the name is unclear. Its category isn't.
+    expect(within(sheet()).getByText("Bank text: TRADER JOE'S #123")).toBeVisible();
     expect(within(sheet()).queryByText(/Bank category/)).not.toBeInTheDocument();
     await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await fileFirst(user, /^Trader Joe's/, 'Groceries');

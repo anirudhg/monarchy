@@ -871,3 +871,8 @@ section + .picker-list {
 .ai-log {
   margin: 0;
 }
+
+/* The bank's text on a transaction can be one long word ("AMAZON.COM*XY9ZW8VU7"). */
+.bank-text {
+  overflow-wrap: anywhere;
+}
