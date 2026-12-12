@@ -37,6 +37,13 @@ describe('Settings: adding a Claude key', () => {
       'href',
       'https://platform.claude.com/keys/api-keys',
     );
+    // iOS opens outside links in an in-app browser; these ask for Safari instead (undocumented).
+    expect(
+      steps.getAllByRole('link', { name: 'Open in Safari' }).map((a) => a.getAttribute('href')),
+    ).toEqual([
+      'x-safari-https://platform.claude.com/settings/billing',
+      'x-safari-https://platform.claude.com/keys/api-keys',
+    ]);
     // No switch that does nothing yet.
     expect(screen.queryByRole('switch')).toBeNull();
   });

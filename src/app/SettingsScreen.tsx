@@ -9,7 +9,25 @@ import { useAsync } from './useAsync';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
 
-const CONSOLE = 'https://platform.claude.com';
+const CONSOLE = 'platform.claude.com';
+
+/**
+ * A Console page, opened in the in-app browser (the only supported way from a
+ * home-screen app) with a second link that asks iOS for Safari instead.
+ * `x-safari-https:` is undocumented: it may do nothing from a home-screen app.
+ */
+function ConsoleLink({ path, label }: { path: string; label: string }) {
+  return (
+    <div className="console-link">
+      <a className="button" href={`https://${CONSOLE}${path}`} target="_blank" rel="noreferrer">
+        {label} ↗
+      </a>
+      <a className="small" href={`x-safari-https://${CONSOLE}${path}`}>
+        Open in Safari
+      </a>
+    </div>
+  );
+}
 
 /**
  * The Claude API key and on-device usage counts. Getting a key takes two trips to
@@ -105,26 +123,12 @@ export function SettingsScreen({
                   Sign in or sign up (it’s separate from the Claude app). Leave auto-reload off, so
                   $5 is the most it can spend.
                 </span>
-                <a
-                  className="button"
-                  href={`${CONSOLE}/settings/billing`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open Billing ↗
-                </a>
+                <ConsoleLink path="/settings/billing" label="Open Billing" />
               </li>
               <li>
                 <strong>Create a key and copy it</strong>
                 <span className="muted small">Name it Monarchy. It’s shown only once.</span>
-                <a
-                  className="button"
-                  href={`${CONSOLE}/keys/api-keys`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open API keys ↗
-                </a>
+                <ConsoleLink path="/keys/api-keys" label="Open API keys" />
               </li>
               <li>
                 <strong>Paste it here</strong>

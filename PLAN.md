@@ -66,6 +66,8 @@ Spec: see `docs/requirements.md`.
       auto-reload off, which also caps spending; create a key and copy it; Paste key). Each Console
       link does one thing, and the steps stay in view when the in-app browser closes. "Paste key"
       reads the clipboard and then clears it. The AI switch returns with the AI step.
+- [ ] Check on the phone whether the "Open in Safari" links (undocumented `x-safari-https:`) work
+      from the home-screen app. If they do, make them the main buttons; if not, remove them.
 - [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it on asks, with a count, whether to apply it to past transactions
       too: all of them (except ones you or a rule categorized) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
