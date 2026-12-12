@@ -109,16 +109,17 @@ export function AiSetupScreen({
       </button>
       <h1 id="setup-title">Set up AI</h1>
       <p className="muted small">
-        Claude suggests a category for each new merchant. Only merchant names and categories are
-        sent, never amounts or dates. Usually under 1¢ per import, paid to Anthropic.
+        Claude Haiku, Anthropic’s cheapest model, suggests a category for each new merchant. Only
+        merchant names and categories are sent, never amounts or dates. Usually under 1¢ per import,
+        paid to Anthropic.
       </p>
 
       <ol className="steps" aria-label="Get a key">
         <li>
-          <strong>Buy $5 of credit</strong>
+          <strong>Buy $3 of credit</strong>
           <span className="muted small">
-            Sign in or sign up (it’s separate from the Claude app). Leave auto-reload off, so $5 is
-            the most it can spend.
+            Sign in or sign up (it’s separate from the Claude app). We recommend no more than $3:
+            that covers hundreds of imports. Leave auto-reload off, so it’s the most AI can spend.
           </span>
           <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
         </li>
@@ -127,7 +128,7 @@ export function AiSetupScreen({
             Give Monarchy its own limit <span className="tag">Optional</span>
           </strong>
           <span className="muted small">
-            Create a workspace named Monarchy, then give it a $5 monthly limit. Worth it if you use
+            Create a workspace named Monarchy, then give it a $3 monthly limit. Worth it if you use
             the Console for anything else.
           </span>
           <ConsoleLink path="/settings/workspaces" label="Open Workspaces" inSafari={inSafari} />
