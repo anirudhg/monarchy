@@ -10,7 +10,7 @@ import { HomeScreen } from './HomeScreen';
 import { ImportScreen } from './ImportScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { TabIcon } from './TabIcon';
-import { TransactionsScreen } from './TransactionsScreen';
+import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
 import { useStorage } from './useStorage';
 
@@ -40,6 +40,8 @@ export function App() {
   const openAiSetup = (then: (() => void) | null = null) => {
     setAiSetup({ then });
   };
+  // The Transactions filter and sort, kept across tabs while the app is open.
+  const [transactionView, setTransactionView] = useState<TransactionView>(DEFAULT_VIEW);
   // Bumped after data changes so screens reload.
   const [dataVersion, setDataVersion] = useState(0);
   const ready = storage.status === 'ready' ? storage : null;
@@ -118,6 +120,8 @@ export function App() {
               <TransactionsScreen
                 db={storage.db}
                 household={storage.household}
+                view={transactionView}
+                onViewChange={setTransactionView}
                 dataVersion={dataVersion}
                 onStartAi={startAiOnce}
               />

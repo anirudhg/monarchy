@@ -140,8 +140,12 @@ Spec: see `docs/requirements.md`.
 
 ## Milestone 4: reports (moved ahead of paycheck breakdown, Dec 2026)
 
-- [ ] Filter and sort the transactions list: filter by category and dates, sort by date or amount
-      (user feedback, Dec 2026). Built on the shared filter model below.
+- [x] Filter and sort the transactions list (user feedback, Dec 2026): [Filter] opens a sheet
+      with dates (This month, Last month, This year, or From/To) and categories (ticking one
+      ticks its sub-categories; plus Uncategorized). A line shows what's applied, how many match
+      and their total, with [Clear]. Sort: newest, oldest, largest or smallest amount (by size;
+      amount sorts drop the month headings). Kept while the app is open. Logic in
+      `src/domain/transactionFilter.ts`, for reports to reuse.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Inflow and outflow · Category breakdown · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

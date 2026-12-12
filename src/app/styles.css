@@ -298,6 +298,7 @@ select {
 .toggle input {
   width: 22px;
   height: 22px;
+  accent-color: var(--accent);
 }
 
 /* Transactions */
@@ -882,4 +883,66 @@ section + .picker-list {
 /* The bank's text on a transaction can be one long word ("AMAZON.COM*XY9ZW8VU7"). */
 .bank-text {
   overflow-wrap: anywhere;
+}
+
+/* Transactions: filter and sort */
+.list-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+.list-controls select {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.filter-line p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preset-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.preset-row button {
+  flex: 1;
+  padding-inline: 0.25rem;
+}
+
+.filter-group {
+  margin: 0.5rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-category {
+  font-weight: 600;
+}
+
+.filter-sub {
+  padding-left: 1.75rem;
+}
+
+/* The main buttons of a long sheet stay in reach at the bottom. */
+.sheet-actions {
+  position: sticky;
+  bottom: -1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem -1rem -1rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--surface);
 }
