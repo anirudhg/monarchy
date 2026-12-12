@@ -164,8 +164,12 @@ Spec: see `docs/requirements.md`.
       Expense categories only; refunds count against their category.
 - [x] Tapping a report row or an account opens its transactions (user feedback, Dec 2026); the
       arrow on a category opens its sub-categories in place.
+- [x] Cash flow report (decision 0017): a Sankey sized for a phone, money in on the left and out
+      on the right through one trunk; In, Spent and Kept at the top; tap a box for its amount,
+      its transactions, or to split a category into sub-categories. Reports switch between
+      Spending and Cash flow.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
-- [ ] Your year · Inflow and outflow (cash flow diagram) · Recurring and subscriptions · Trends
+- [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

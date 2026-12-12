@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import amexCsv from '../import/fixtures/amex.csv?raw';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
+import chaseCheckingCsv from '../import/fixtures/chase-checking.csv?raw';
 import { App } from './App';
 
 vi.mock('virtual:pwa-register/react', () => ({
@@ -112,5 +113,78 @@ describe('category breakdown', () => {
     expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
       'Uncategorized · Jan 1, 2026 – Dec 31, 2026',
     );
+  });
+});
+
+describe('cash flow', () => {
+  it('shows where money came from and went, and opens what’s behind each box', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([chaseCardCsv], 'Chase1234_Activity20261101_20261231_20261209.CSV'),
+      new File([chaseCheckingCsv], 'Chase0001_Activity20261101_20261130_20261209.CSV'),
+      new File([amexCsv], 'activity.csv', { type: 'text/csv' }),
+    ]);
+    await user.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }));
+    await screen.findByText(/^Added \d+ transactions\.$/);
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    await user.click(await screen.findByRole('button', { name: /^Acme Corp Payroll/ }));
+    const sheet = screen.getByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: 'Category: Uncategorized' }));
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search categories' }),
+      'paychecks',
+    );
+    const results = screen.getByRole('list', { name: 'Results' });
+    await user.click(within(results).getAllByRole('button')[0] ?? results);
+    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await screen.findByRole('button', { name: /^Acme Corp Payroll.*Paychecks/ });
+
+    // November: the paycheck, what was spent, and what was left.
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    const boxes = () =>
+      within(screen.getByRole('group', { name: 'Cash flow' }))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'));
+    expect(boxes()).toEqual([
+      'Paychecks, $4,500, 100%',
+      'Uncategorized, $2,055, 46%',
+      'Travel & Lifestyle, $15, <1%',
+      'Left over, $2,430, 54%',
+    ]);
+    expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent$2,070Kept54%');
+
+    // December has no income yet: what was spent came from savings.
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(boxes()[0]).toMatch(/^From savings, /);
+
+    // The year: tap a box to see it, split it into sub-categories, and open its transactions.
+    await user.click(screen.getByRole('button', { name: 'Year' }));
+    const food = screen.getByRole('button', { name: /^Food & Dining, / });
+    await user.click(food);
+    expect(food).toHaveAttribute('aria-pressed', 'true');
+    const detail = screen.getByRole('region', { name: 'Selected' });
+    expect(detail).toHaveTextContent('Food & Dining');
+    await user.click(within(detail).getByRole('button', { name: 'Split into sub-categories' }));
+    expect(boxes()).toContain('Food & Dining: Groceries, $168, 4%');
+    await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
+    await user.click(
+      within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
+        name: 'See transactions',
+      }),
+    );
+    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
+      'Groceries · Jan 1, 2026 – Dec 31, 2026',
+    );
+
+    // Back on the report, the split is kept until it's put back together.
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }));
+    await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
+    expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });
 });

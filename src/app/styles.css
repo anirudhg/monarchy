@@ -1192,3 +1192,113 @@ section + .picker-list {
   color: var(--muted);
   font-size: 1.4rem;
 }
+
+/* Cash flow (decision 0017): colors checked for color blindness and contrast on each theme. */
+:root {
+  --flow-income: #00a888;
+  --flow-spending: #338ced;
+  --flow-saving: #e76624;
+  --flow-neutral: #6b7076;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --flow-income: #00b894;
+    --flow-spending: #257de0;
+    --flow-saving: #f47230;
+    --flow-neutral: #b0b4b8;
+  }
+}
+
+.segmented + .segmented {
+  margin-top: 0.5rem;
+}
+
+.flow-stats {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+}
+
+.flow-stats dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.flow-stats dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-flow {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1rem 0 0.5rem;
+  overflow: visible;
+}
+
+.flow-trunk {
+  fill: var(--flow-neutral);
+}
+
+.flow-band {
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+
+.flow-band.dim {
+  opacity: 0.12;
+}
+
+.flow-band.picked {
+  opacity: 0.75;
+}
+
+.flow-income {
+  fill: var(--flow-income);
+}
+
+.flow-spending {
+  fill: var(--flow-spending);
+}
+
+.flow-saving {
+  fill: var(--flow-saving);
+}
+
+.flow-leftOver,
+.flow-fromSavings {
+  fill: var(--flow-neutral);
+}
+
+.flow-hit {
+  fill: transparent;
+}
+
+.flow-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.flow-node:focus-visible .flow-hit {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.flow-label {
+  fill: var(--fg);
+  font-size: 12.5px;
+}
+
+.flow-amount {
+  fill: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-detail p {
+  margin-top: 0;
+}
