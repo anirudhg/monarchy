@@ -244,7 +244,7 @@ function EditSheet({
           </p>
         )}
         {deleting.count === 0 ? (
-          <p className="muted">No transactions are filed here.</p>
+          <p className="muted">No transactions here yet.</p>
         ) : (
           <>
             <p>
@@ -253,7 +253,7 @@ function EditSheet({
                 : `${deleting.count.toLocaleString()} transactions will become uncategorized.`}
             </p>
             <CategorySelect
-              label={`File ${deleting.count === 1 ? 'it' : 'them'} under (optional)`}
+              label={`Move ${deleting.count === 1 ? 'it' : 'them'} to (optional)`}
               tree={tree}
               value={moveTo}
               onChange={setMoveTo}

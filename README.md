@@ -10,11 +10,11 @@ A private personal finance tracker that runs entirely on your device.
 
 ## What AI sees
 
-AI filing is optional and off by default. When it's on, the app sends only this to the Anthropic
+AI categorizing is optional and off by default. When it's on, the app sends only this to the Anthropic
 API, using your own API key:
 
 - **Sent:** each new merchant name, with the bank's category for it; up to about 50 of your
-  filed merchants with their sub-categories, as examples; the category list with its definitions.
+  categorized merchants with their sub-categories, as examples; the category list with its definitions.
 - **Never sent:** amounts, dates, raw bank descriptions, accounts, notes, or anything else.
 
 This is the one list. Adding anything to it needs a decision record and sign-off first

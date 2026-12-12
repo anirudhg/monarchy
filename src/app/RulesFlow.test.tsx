@@ -51,7 +51,7 @@ describe('rules', () => {
     expect(within(sheet()).getByLabelText('Text')).toHaveValue("Trader Joe's");
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText('1 past transaction matches')).toBeVisible();
-    expect(within(sheet()).getByLabelText('File it under Groceries')).toBeChecked();
+    expect(within(sheet()).getByLabelText('Categorize it as Groceries')).toBeChecked();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
     await waitFor(() => {
       expect(screen.getAllByRole('button', { name: /Trader Joe's.*Groceries/ })).toHaveLength(2);
@@ -82,9 +82,11 @@ describe('rules', () => {
 
     // Edit it to another category: what it filed moves along, once confirmed.
     await user.click(rule);
-    await choose(user, 'File under', 'Restaurants & Bars');
+    await choose(user, 'Categorize as', 'Restaurants & Bars');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    expect(await within(sheet()).findByText('2 transactions filed by this rule')).toBeVisible();
+    expect(
+      await within(sheet()).findByText('2 transactions categorized by this rule'),
+    ).toBeVisible();
     expect(within(sheet()).getByLabelText('Move to Restaurants & Bars')).toBeChecked();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
     expect(await screen.findByText('→ Restaurants & Bars')).toBeVisible();

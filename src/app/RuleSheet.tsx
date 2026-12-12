@@ -128,7 +128,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
       return;
     }
     if (subcategoryId === null) {
-      setError('Choose a category to file them under.');
+      setError('Choose a category for them.');
       return;
     }
     setBusy(true);
@@ -209,7 +209,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   if (step.kind === 'confirm-delete') {
     return (
       <Sheet title="Delete this rule?" onClose={close}>
-        <p>Transactions it filed keep their category. New imports won’t use it.</p>
+        <p>Transactions it categorized keep their category. New imports won’t use it.</p>
         {errorLine}
         <button type="button" disabled={busy} onClick={() => void remove()}>
           Delete rule
@@ -272,7 +272,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           {nothing && <p>No past transactions need to change.</p>}
           {summary.moving.length > 0 && (
             <fieldset className="choices">
-              <legend>{count(summary.moving.length, 'filed by this rule')}</legend>
+              <legend>{count(summary.moving.length, 'categorized by this rule')}</legend>
               <Radio
                 checked={move}
                 onChange={() => {
@@ -292,7 +292,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           {summary.noLongerMatch.length > 0 && (
             <fieldset className="choices">
               <legend>
-                {count(summary.noLongerMatch.length, 'filed by this rule')}{' '}
+                {count(summary.noLongerMatch.length, 'categorized by this rule')}{' '}
                 {summary.noLongerMatch.length === 1 ? 'no longer matches' : 'no longer match'}
               </legend>
               <Radio
@@ -307,7 +307,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
                 onChange={() => {
                   setRefile(true);
                 }}
-                label="Re-file with your other rules (or uncategorized)"
+                label="Recategorize with your other rules (or uncategorized)"
               />
             </fieldset>
           )}
@@ -425,7 +425,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           </div>
         </details>
         <CategorySelect
-          label="File under"
+          label="Categorize as"
           tree={tree}
           value={subcategoryId}
           onChange={setSubcategoryId}
@@ -495,7 +495,9 @@ function ApplyChoices({
     <fieldset className="choices">
       <legend>
         {legend}
-        {hand > 0 && <span className="muted">. You filed {String(hand)} of them by hand.</span>}
+        {hand > 0 && (
+          <span className="muted">. You categorized {String(hand)} of them by hand.</span>
+        )}
       </legend>
       <Radio
         checked={value === 'all'}
@@ -503,7 +505,9 @@ function ApplyChoices({
           onChange('all');
         }}
         label={
-          total === 1 ? `File it under ${target}` : `File all ${String(total)} under ${target}`
+          total === 1
+            ? `Categorize it as ${target}`
+            : `Categorize all ${String(total)} as ${target}`
         }
       />
       {offersAllButHandFiled(group) && (
@@ -512,7 +516,7 @@ function ApplyChoices({
           onChange={() => {
             onChange('allButHandFiled');
           }}
-          label={`All but the ${String(hand)} you filed`}
+          label={`All but the ${String(hand)} you categorized`}
         />
       )}
       <Radio

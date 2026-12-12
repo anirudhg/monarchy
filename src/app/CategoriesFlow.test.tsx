@@ -98,7 +98,7 @@ describe('managing categories', () => {
     ).toBeInTheDocument();
     const confirm = within(sheet()).getByRole('button', { name: 'Delete Coffee & Tea' });
     expect(confirm).toBeEnabled();
-    await choose(user, 'File it under (optional)', 'Restaurants & Bars');
+    await choose(user, 'Move it to (optional)', 'Restaurants & Bars');
     await user.click(confirm);
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Coffee & Tea' })).not.toBeInTheDocument();
