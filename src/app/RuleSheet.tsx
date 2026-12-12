@@ -1,4 +1,5 @@
 import { useState, type SyntheticEvent } from 'react';
+import { amountCondition, amountRange, type AmountCondition } from '../domain/amountCondition';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, TextMatch } from '../domain/model';
 import { formatMoney, parseAmount, type Minor } from '../domain/money';
@@ -27,7 +28,18 @@ import { Sheet } from './Sheet';
 /** A rule being made: criteria, and the sub-category if one is chosen yet. */
 export type RuleDraft = RuleCriteria & { subcategoryId: Id | null };
 
-export type RuleTask = { kind: 'new'; draft: RuleDraft } | { kind: 'edit'; rule: Rule };
+export type RuleTask =
+  /** `amount`: the transaction's amount (by size), filled in when you open Amount. */
+  { kind: 'new'; draft: RuleDraft; amount?: Minor } | { kind: 'edit'; rule: Rule };
+
+type AmountKind = Exclude<AmountCondition['kind'], 'any'>;
+
+const AMOUNT_LABEL: Record<AmountKind, string> = {
+  is: 'is',
+  between: 'between',
+  moreThan: 'more than',
+  lessThan: 'less than',
+};
 
 interface Props {
   db: MonarchyDb;
@@ -52,10 +64,27 @@ function amountInput(amount: Minor | null, currency: string): string {
   return amount === null ? '' : formatMoney(amount, currency);
 }
 
-function parseOptionalAmount(text: string, currency: string): Minor | null | 'invalid' {
-  if (text.trim() === '') return null;
+/** The two amount boxes for a condition (the second is only for "between"). */
+function amountTexts(c: AmountCondition, fill: Minor | undefined, currency: string) {
+  switch (c.kind) {
+    case 'any':
+      return [amountInput(fill ?? null, currency), ''] as const;
+    case 'between':
+      return [amountInput(c.low, currency), amountInput(c.high, currency)] as const;
+    case 'is':
+    case 'moreThan':
+    case 'lessThan':
+      return [amountInput(c.amount, currency), ''] as const;
+  }
+}
+
+/** A positive amount (no minus sign), or why not. */
+function parseSize(text: string, currency: string): Minor | string {
+  if (text.trim() === '') return 'Enter an amount.';
   const parsed = parseAmount(text, currency);
-  return parsed.ok ? parsed.value : 'invalid';
+  if (!parsed.ok) return 'Enter amounts like 25 or 25.50.';
+  if (parsed.value < 0) return 'Enter amounts without a minus sign.';
+  return parsed.value;
 }
 
 /** Create or edit a rule: the form, then a summary of what it would change. */
@@ -67,14 +96,23 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   const field = initial.field;
   const [match, setMatch] = useState<TextMatch>(initial.match);
   const [text, setText] = useState(initial.text);
-  const [minText, setMinText] = useState(amountInput(initial.minAmount, currency));
-  const [maxText, setMaxText] = useState(amountInput(initial.maxAmount, currency));
+  const initialAmount = amountCondition(initial.minAmount, initial.maxAmount);
+  const [initialFirst, initialSecond] = amountTexts(
+    initialAmount,
+    task.kind === 'new' ? task.amount : undefined,
+    currency,
+  );
+  // Amount is a section you open; open means the rule checks the amount.
+  const [amountOn, setAmountOn] = useState(initialAmount.kind !== 'any');
+  const [amountKind, setAmountKind] = useState<AmountKind>(
+    initialAmount.kind === 'any' ? 'is' : initialAmount.kind,
+  );
+  const [firstText, setFirstText] = useState(initialFirst);
+  const [secondText, setSecondText] = useState(initialSecond);
   const [fromDate, setFromDate] = useState(initial.fromDate ?? '');
   const [toDate, setToDate] = useState(initial.toDate ?? '');
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(initial.subcategoryId);
-  const hasRanges = [initial.minAmount, initial.maxAmount, initial.fromDate, initial.toDate].some(
-    (v) => v !== null,
-  );
+  const hasDates = initial.fromDate !== null || initial.toDate !== null;
 
   const [step, setStep] = useState<Step>({ kind: 'form' });
   const [applyChoice, setApplyChoice] = useState<ApplyChoice>('all');
@@ -104,15 +142,31 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
     });
   };
 
+  /** The amount condition from the form, or what's wrong with it. */
+  const readAmount = (): AmountCondition | string => {
+    if (!amountOn) return { kind: 'any' };
+    const first = parseSize(firstText, currency);
+    if (typeof first === 'string') return first;
+    if (amountKind !== 'between') return { kind: amountKind, amount: first };
+    const second = parseSize(secondText, currency);
+    if (typeof second === 'string') return second;
+    return { kind: 'between', low: first, high: second };
+  };
+
   const next = async (event: SyntheticEvent) => {
     event.preventDefault();
     setError(null);
-    const minAmount = parseOptionalAmount(minText, currency);
-    const maxAmount = parseOptionalAmount(maxText, currency);
-    if (minAmount === 'invalid' || maxAmount === 'invalid') {
-      setError('Enter amounts like 25 or 25.50.');
+    const amount = readAmount();
+    if (typeof amount === 'string') {
+      setError(amount);
       return;
     }
+    const range = amountRange(amount);
+    if (!range.ok) {
+      setError(range.message);
+      return;
+    }
+    const { minAmount, maxAmount } = range;
     const criteria: RuleCriteria = {
       field,
       match,
@@ -377,30 +431,55 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
             />
           </label>
         </div>
-        <details className="rule-ranges" open={hasRanges}>
-          <summary>Amount or dates (optional)</summary>
-          <div className="field-row">
-            <label className="field">
-              <span className="muted small">From amount</span>
-              <input
-                inputMode="decimal"
-                value={minText}
-                onChange={(e) => {
-                  setMinText(e.target.value);
-                }}
-              />
-            </label>
-            <label className="field">
-              <span className="muted small">To amount</span>
-              <input
-                inputMode="decimal"
-                value={maxText}
-                onChange={(e) => {
-                  setMaxText(e.target.value);
-                }}
-              />
-            </label>
+        <details
+          className="rule-ranges"
+          open={amountOn}
+          onToggle={(e) => {
+            setAmountOn(e.currentTarget.open);
+          }}
+        >
+          <summary>Amount</summary>
+          <div className="amount-row">
+            <select
+              aria-label="Amount"
+              value={amountKind}
+              onChange={(e) => {
+                // The options are exactly the AmountKind values.
+                setAmountKind(e.target.value as AmountKind);
+              }}
+            >
+              {Object.entries(AMOUNT_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label={amountKind === 'between' ? 'From' : 'Value'}
+              inputMode="decimal"
+              value={firstText}
+              onChange={(e) => {
+                setFirstText(e.target.value);
+              }}
+            />
           </div>
+          {amountKind === 'between' && (
+            <label className="amount-row">
+              <span className="amount-and">and</span>
+              <input
+                aria-label="To"
+                inputMode="decimal"
+                value={secondText}
+                onChange={(e) => {
+                  setSecondText(e.target.value);
+                }}
+              />
+            </label>
+          )}
+          <p className="muted small">By size: it matches a charge or a refund of that amount.</p>
+        </details>
+        <details className="rule-ranges" open={hasDates}>
+          <summary>Dates</summary>
           <div className="field-row">
             <label className="field">
               <span className="muted small">From date</span>

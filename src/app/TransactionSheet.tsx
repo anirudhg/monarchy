@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
-import { formatMoney } from '../domain/money';
+import { formatMoney, minor } from '../domain/money';
 import { usageForPick, type PickSource } from '../domain/picker';
 import { suggestRule } from '../domain/rules';
 import type { UsageCounts } from '../domain/usage';
@@ -96,7 +96,11 @@ export function TransactionSheet({
         household={household}
         tree={tree}
         rules={rules}
-        task={{ kind: 'new', draft: { ...step.suggestion, subcategoryId: step.subcategoryId } }}
+        task={{
+          kind: 'new',
+          draft: { ...step.suggestion, subcategoryId: step.subcategoryId },
+          amount: minor(Math.abs(t.amount)),
+        }}
         onClose={() => {
           // The transaction itself was already saved.
           onClose(true);

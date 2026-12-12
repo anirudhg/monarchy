@@ -1,13 +1,18 @@
 import 'fake-indexeddb/auto';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
 import { App } from './App';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
 }));
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory();
+});
 
 const sheet = () => screen.getByRole('dialog');
 
@@ -103,5 +108,63 @@ describe('rules', () => {
         screen.getAllByRole('button', { name: /Trader Joe's.*Restaurants & Bars/ }),
       ).toHaveLength(2);
     });
+  });
+
+  it('matches the amount: starts on “is” this amount, offers between, more and less than', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([chaseCardCsv], 'Chase1234_Activity20261101_20261231_20261209.CSV'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Import 6 transactions' }));
+    await screen.findByText('Added 6 transactions.');
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+
+    await fileFirst(user, /^Netflix/, 'Entertainment & Recreation');
+    await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
+    // Closed, the rule matches any amount.
+    expect(within(sheet()).queryByLabelText('Amount')).not.toBeVisible();
+    await user.click(within(sheet()).getByText('Amount', { selector: 'summary' }));
+    const how = within(sheet()).getByLabelText<HTMLSelectElement>('Amount');
+    expect(how).toHaveDisplayValue('is');
+    expect(within(sheet()).getByLabelText('Value')).toHaveValue('$15.49');
+    expect([...how.options].map((o) => o.text)).toEqual([
+      'is',
+      'between',
+      'more than',
+      'less than',
+    ]);
+
+    // Between asks for two amounts.
+    await user.selectOptions(how, 'between');
+    expect(within(sheet()).getByLabelText('From')).toHaveValue('$15.49');
+    await user.type(within(sheet()).getByLabelText('To'), '20');
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    expect(
+      await within(sheet()).findByText(/amount between \$15\.49 and \$20\.00 → Entertainment/),
+    ).toBeVisible();
+    await user.click(within(sheet()).getByRole('button', { name: 'Back' }));
+
+    // More than; then editing the saved rule shows it the same way.
+    await user.selectOptions(within(sheet()).getByLabelText('Amount'), 'more than');
+    const value = within(sheet()).getByLabelText('Value');
+    await user.clear(value);
+    await user.type(value, '10');
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    expect(await within(sheet()).findByText(/amount more than \$10\.00/)).toBeVisible();
+    await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
+    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await user.click(await screen.findByRole('button', { name: /amount more than \$10\.00/ }));
+    expect(within(sheet()).getByLabelText('Amount')).toHaveDisplayValue('more than');
+    expect(within(sheet()).getByLabelText('Value')).toHaveValue('$10.00');
+
+    // Less than 0 can't match anything.
+    await user.selectOptions(within(sheet()).getByLabelText('Amount'), 'less than');
+    await user.clear(within(sheet()).getByLabelText('Value'));
+    await user.type(within(sheet()).getByLabelText('Value'), '0');
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    expect(within(sheet()).getByRole('alert')).toHaveTextContent('Less than 0 matches nothing');
   });
 });

@@ -476,7 +476,40 @@ select {
   min-height: 44px;
   display: flex;
   align-items: center;
+  gap: 0.4rem;
   color: var(--accent);
+}
+
+.rule-ranges summary::after {
+  content: '›';
+  transition: transform 0.2s;
+}
+
+.rule-ranges[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.amount-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.amount-row > * {
+  min-width: 0;
+}
+
+.amount-and {
+  justify-self: end;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rule-ranges summary::after {
+    transition: none;
+  }
 }
 
 .choices {
