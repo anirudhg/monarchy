@@ -3,15 +3,17 @@
 A private personal finance tracker that runs entirely on your device.
 
 - **On-device only.** Transactions are stored in your browser. There is no server and no account.
-  A Content Security Policy stops the app from sending data anywhere.
+  A Content Security Policy stops the app from sending data anywhere, except the one address
+  optional AI categorizing uses (below).
 - **Works offline** and installs to the iPhone home screen (Safari → Share → Add to Home Screen).
 - **Updates only when you tap "Update".**
 - Imports CSV/OFX statement exports. _(in progress)_
 
 ## What AI sees
 
-AI categorizing is optional and off by default. When it's on, the app sends only this to the Anthropic
-API, using your own API key:
+AI categorizing is optional: it runs only when you ask, with your own Anthropic API key. It sends
+only this to the Anthropic API (`https://api.anthropic.com`), all from one module,
+[`src/ai/categorize.ts`](src/ai/categorize.ts):
 
 - **Sent:** each new merchant name, with the bank's category for it; up to about 50 of your
   categorized merchants with their sub-categories, as examples; the category list with its definitions.

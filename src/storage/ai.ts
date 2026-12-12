@@ -1,0 +1,167 @@
+import {
+  buildCategorizeRequest,
+  MAX_MERCHANTS_PER_REQUEST,
+  merchantKey,
+  readAnswers,
+  sendCategorizeRequest,
+  type MerchantToCategorize,
+  type PastPick,
+  type SubcategoryOption,
+} from '../ai/categorize';
+import type { Id, Transaction } from '../domain/model';
+import { abortQuietly } from './abort';
+import { defaultDeps, listCategoryTree, type Clock } from './households';
+import type { AiAnswer, MonarchyDb } from './schema';
+import { readApiKey, SettingsError } from './settings';
+import { listTransactions } from './transactions';
+
+export interface AiDeps {
+  clock: Clock;
+  send: (apiKey: string, body: string) => Promise<unknown>;
+}
+
+const defaultAiDeps: AiDeps = {
+  clock: defaultDeps.clock,
+  send: (apiKey, body) => sendCategorizeRequest(apiKey, body),
+};
+
+export interface AiResult {
+  /** Transactions AI put in a sub-category. */
+  categorized: number;
+  /** Transactions left uncategorized because AI was unsure. */
+  unsure: number;
+}
+
+export async function countUncategorized(db: MonarchyDb, householdId: Id): Promise<number> {
+  return (await listTransactions(db, householdId)).filter((t) => t.subcategoryId === null).length;
+}
+
+/** Your own picks and your rules', newest first: AI's own picks never teach it. */
+function pastPicks(transactions: readonly Transaction[]): PastPick[] {
+  const seen = new Set<string>();
+  const picks: PastPick[] = [];
+  const filed = transactions
+    .filter(
+      (t) =>
+        t.subcategoryId !== null && (t.categorySource === 'user' || t.categorySource === 'rule'),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.date.localeCompare(a.date));
+  for (const t of filed) {
+    const key = merchantKey(t.merchant);
+    if (t.subcategoryId === null || seen.has(key)) continue;
+    seen.add(key);
+    picks.push({ merchant: t.merchant, subcategoryId: t.subcategoryId });
+  }
+  return picks;
+}
+
+/**
+ * Categorize every uncategorized transaction with AI. Each merchant is asked about
+ * once: answers (including "unsure") are saved, and later transactions reuse them.
+ * Never touches a transaction you or a rule categorized.
+ */
+export async function categorizeWithAi(
+  db: MonarchyDb,
+  householdId: Id,
+  deps: AiDeps = defaultAiDeps,
+): Promise<AiResult> {
+  const apiKey = await readApiKey(db, householdId);
+  if (apiKey === null) throw new SettingsError('Add an API key first.');
+
+  const [transactions, tree, saved] = await Promise.all([
+    listTransactions(db, householdId),
+    listCategoryTree(db, householdId),
+    db.getAll('aiAnswers', IDBKeyRange.bound([householdId, ''], [householdId, '￿'])),
+  ]);
+  const answered = new Set(saved.map((a) => a.merchantKey));
+
+  // Each merchant not asked about yet, once, with the first bank category seen for it.
+  const toAsk = new Map<string, MerchantToCategorize>();
+  const oldestFirst = [...transactions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const t of oldestFirst) {
+    if (t.subcategoryId !== null) continue;
+    const key = merchantKey(t.merchant);
+    if (!answered.has(key) && !toAsk.has(key)) {
+      toAsk.set(key, { merchant: t.merchant, bankCategory: t.bankCategory });
+    }
+  }
+
+  if (toAsk.size > 0) {
+    const options: SubcategoryOption[] = tree
+      .filter(({ category }) => !category.archived)
+      .flatMap(({ category, subcategories }) =>
+        subcategories
+          .filter((s) => !s.archived)
+          .map((s) => ({ id: s.id, key: s.key, name: s.name, categoryName: category.name })),
+      );
+    const examples = pastPicks(transactions);
+    const keys = [...toAsk.keys()];
+    for (let start = 0; start < keys.length; start += MAX_MERCHANTS_PER_REQUEST) {
+      const batch = keys.slice(start, start + MAX_MERCHANTS_PER_REQUEST);
+      const merchants = batch.map((key) => toAsk.get(key)).filter((m) => m !== undefined);
+      const request = buildCategorizeRequest({ merchants, examples, options });
+      const reply = await deps.send(apiKey, request.body);
+      const answers = readAnswers(reply, request.codes, merchants.length);
+      const answeredAt = deps.clock.now().toISOString();
+      await saveAnswers(
+        db,
+        [...answers].flatMap(([i, subcategoryId]) => {
+          const key = batch[i];
+          return key === undefined
+            ? []
+            : [{ householdId, merchantKey: key, subcategoryId, answeredAt }];
+        }),
+      );
+    }
+  }
+  return applyAnswers(db, householdId);
+}
+
+async function saveAnswers(db: MonarchyDb, answers: AiAnswer[]): Promise<void> {
+  const tx = db.transaction('aiAnswers', 'readwrite');
+  try {
+    await Promise.all(answers.map((a) => tx.store.put(a)));
+    await tx.done;
+  } catch (error) {
+    abortQuietly(tx);
+    throw error;
+  }
+}
+
+/** Puts each uncategorized transaction where AI answered for its merchant. */
+async function applyAnswers(db: MonarchyDb, householdId: Id): Promise<AiResult> {
+  const tx = db.transaction(['transactions', 'aiAnswers', 'subcategories'], 'readwrite');
+  try {
+    const [transactions, answers, subcategories] = await Promise.all([
+      tx
+        .objectStore('transactions')
+        .index('householdId_date')
+        .getAll(IDBKeyRange.bound([householdId, ''], [householdId, '￿'])),
+      tx.objectStore('aiAnswers').getAll(IDBKeyRange.bound([householdId, ''], [householdId, '￿'])),
+      tx.objectStore('subcategories').index('householdId').getAll(householdId),
+    ]);
+    const usable = new Set(subcategories.filter((s) => !s.archived).map((s) => s.id));
+    const byMerchant = new Map(answers.map((a) => [a.merchantKey, a.subcategoryId]));
+    const result: AiResult = { categorized: 0, unsure: 0 };
+    const writes: Promise<unknown>[] = [];
+    for (const t of transactions) {
+      if (t.subcategoryId !== null) continue;
+      const answer = byMerchant.get(merchantKey(t.merchant));
+      if (answer === undefined) continue;
+      if (answer === null || !usable.has(answer)) {
+        result.unsure++;
+        continue;
+      }
+      result.categorized++;
+      writes.push(
+        tx.objectStore('transactions').put({ ...t, subcategoryId: answer, categorySource: 'llm' }),
+      );
+    }
+    await Promise.all(writes);
+    await tx.done;
+    return result;
+  } catch (error) {
+    abortQuietly(tx);
+    throw error;
+  }
+}

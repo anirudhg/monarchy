@@ -60,3 +60,8 @@ export async function setAiEnabled(db: MonarchyDb, householdId: Id, on: boolean)
     return { ...s, aiEnabled: on };
   });
 }
+
+/** The key itself, for the AI request only (storage/ai.ts). Never pass it to the screen. */
+export async function readApiKey(db: MonarchyDb, householdId: Id): Promise<string | null> {
+  return (await db.get('settings', householdId))?.apiKey ?? null;
+}

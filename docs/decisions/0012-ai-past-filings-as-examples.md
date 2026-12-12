@@ -1,7 +1,7 @@
 # 0012. AI may also see past filings as examples
 
 **Status:** Accepted (2026-12-11), product decision by the user. Amends 0008 (what may be sent).
-Implementation is planned for milestone 3.
+Implemented in v0.11 (Dec 2026).
 
 ## Context
 

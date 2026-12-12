@@ -62,6 +62,7 @@ describe('openMonarchyDb', () => {
     expect([...db.objectStoreNames].sort()).toEqual(
       [
         'accounts',
+        'aiAnswers',
         'categories',
         'households',
         'imports',

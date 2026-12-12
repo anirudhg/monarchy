@@ -46,6 +46,17 @@ export interface MonarchySchema extends DBSchema {
   rules: { key: Id; value: Rule; indexes: { householdId: Id } };
   usage: { key: [Id, UsageEvent]; value: UsageCount };
   settings: { key: Id; value: Settings };
+  aiAnswers: { key: [Id, string]; value: AiAnswer };
+}
+
+/** AI's answer for one merchant, so each merchant is asked once (decision 0008). */
+export interface AiAnswer {
+  householdId: Id;
+  /** See ai/categorize.ts merchantKey. */
+  merchantKey: string;
+  /** null when AI was unsure. */
+  subcategoryId: Id | null;
+  answeredAt: string;
 }
 
 /** One on-device usage counter (see domain/usage.ts). */
@@ -139,6 +150,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   // v8: per-household settings (AI on/off, API key).
   (db) => {
     db.createObjectStore('settings', { keyPath: 'householdId' });
+  },
+
+  // v9: AI's answer per merchant, including "unsure", so each merchant is asked once.
+  (db) => {
+    db.createObjectStore('aiAnswers', { keyPath: ['householdId', 'merchantKey'] });
   },
 ];
 
