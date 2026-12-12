@@ -17,11 +17,14 @@ only this to the Anthropic API (`https://api.anthropic.com`), all from one modul
 
 - **Sent:** each new merchant name, with the bank's category for it; up to about 50 of your
   categorized merchants with their sub-categories, as examples; the category list with its definitions.
+- **Only when you start an accuracy check in Settings:** up to 200 merchants you've already
+  categorized, with the bank's category for each (not your answer: that's what's being checked).
 - **Never sent:** amounts, dates, raw bank descriptions, accounts, notes, or anything else.
 
 This is the one list. Adding anything to it needs a decision record and sign-off first
-(decisions [0008](docs/decisions/0008-ai-categorization-privacy-exception.md) and
-[0012](docs/decisions/0012-ai-past-filings-as-examples.md)).
+(decisions [0008](docs/decisions/0008-ai-categorization-privacy-exception.md),
+[0012](docs/decisions/0012-ai-past-filings-as-examples.md) and
+[0014](docs/decisions/0014-ai-accuracy-check.md)).
 
 Live app: https://anirudhg.github.io/monarchy/
 
