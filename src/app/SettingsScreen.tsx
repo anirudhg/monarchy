@@ -1,23 +1,21 @@
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import type { Household } from '../domain/model';
+import { checkApiKey } from '../domain/settings';
 import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
-import {
-  getSettingsSummary,
-  removeApiKey,
-  saveAiSetupStep,
-  saveApiKey,
-  setAiEnabled,
-  SettingsError,
-} from '../storage/settings';
+import { getSettingsSummary, removeApiKey, saveApiKey, SettingsError } from '../storage/settings';
 import { listUsage } from '../storage/usage';
-import { AiSetup, type KeyClipboard } from './AiSetup';
 import { useAsync } from './useAsync';
 
+export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
+
+const CONSOLE = 'https://platform.claude.com';
+
 /**
- * AI on/off, the API key (added through the "Set up AI" walkthrough) and on-device
- * usage counts. The key never reaches this screen once saved: only its last 4
- * characters (decision 0008).
+ * The Claude API key and on-device usage counts. Getting a key takes two trips to
+ * the Claude Console, one thing each, with every step on this page so it's still
+ * in view when you come back. Once saved, the key is only ever shown by its last
+ * 4 characters (decision 0008).
  */
 export function SettingsScreen({
   db,
@@ -29,6 +27,7 @@ export function SettingsScreen({
   clipboard?: KeyClipboard;
 }) {
   const [version, setVersion] = useState(0);
+  const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const data = useAsync(
@@ -56,20 +55,32 @@ export function SettingsScreen({
     }
   }
 
-  const goTo = (step: number | null) => run(() => saveAiSetupStep(db, household.id, step));
+  function pasteKey() {
+    void run(async () => {
+      let text: string;
+      try {
+        text = await clipboard.readText();
+      } catch {
+        throw new SettingsError('Couldn’t read the clipboard. Use “Or type it” instead.');
+      }
+      const checked = checkApiKey(text);
+      if (!checked.ok) {
+        throw new SettingsError(
+          text.trim() ? checked.message : 'Nothing copied yet. Copy the key in the Console first.',
+        );
+      }
+      // Don't leave the key on the clipboard. Best effort: not every browser allows it.
+      await clipboard.writeText('').catch(() => undefined);
+      await saveApiKey(db, household.id, checked.key);
+    });
+  }
 
-  if (data.status === 'ready' && data.value.settings.setupStep !== null) {
-    return (
-      <AiSetup
-        step={data.value.settings.setupStep}
-        busy={busy}
-        error={error}
-        run={run}
-        goTo={goTo}
-        saveKey={(key) => saveApiKey(db, household.id, key)}
-        clipboard={clipboard}
-      />
-    );
+  function submitTyped(event: SyntheticEvent) {
+    event.preventDefault();
+    void run(async () => {
+      await saveApiKey(db, household.id, typed);
+      setTyped('');
+    });
   }
 
   return (
@@ -80,48 +91,87 @@ export function SettingsScreen({
       )}
       {data.status === 'ready' && (
         <>
-          <h2 className="section-title">AI categorizing</h2>
+          <h2 className="section-title">AI categories</h2>
           <p className="muted small">
-            Off unless you turn it on. Only what the README’s “What AI sees” lists is sent, using
-            your own Anthropic API key.
+            Claude suggests a category for each new merchant. Only merchant names and categories are
+            sent, never amounts or dates. About 1¢ to $1 per import, paid to Anthropic.
           </p>
-          <label className="toggle">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={data.value.settings.aiEnabled}
-              disabled={busy || data.value.settings.keyHint === null}
-              onChange={(e) => {
-                const on = e.target.checked;
-                void run(() => setAiEnabled(db, household.id, on));
-              }}
-            />
-            <span>Categorize with AI</span>
-          </label>
 
           {data.value.settings.keyHint === null ? (
-            <>
-              <p className="muted small">
-                Takes about 5 minutes. You’ll need a card for $5 of credit.
-              </p>
-              <button type="button" disabled={busy} onClick={() => void goTo(0)}>
-                Set up AI
-              </button>
-            </>
+            <ol className="steps" aria-label="Get a key">
+              <li>
+                <strong>Buy $5 of credit</strong>
+                <span className="muted small">
+                  Sign in or sign up (it’s separate from the Claude app). Leave auto-reload off, so
+                  $5 is the most it can spend.
+                </span>
+                <a
+                  className="button"
+                  href={`${CONSOLE}/settings/billing`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Billing ↗
+                </a>
+              </li>
+              <li>
+                <strong>Create a key and copy it</strong>
+                <span className="muted small">Name it Monarchy. It’s shown only once.</span>
+                <a
+                  className="button"
+                  href={`${CONSOLE}/keys/api-keys`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open API keys ↗
+                </a>
+              </li>
+              <li>
+                <strong>Paste it here</strong>
+                <span className="muted small">Stored only on this phone.</span>
+                <button type="button" disabled={busy} onClick={pasteKey}>
+                  Paste key
+                </button>
+                <details>
+                  <summary>Or type it</summary>
+                  <form onSubmit={submitTyped}>
+                    <label className="field">
+                      <span className="muted small">Key</span>
+                      <input
+                        type="password"
+                        value={typed}
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        onChange={(e) => {
+                          setTyped(e.target.value);
+                        }}
+                      />
+                    </label>
+                    <button type="submit" className="secondary" disabled={busy}>
+                      Save key
+                    </button>
+                  </form>
+                </details>
+              </li>
+            </ol>
           ) : (
-            <div className="key-row">
-              <span>Key ending {data.value.settings.keyHint}</span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => {
-                  void run(() => removeApiKey(db, household.id));
-                }}
-              >
-                Remove key
-              </button>
-            </div>
+            <>
+              <div className="key-row">
+                <span>Claude key {data.value.settings.keyHint}</span>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void run(() => removeApiKey(db, household.id));
+                  }}
+                >
+                  Remove key
+                </button>
+              </div>
+              <p className="muted small">Suggestions arrive in the next update.</p>
+            </>
           )}
           {error && (
             <p className="form-error" role="alert">

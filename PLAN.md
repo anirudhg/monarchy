@@ -60,14 +60,13 @@ Spec: see `docs/requirements.md`.
       version's matches moved with it or no longer matched. Counts only, no merchants or amounts.
       Stored in IndexedDB, never sent anywhere. Shown in Settings.
 - [x] Category editing in the Transactions list (tap a transaction)
-- [x] Settings tab: AI on/off (needs a key) and the API key (stored per household, shown only as its
+- [x] Settings tab: the API key (stored per household, shown only as its
       last 4 characters, removing it turns AI off), plus the usage counts.
-- [x] "Set up AI" walkthrough from Settings: one step per screen (Console account, credit, an
-      optional Monarchy workspace with a $5 monthly limit, create the key, paste it), each linking
-      to the right Console page. "Paste key" reads the clipboard and then clears it. The step is
-      saved for 30 minutes, so coming back from Safari reopens it there. Check the Console steps and
-      links on the phone; they can drift.
-- [ ] With the AI step: turning AI on asks, with a count, whether to apply it to past transactions
+- [x] Getting a key, on the Settings page itself: three numbered steps (buy $5 of credit with
+      auto-reload off, which also caps spending; create a key and copy it; Paste key). Each Console
+      link does one thing, and the steps stay in view when the in-app browser closes. "Paste key"
+      reads the clipboard and then clears it. The AI switch returns with the AI step.
+- [ ] With the AI step: an AI on/off switch in Settings (needs a key; stored already). Turning it on asks, with a count, whether to apply it to past transactions
       too: all of them (except ones you or a rule categorized) or only uncategorized.
 - [ ] AI proposal step with every safeguard in decisions 0008 and 0012 (CSP change, Trusted Types,
       up to about 50 of your past picks as examples). What's sent is listed once, in the README.

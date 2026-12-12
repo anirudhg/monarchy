@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -11,84 +11,76 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
 
-async function openSetup(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Settings' }));
-  await user.click(await screen.findByRole('button', { name: 'Set up AI' }));
-}
-
 beforeEach(() => {
   // Each test starts with an empty phone.
   globalThis.indexedDB = new IDBFactory();
 });
 
-describe('AI setup walkthrough', () => {
-  it('walks through getting a key, pastes it, and then AI can be turned on', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    const ai = await screen.findByRole('switch', { name: 'Categorize with AI' });
-    expect(ai).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Set up AI' }));
+async function openSettings() {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Settings' }));
+  await screen.findByRole('heading', { name: 'AI categories' });
+  return user;
+}
 
-    expect(await screen.findByText('Step 1 of 5')).toBeVisible();
-    expect(screen.getByRole('link', { name: /Open the Claude Console/ })).toHaveAttribute(
+describe('Settings: adding a Claude key', () => {
+  it('lists every step on one page, each opening one Console page', async () => {
+    await openSettings();
+    const steps = within(screen.getByRole('list', { name: 'Get a key' }));
+    expect(steps.getAllByRole('listitem')).toHaveLength(3);
+    expect(steps.getByRole('link', { name: /Open Billing/ })).toHaveAttribute(
       'href',
-      'https://platform.claude.com/',
+      'https://platform.claude.com/settings/billing',
     );
-    for (const step of [2, 3, 4, 5]) {
-      await user.click(screen.getByRole('button', { name: 'Next' }));
-      expect(await screen.findByText(`Step ${String(step)} of 5`)).toBeVisible();
-    }
-
-    // Paste from the clipboard in one tap; the clipboard is cleared afterwards.
-    await navigator.clipboard.writeText(`${KEY}\n`);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
-    expect(await screen.findByText('Key ending ••••WXYZ')).toBeVisible();
-    // (The test clipboard reports an emptied clipboard as an error.)
-    expect(await navigator.clipboard.readText().catch(() => '')).toBe('');
-    expect(document.body.textContent).not.toContain('sk-ant');
-
-    await user.click(screen.getByRole('switch', { name: 'Categorize with AI' }));
-    await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Categorize with AI' })).toBeChecked();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Remove key' }));
-    expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Categorize with AI' })).not.toBeChecked();
+    expect(steps.getByRole('link', { name: /Open API keys/ })).toHaveAttribute(
+      'href',
+      'https://platform.claude.com/keys/api-keys',
+    );
+    // No switch that does nothing yet.
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('refuses something that isn’t a key, without repeating it', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await openSetup(user);
-    for (let i = 0; i < 4; i++)
-      await user.click(await screen.findByRole('button', { name: 'Next' }));
-    await user.type(screen.getByLabelText('Or type it here'), 'hello there');
+  it('pastes the key in one tap, clears the clipboard, and can remove it', async () => {
+    const user = await openSettings();
+    await navigator.clipboard.writeText(`${KEY}\n`);
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+
+    expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Get a key' })).toBeNull();
+    // (The test clipboard reports an emptied clipboard as an error.)
+    expect(await navigator.clipboard.readText().catch(() => '')).toBe('');
+    expect(document.body.textContent).not.toContain('sk-ant-api');
+
+    await user.click(screen.getByRole('button', { name: 'Remove key' }));
+    expect(await screen.findByRole('button', { name: 'Paste key' })).toBeVisible();
+  });
+
+  it('says so when nothing is copied yet', async () => {
+    const user = await openSettings();
+    await navigator.clipboard.writeText('  ');
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing copied yet');
+  });
+
+  it('takes a typed key too, and refuses something else without repeating it', async () => {
+    const user = await openSettings();
+    await user.click(screen.getByText('Or type it'));
+    await user.type(screen.getByLabelText('Key'), 'hello there');
     await user.click(screen.getByRole('button', { name: 'Save key' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/doesn’t look like an Anthropic/);
     expect(alert).not.toHaveTextContent('hello there');
-  });
 
-  it('comes back to the same step after the app reopens', async () => {
-    const user = userEvent.setup();
-    const first = render(<App />);
-    await openSetup(user);
-    await user.click(await screen.findByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Step 3 of 5')).toBeVisible();
-    first.unmount();
-
-    render(<App />);
-    expect(await screen.findByText('Step 3 of 5')).toBeVisible();
+    await user.clear(screen.getByLabelText('Key'));
+    await user.type(screen.getByLabelText('Key'), KEY);
+    await user.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
   });
 
   it('shows the on-device usage counts', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByText('Usage counts'));
+    const user = await openSettings();
+    await user.click(screen.getByText('Usage counts'));
     expect(screen.getByText('Rules created').nextElementSibling?.textContent).toBe('0');
   });
 });

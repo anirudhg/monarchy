@@ -135,8 +135,6 @@ export interface Settings {
   householdId: Id;
   aiEnabled: boolean;
   apiKey: string | null;
-  /** Where the "Set up AI" walkthrough was left, so it reopens there. Absent in older records. */
-  aiSetup?: { step: number; at: string } | null;
 }
 
 export interface Import {
