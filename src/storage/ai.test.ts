@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CategorySource, Transaction } from '../domain/model';
 import { minor } from '../domain/money';
-import { categorizeWithAi, countUncategorized } from './ai';
+import { categorizeWithAi, countAskable, countUncategorized } from './ai';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import type { MonarchyDb } from './schema';
@@ -175,6 +175,23 @@ describe('categorizeWithAi', () => {
       { done: 3, total: 3 },
       { done: 3, total: 3 },
     ]);
+  });
+
+  it('counts the uncategorized transactions AI hasn’t tried yet', async () => {
+    const { db, household, sub, add } = await setup();
+    await add('t1', 'Costco');
+    await add('t2', 'Zelle');
+    await add('t3', 'Safeway', { subcategoryId: sub('groceries'), source: 'user' });
+    expect(await countAskable(db, household.id)).toBe(2);
+    // Zelle comes back unsure: still uncategorized, but AI has tried it.
+    await categorizeWithAi(db, household.id, noProgress, {
+      ...deps,
+      send: fakeClaude({ Costco: 'groceries' }).send,
+    });
+    expect(await countUncategorized(db, household.id)).toBe(1);
+    expect(await countAskable(db, household.id)).toBe(0);
+    await add('t4', 'Etsy');
+    expect(await countAskable(db, household.id)).toBe(1);
   });
 
   it('needs a key', async () => {

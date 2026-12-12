@@ -12,6 +12,8 @@ export class SettingsError extends Error {
 export interface SettingsSummary {
   aiEnabled: boolean;
   keyHint: string | null;
+  /** The AI offer after an import was answered, so it isn't shown again. */
+  aiOffered: boolean;
 }
 
 const defaults = (householdId: Id): Settings => ({ householdId, aiEnabled: false, apiKey: null });
@@ -40,6 +42,7 @@ export async function getSettingsSummary(
   return {
     aiEnabled: settings.aiEnabled,
     keyHint: settings.apiKey === null ? null : keyHint(settings.apiKey),
+    aiOffered: settings.aiOffered ?? false,
   };
 }
 
@@ -52,6 +55,11 @@ export async function saveApiKey(db: MonarchyDb, householdId: Id, input: string)
 /** Deletes the key, and turns AI off with it. */
 export async function removeApiKey(db: MonarchyDb, householdId: Id): Promise<void> {
   await update(db, householdId, (s) => ({ ...s, apiKey: null, aiEnabled: false }));
+}
+
+/** The AI offer after an import was answered (either way): don't show it again. */
+export async function markAiOffered(db: MonarchyDb, householdId: Id): Promise<void> {
+  await update(db, householdId, (s) => ({ ...s, aiOffered: true }));
 }
 
 export async function setAiEnabled(db: MonarchyDb, householdId: Id, on: boolean): Promise<void> {

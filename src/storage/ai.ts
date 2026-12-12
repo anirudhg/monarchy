@@ -43,6 +43,18 @@ export async function countUncategorized(db: MonarchyDb, householdId: Id): Promi
   return (await listTransactions(db, householdId)).filter((t) => t.subcategoryId === null).length;
 }
 
+/** Uncategorized transactions whose merchant AI hasn't been asked about yet. */
+export async function countAskable(db: MonarchyDb, householdId: Id): Promise<number> {
+  const [transactions, answers] = await Promise.all([
+    listTransactions(db, householdId),
+    db.getAll('aiAnswers', IDBKeyRange.bound([householdId, ''], [householdId, '\uffff'])),
+  ]);
+  const answered = new Set(answers.map((a) => a.merchantKey));
+  return transactions.filter(
+    (t) => t.subcategoryId === null && !answered.has(merchantKey(t.merchant)),
+  ).length;
+}
+
 /** Your own picks and your rules', newest first: AI's own picks never teach it. */
 function pastPicks(transactions: readonly Transaction[]): PastPick[] {
   const seen = new Set<string>();

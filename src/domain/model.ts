@@ -135,6 +135,8 @@ export interface Settings {
   householdId: Id;
   aiEnabled: boolean;
   apiKey: string | null;
+  /** Whether the AI offer after an import was answered. Absent in older records (not yet). */
+  aiOffered?: boolean;
 }
 
 export interface Import {
