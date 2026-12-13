@@ -20,14 +20,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// A finger moving across `element` through these points, then lifting.
+// A finger moving across `element` through these points, then lifting. Says, for each move,
+// whether the page was left to scroll.
 const swipe = (element: Element, points: readonly [number, number][]) => {
   const [first, ...rest] = points;
-  if (!first) return;
+  if (!first) return [];
   fireEvent.touchStart(element, { touches: [{ clientX: first[0], clientY: first[1] }] });
-  for (const [clientX, clientY] of rest)
-    fireEvent.touchMove(element, { touches: [{ clientX, clientY }] });
+  const scrolled = rest.map(([clientX, clientY]) =>
+    fireEvent.touchMove(element, { touches: [{ clientX, clientY }] }),
+  );
   fireEvent.touchEnd(element, { touches: [] });
+  return scrolled;
 };
 
 // Each row's name, amount and share, leaving out rows opened under it.
@@ -232,17 +235,22 @@ describe('cash flow', () => {
     // Scrolling down the page stays on it; swiping right goes back, to the report with the
     // split and the tapped box as they were.
     const page = screen.getByRole('heading', { name: 'Transactions' });
-    swipe(page, [
-      [100, 300],
-      [104, 200],
-      [110, 100],
-    ]);
+    expect(
+      swipe(page, [
+        [100, 300],
+        [104, 200],
+        [110, 100],
+      ]),
+    ).toEqual([true, true]);
     expect(screen.getByRole('button', { name: 'Back to Reports' })).toBeVisible();
-    swipe(page, [
-      [20, 300],
-      [60, 305],
-      [700, 310],
-    ]);
+    // A sideways swipe doesn't scroll the page up or down as it goes.
+    expect(
+      swipe(page, [
+        [20, 300],
+        [60, 305],
+        [700, 340],
+      ]),
+    ).toEqual([false, false]);
     expect(
       await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
     ).toHaveAttribute('aria-pressed', 'true');

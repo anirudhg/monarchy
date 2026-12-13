@@ -173,9 +173,8 @@ export function App() {
               className="page-layer"
               ref={(element) => {
                 layers.current[index] = element;
-                if (index === pages.length - 1) swipe.ref.current = element;
+                if (index === pages.length - 1) swipe.attach(element);
               }}
-              {...(index === pages.length - 1 && swipe.handlers)}
             >
               {page.kind === 'aiSetup' && (
                 <AiSetupScreen

@@ -1,5 +1,5 @@
-import { useRef, type TouchEvent } from 'react';
-import { letsGoBack, swipeIntent, type SwipeIntent } from './swipeBack';
+import { useLayoutEffect, useState } from 'react';
+import { claimsTouch, letsGoBack, startsSliding } from './swipeBack';
 
 /** How long the page takes to finish sliding when you let go, in milliseconds. */
 const SETTLE_MS = 200;
@@ -13,7 +13,10 @@ export interface Underneath {
 interface Gesture {
   x0: number;
   y0: number;
-  intent: SwipeIntent;
+  /** Whether the app took the touch (null until the finger first moves). */
+  claimed: boolean | null;
+  /** Whether the page has started following the finger. */
+  sliding: boolean;
   dx: number;
   lastX: number;
   lastTime: number;
@@ -26,26 +29,46 @@ const OWN_GESTURES = 'input, textarea, select, [role="dialog"]';
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+interface Callbacks {
+  onBack: () => void;
+  underneath: () => Underneath | null;
+  reducedMotion: () => boolean;
+}
+
 /**
  * Swipe right to go back, as on iOS: the page follows the finger, with the screen underneath
  * showing; letting go past a third of the width, or flicking, goes back, and otherwise it
- * slides back. Spread the returned handlers on the page and give it `ref`. Styles are set
- * straight on the elements while dragging, so the app doesn't re-render on every move.
+ * slides back. Call `attach` with the page's element. Listeners are native, not React's, so a
+ * claimed touch can stop the page scrolling (React's touch listeners are passive), and styles
+ * are set straight on the elements, so the app doesn't re-render on every move.
  */
 export function useSwipeBack(
   onBack: () => void,
   underneath: () => Underneath | null,
   reducedMotion: () => boolean = prefersReducedMotion,
 ) {
-  const ref = useRef<HTMLDivElement>(null);
-  const gesture = useRef<Gesture | null>(null);
-  const moving = () => !reducedMotion();
+  const [controller] = useState(() => swipeBack({ onBack, underneath, reducedMotion }));
+  // The latest callbacks, for listeners added on an earlier render.
+  useLayoutEffect(() => {
+    controller.update({ onBack, underneath, reducedMotion });
+  });
+  return controller;
+}
+
+/** The gesture itself, outside React. */
+function swipeBack(initial: Callbacks) {
+  let callbacks = initial;
+  const current = () => callbacks;
+  let page: HTMLElement | null = null;
+  let gesture: Gesture | null = null;
+
+  const moving = () => !current().reducedMotion();
 
   const paint = (g: Gesture, dx: number) => {
-    const page = ref.current;
-    if (!page || !moving()) return;
+    const element = page;
+    if (!element || !moving()) return;
     const progress = Math.min(dx / window.innerWidth, 1);
-    page.style.transform = `translateX(${String(dx)}px)`;
+    element.style.transform = `translateX(${String(dx)}px)`;
     if (g.under) {
       // The screen underneath slides in a little behind, and brightens.
       g.under.element.style.transform = `translateX(${String((progress - 1) * 30)}%)`;
@@ -54,13 +77,13 @@ export function useSwipeBack(
   };
 
   const begin = (g: Gesture) => {
-    const page = ref.current;
-    if (!page || !moving()) return;
-    page.classList.add('swiping');
-    const under = underneath();
+    const element = page;
+    if (!element || !moving()) return;
+    element.classList.add('swiping');
+    const under = current().underneath();
     if (!under) return;
     // Show it where it will be once back: fixed behind the page, scrolled as it was left.
-    const box = page.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
     const style = under.element.style;
     under.element.hidden = false;
     under.element.classList.add('swipe-under');
@@ -71,17 +94,17 @@ export function useSwipeBack(
   };
 
   const reset = (g: Gesture) => {
-    const page = ref.current;
-    if (page) {
-      page.classList.remove('swiping', 'settling');
-      page.style.transform = '';
+    const element = page;
+    if (element) {
+      element.classList.remove('swiping', 'settling');
+      element.style.transform = '';
     }
     if (g.under) {
-      const el = g.under.element;
-      el.hidden = true;
-      el.classList.remove('swipe-under', 'settling');
+      const under = g.under.element;
+      under.hidden = true;
+      under.classList.remove('swipe-under', 'settling');
       for (const property of ['top', 'left', 'width', 'transform', 'opacity'] as const)
-        el.style[property] = '';
+        under.style[property] = '';
     }
   };
 
@@ -90,69 +113,95 @@ export function useSwipeBack(
       then();
       return;
     }
-    ref.current?.classList.add('settling');
+    page?.classList.add('settling');
     g.under?.element.classList.add('settling');
     paint(g, to);
     window.setTimeout(then, SETTLE_MS);
   };
 
-  const onTouchStart = (event: TouchEvent) => {
-    const touch = event.touches[0];
-    const target = event.target instanceof Element ? event.target : null;
-    gesture.current =
-      event.touches.length === 1 && touch && !target?.closest(OWN_GESTURES)
-        ? {
-            x0: touch.clientX,
-            y0: touch.clientY,
-            intent: 'undecided',
-            dx: 0,
-            lastX: touch.clientX,
-            lastTime: event.timeStamp,
-            velocity: 0,
-            under: null,
-          }
-        : null;
+  const on = {
+    start: (event: TouchEvent) => {
+      const touch = event.touches[0];
+      const target = event.target instanceof Element ? event.target : null;
+      gesture =
+        event.touches.length === 1 && touch && !target?.closest(OWN_GESTURES)
+          ? {
+              x0: touch.clientX,
+              y0: touch.clientY,
+              claimed: null,
+              sliding: false,
+              dx: 0,
+              lastX: touch.clientX,
+              lastTime: event.timeStamp,
+              velocity: 0,
+              under: null,
+            }
+          : null;
+    },
+    move: (event: TouchEvent) => {
+      const g = gesture;
+      const touch = event.touches[0];
+      if (!g || !touch) return;
+      const dx = touch.clientX - g.x0;
+      const dy = touch.clientY - g.y0;
+      if (g.claimed === null) {
+        if (dx === 0 && dy === 0) return;
+        g.claimed = claimsTouch(dx, dy);
+      }
+      if (!g.claimed) return;
+      // Taken: the page doesn't scroll for the rest of this touch.
+      if (event.cancelable) event.preventDefault();
+      if (!g.sliding) {
+        if (!startsSliding(dx, dy)) return;
+        g.sliding = true;
+        begin(g);
+      }
+      const elapsed = event.timeStamp - g.lastTime;
+      if (elapsed > 0) g.velocity = (touch.clientX - g.lastX) / elapsed;
+      g.lastX = touch.clientX;
+      g.lastTime = event.timeStamp;
+      g.dx = Math.max(dx, 0);
+      paint(g, g.dx);
+    },
+    end: () => {
+      const g = gesture;
+      gesture = null;
+      if (!g?.sliding) return;
+      if (letsGoBack(g.dx, g.velocity, window.innerWidth)) {
+        settle(g, window.innerWidth, () => {
+          reset(g);
+          current().onBack();
+        });
+      } else {
+        settle(g, 0, () => {
+          reset(g);
+        });
+      }
+    },
+    cancel: () => {
+      const g = gesture;
+      gesture = null;
+      if (g) reset(g);
+    },
   };
 
-  const onTouchMove = (event: TouchEvent) => {
-    const g = gesture.current;
-    const touch = event.touches[0];
-    if (!g || !touch || g.intent === 'other') return;
-    const dx = touch.clientX - g.x0;
-    if (g.intent === 'undecided') {
-      g.intent = swipeIntent(dx, touch.clientY - g.y0);
-      if (g.intent !== 'back') return;
-      begin(g);
-    }
-    const elapsed = event.timeStamp - g.lastTime;
-    if (elapsed > 0) g.velocity = (touch.clientX - g.lastX) / elapsed;
-    g.lastX = touch.clientX;
-    g.lastTime = event.timeStamp;
-    g.dx = Math.max(dx, 0);
-    paint(g, g.dx);
+  /** Listens on `element`, the page on top, instead of whatever it listened on before. */
+  const attach = (element: HTMLElement | null) => {
+    if (element === page) return;
+    page?.removeEventListener('touchstart', on.start);
+    page?.removeEventListener('touchmove', on.move);
+    page?.removeEventListener('touchend', on.end);
+    page?.removeEventListener('touchcancel', on.cancel);
+    page = element;
+    element?.addEventListener('touchstart', on.start, { passive: true });
+    element?.addEventListener('touchmove', on.move, { passive: false });
+    element?.addEventListener('touchend', on.end);
+    element?.addEventListener('touchcancel', on.cancel);
   };
 
-  const onTouchEnd = () => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (g?.intent !== 'back') return;
-    if (letsGoBack(g.dx, g.velocity, window.innerWidth)) {
-      settle(g, window.innerWidth, () => {
-        reset(g);
-        onBack();
-      });
-    } else {
-      settle(g, 0, () => {
-        reset(g);
-      });
-    }
+  const update = (next: Callbacks) => {
+    callbacks = next;
   };
 
-  const onTouchCancel = () => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (g) reset(g);
-  };
-
-  return { ref, handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } };
+  return { attach, update };
 }

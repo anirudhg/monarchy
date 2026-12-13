@@ -22,8 +22,11 @@ The first report is spending by category. It has to decide what counts as spendi
   allows, not only the edge). iOS gives home-screen web apps no swipe-back (WebKit bug
   152687), so the app has its own: the page follows the finger with the screen underneath
   showing as it was left; letting go past a third of the width, or flicking right, goes back,
-  and otherwise it slides back. Only clearly sideways moves count, so scrolling is untouched;
-  touches on sheets, text boxes and menus are theirs. With Reduce Motion on nothing slides.
+  and otherwise it slides back. The finger's first move decides: more sideways to the right
+  than up or down, and the touch is the swipe's, and the page doesn't scroll for the rest of
+  it (iOS commits to scrolling on that first move, and React's touch listeners can't stop it,
+  so the listeners are native); anything else scrolls as usual. Touches on sheets, text boxes
+  and menus are theirs. With Reduce Motion on nothing slides.
 - **Spending by category is a ranked list with a thin bar per row,** largest first, in one
   color. Spending is usually dominated by a few categories, which squeezes a donut's small
   slices; bars on one baseline compare more exactly, fit long names and scroll on a phone.

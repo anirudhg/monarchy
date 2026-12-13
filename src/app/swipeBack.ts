@@ -8,13 +8,18 @@ const SLOP = 10;
 /** A flick, in pixels per millisecond. */
 const FLICK = 0.5;
 
-export type SwipeIntent = 'undecided' | 'back' | 'other';
+/**
+ * Whether the app takes a touch, from the finger's first move (dx, dy): mostly sideways and
+ * to the right. iOS commits to scrolling on that first move, so this can't wait; a touch the
+ * app takes doesn't scroll, and one it leaves scrolls as usual.
+ */
+export function claimsTouch(dx: number, dy: number): boolean {
+  return dx > 0 && dx > Math.abs(dy);
+}
 
-/** After the finger has moved (dx, dy) from where it started. */
-export function swipeIntent(dx: number, dy: number): SwipeIntent {
-  if (Math.hypot(dx, dy) < SLOP) return 'undecided';
-  // Mostly sideways and to the right; anything else is scrolling, left alone.
-  return dx > 0 && dx > Math.abs(dy) * 1.5 ? 'back' : 'other';
+/** Whether a claimed touch has moved far enough, (dx, dy), for the page to start sliding. */
+export function startsSliding(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) >= SLOP;
 }
 
 /**

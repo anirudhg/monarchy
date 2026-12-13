@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { letsGoBack, swipeIntent } from './swipeBack';
+import { claimsTouch, letsGoBack, startsSliding } from './swipeBack';
 
-describe('swipeIntent', () => {
-  it('waits until the finger has moved a little', () => {
-    expect(swipeIntent(4, 3)).toBe('undecided');
+describe('claimsTouch', () => {
+  // Decided on the finger's first move, because iOS commits to scrolling then.
+  it('claims a touch whose first move is more sideways to the right than up or down', () => {
+    expect(claimsTouch(3, 1)).toBe(true);
+    expect(claimsTouch(20, 16)).toBe(true);
   });
 
-  it('takes a mostly sideways move to the right as going back', () => {
-    expect(swipeIntent(30, 8)).toBe('back');
+  it('leaves a touch that starts moving up, down or left to the browser', () => {
+    expect(claimsTouch(1, 3)).toBe(false);
+    expect(claimsTouch(2, -2)).toBe(false);
+    expect(claimsTouch(-3, 0)).toBe(false);
   });
+});
 
-  it('leaves scrolling, diagonal and leftward moves alone', () => {
-    expect(swipeIntent(5, 40)).toBe('other');
-    expect(swipeIntent(20, 20)).toBe('other');
-    expect(swipeIntent(-30, 2)).toBe('other');
+describe('startsSliding', () => {
+  it('waits until the finger has moved a little, so a tap doesn’t nudge the page', () => {
+    expect(startsSliding(4, 3)).toBe(false);
+    expect(startsSliding(20, 16)).toBe(true);
   });
 });
 
