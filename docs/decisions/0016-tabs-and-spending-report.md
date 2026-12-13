@@ -18,6 +18,12 @@ The first report is spending by category. It has to decide what counts as spendi
   stack,** as iOS tab bars and Android's multiple back stacks do: another tab shows where it
   was left, and tapping the tab you're on goes back to its top. The app never switches tabs
   for you, except to show what an import or an AI run just added.
+- **Swipe right on a page to go back,** as on iOS (from anywhere on the page, as iOS 26
+  allows, not only the edge). iOS gives home-screen web apps no swipe-back (WebKit bug
+  152687), so the app has its own: the page follows the finger with the screen underneath
+  showing as it was left; letting go past a third of the width, or flicking right, goes back,
+  and otherwise it slides back. Only clearly sideways moves count, so scrolling is untouched;
+  touches on sheets, text boxes and menus are theirs. With Reduce Motion on nothing slides.
 - **Spending by category is a ranked list with a thin bar per row,** largest first, in one
   color. Spending is usually dominated by a few categories, which squeezes a donut's small
   slices; bars on one baseline compare more exactly, fit long names and scroll on a phone.

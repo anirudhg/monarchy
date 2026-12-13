@@ -14,6 +14,7 @@ import { SettingsScreen } from './SettingsScreen';
 import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
+import { useSwipeBack } from './useSwipeBack';
 import { useStorage } from './useStorage';
 import { NO_FILTER, type TransactionFilter } from '../domain/transactionFilter';
 
@@ -89,6 +90,14 @@ export function App() {
     pendingScroll.current = pages.at(-1)?.returnY ?? 0;
     setPages((stack) => stack.slice(0, -1));
   };
+  // Swipe right on a page to go back, with the screen underneath showing as it was left.
+  const layers = useRef<(HTMLDivElement | null)[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeBack(back, () => {
+    const element = pages.length > 1 ? layers.current[pages.length - 2] : root.current;
+    const top = pages.at(-1);
+    return element && top ? { element, scrollY: top.returnY } : null;
+  });
   const showTransactions = (filter: TransactionFilter) => {
     open({ kind: 'transactions', view: { ...DEFAULT_VIEW, filter } });
   };
@@ -158,7 +167,16 @@ export function App() {
         )}
         {storage.status === 'ready' &&
           pages.map(({ page }, index) => (
-            <div key={`${tab}:${String(index)}`} hidden={index !== pages.length - 1}>
+            <div
+              key={`${tab}:${String(index)}`}
+              hidden={index !== pages.length - 1}
+              className="page-layer"
+              ref={(element) => {
+                layers.current[index] = element;
+                if (index === pages.length - 1) swipe.ref.current = element;
+              }}
+              {...(index === pages.length - 1 && swipe.handlers)}
+            >
               {page.kind === 'aiSetup' && (
                 <AiSetupScreen
                   db={storage.db}
@@ -217,7 +235,7 @@ export function App() {
             </div>
           ))}
         {storage.status === 'ready' && (
-          <div hidden={pages.length > 0}>
+          <div hidden={pages.length > 0} ref={root}>
             {tab === 'accounts' && (
               <AccountsScreen
                 db={storage.db}

@@ -180,6 +180,8 @@ Spec: see `docs/requirements.md`.
       flow box or an account opens a Transactions page with "‹ Reports" or "‹ Accounts", and
       back returns to the screen as it was left. Each tab keeps its own pages; tapping the tab
       you're on goes back to its top. The Transactions tab keeps its own filter.
+- [x] Swipe right on a page to go back (user feedback, Dec 2026), with the screen underneath
+      showing. Check on the phone how it feels.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

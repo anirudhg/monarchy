@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+// A finger moving across `element` through these points, then lifting.
+const swipe = (element: Element, points: readonly [number, number][]) => {
+  const [first, ...rest] = points;
+  if (!first) return;
+  fireEvent.touchStart(element, { touches: [{ clientX: first[0], clientY: first[1] }] });
+  for (const [clientX, clientY] of rest)
+    fireEvent.touchMove(element, { touches: [{ clientX, clientY }] });
+  fireEvent.touchEnd(element, { touches: [] });
+};
 
 // Each row's name, amount and share, leaving out rows opened under it.
 const rows = (name: string) =>
@@ -219,8 +229,20 @@ describe('cash flow', () => {
       'Groceries · Jan 1, 2026 – Dec 31, 2026',
     );
 
-    // Back on the report, the split and the tapped box are as they were.
-    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
+    // Scrolling down the page stays on it; swiping right goes back, to the report with the
+    // split and the tapped box as they were.
+    const page = screen.getByRole('heading', { name: 'Transactions' });
+    swipe(page, [
+      [100, 300],
+      [104, 200],
+      [110, 100],
+    ]);
+    expect(screen.getByRole('button', { name: 'Back to Reports' })).toBeVisible();
+    swipe(page, [
+      [20, 300],
+      [60, 305],
+      [700, 310],
+    ]);
     expect(
       await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
     ).toHaveAttribute('aria-pressed', 'true');

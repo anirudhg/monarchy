@@ -110,6 +110,34 @@ button {
 .bottom-bar {
   position: fixed;
   inset: auto 0 0;
+  z-index: 5; /* above a page being swiped away */
+}
+
+/* Swipe right on a page to go back (useSwipeBack): vertical scrolling and zoom stay the
+   browser's; sideways moves are the app's. */
+.page-layer {
+  touch-action: pan-y pinch-zoom;
+}
+
+.swiping {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  background: var(--bg);
+  box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
+}
+
+/* The screen underneath, shown behind the page while it's swiped. */
+.swipe-under {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.settling {
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
 }
 
 .tabs {
