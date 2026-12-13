@@ -31,7 +31,8 @@ import { useAsync } from './useAsync';
 /** What the report shows. Kept by the app while it's open. */
 export interface ReportView {
   report: Report;
-  period: Period;
+  /** Month or year, for each report that has the choice. */
+  periods: Readonly<Record<'spending' | 'cashFlow', Period>>;
   /** A day in the period shown; null for the current one. */
   anchor: IsoDate | null;
   /** Accounts and categories; the period sets the dates. */
@@ -48,7 +49,8 @@ export type Report = 'spending' | 'cashFlow' | 'trends';
 
 export const DEFAULT_REPORT: ReportView = {
   report: 'spending',
-  period: 'month',
+  // A month's spending is what's usually checked; cash flow evens out over a year.
+  periods: { spending: 'month', cashFlow: 'year' },
   anchor: null,
   filter: NO_FILTER,
   expanded: [],
@@ -123,7 +125,7 @@ export function ReportsScreen({
   const today = todayIso();
   const anchor = view.anchor ?? today;
   // Trends always shows a year.
-  const period = view.report === 'trends' ? 'year' : view.period;
+  const period = view.report === 'trends' ? 'year' : view.periods[view.report];
   const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
   const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
@@ -185,9 +187,10 @@ export function ReportsScreen({
             <button
               key={value}
               type="button"
-              aria-pressed={view.period === value}
+              aria-pressed={period === value}
               onClick={() => {
-                change({ period: value });
+                if (view.report !== 'trends')
+                  change({ periods: { ...view.periods, [view.report]: value } });
               }}
             >
               {label}
@@ -309,7 +312,7 @@ export function ReportsScreen({
                 onOpenReport({
                   ...view,
                   report: 'spending',
-                  period: 'month',
+                  periods: { ...view.periods, spending: 'month' },
                   anchor: `${picked}-01`,
                   expanded: focus?.category ? [focus.category] : [],
                 });

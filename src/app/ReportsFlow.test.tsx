@@ -191,7 +191,15 @@ describe('cash flow', () => {
 
     // November: the paycheck, what was spent, and what was left.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
+    // Spending starts on the month and cash flow on the year, each keeping its own choice.
+    expect(await screen.findByRole('button', { name: 'Month' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Cash flow' }));
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Month' }));
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
     const boxes = () =>
       within(screen.getByRole('group', { name: 'Cash flow' }))
@@ -213,8 +221,13 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Next month' }));
     expect(boxes()[0]).toMatch(/^From savings, /);
 
-    // The year: split a category into sub-categories, and open its transactions.
+    // The year: split a category into sub-categories, and open its transactions. Spending
+    // stays on its month, showing the same time.
     await user.click(screen.getByRole('button', { name: 'Year' }));
+    await user.click(screen.getByRole('button', { name: 'Spending' }));
+    expect(screen.getByRole('heading', { name: 'December 2026' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Cash flow' }));
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
     const food = screen.getByRole('button', { name: /^Food & Dining, / });
     await user.click(food);
     expect(food).toHaveAttribute('aria-pressed', 'true');

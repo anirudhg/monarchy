@@ -27,7 +27,7 @@ an average as a line over the chart.
   header names it. The Filter sheet still applies, as in the other reports.
 - **A month:** tap a bar for its amount (above the bar and in a card under the chart, "so far"
   for this month); the card's button opens that month's Spending report as a page in the tab
-  (decision 0016), with the followed category opened. Back returns to Trends as it was left.
+  (decision 0016), on Month, with the followed category opened. Back returns to Trends as it was left.
 
 ## Consequences
 
