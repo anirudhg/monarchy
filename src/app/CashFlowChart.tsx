@@ -17,7 +17,7 @@ const GAP = 6;
 /**
  * Where the money came from and went, as a Sankey sized for a phone: money in on the left,
  * money out on the right, joined through one trunk. Tap a box to highlight its flow and see
- * its transactions, or to split a category into its sub-categories.
+ * its transactions, or to split a group into its categories or a category into sub-categories.
  */
 export function CashFlowChart({
   flow,
@@ -28,8 +28,8 @@ export function CashFlowChart({
   flow: CashFlow;
   currency: CurrencyCode;
   onShowTransactions: (subcategoryIds: readonly (Id | null)[]) => void;
-  /** Opens (true) or closes (false) a category's sub-categories. */
-  onSplit: (categoryId: Id, open: boolean) => void;
+  /** Splits a box open (true), or puts it back together (false), by its `opens` key. */
+  onSplit: (key: string, open: boolean) => void;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const layout = sankeyLayout(
@@ -40,8 +40,8 @@ export function CashFlowChart({
   const total = flow.right.reduce((sum, n) => sum + n.amount, 0);
   const all = [...flow.left, ...flow.right];
   const selected = all.find((n) => n.key === selectedKey) ?? null;
-  // Boxes to check on the money-in side are negative spending, and say so.
-  const signed = (n: FlowNode) => (n.kind === 'check' ? negate(n.amount) : n.amount);
+  // Money out shown on the money-in side is negative, and says so.
+  const signed = (n: FlowNode) => (n.negative ? negate(n.amount) : n.amount);
   const money = (n: FlowNode) => formatMoney(signed(n), currency, { whole: true });
   const share = (n: FlowNode) => {
     const percent = Math.round((n.amount / total) * 100);
@@ -204,15 +204,15 @@ export function CashFlowChart({
               See transactions
             </button>
           )}
-          {selected.categoryId !== null && (
+          {selected.opens !== null && (
             <button
               type="button"
               className="secondary"
               onClick={() => {
-                if (selected.categoryId !== null) onSplit(selected.categoryId, true);
+                if (selected.opens !== null) onSplit(selected.opens.key, true);
               }}
             >
-              Split into sub-categories
+              Split into {selected.opens.into}
             </button>
           )}
           {selected.parent !== null && (
@@ -220,7 +220,7 @@ export function CashFlowChart({
               type="button"
               className="secondary"
               onClick={() => {
-                if (selected.parent !== null) onSplit(selected.parent.id, false);
+                if (selected.parent !== null) onSplit(selected.parent.key, false);
                 setSelectedKey(null);
               }}
             >

@@ -5,11 +5,13 @@ import type { Category, CategoryKind, Id, Subcategory } from './model';
 import { minor } from './money';
 
 function group(id: string, name: string, kind: CategoryKind, subs: string[]): CategoryTree {
-  const base = { householdId: 'h', key: null, sortOrder: 0, archived: false };
-  const category: Category = { ...base, id, name, kind };
+  const base = { householdId: 'h', sortOrder: 0, archived: false };
+  const category: Category = { ...base, id, key: null, name, kind };
   const subcategories = subs.map((sub): Subcategory => ({
     ...base,
     id: sub,
+    // The built-in Taxes sub-category is found by its key, whatever it's called.
+    key: sub === 'Taxes' ? 'taxes' : null,
     categoryId: id,
     name: sub,
   }));
@@ -21,6 +23,7 @@ const tree: CategoryTree[] = [
   group('food', 'Food & Dining', 'expense', ['Groceries', 'Coffee Shops']),
   group('home', 'Housing', 'expense', ['Rent']),
   group('fun', 'Travel & Lifestyle', 'expense', ['Hobbies']),
+  group('money', 'Financial', 'expense', ['Insurance', 'Taxes']),
   group('moves', 'Transfers', 'transfer', ['Credit Card Payment']),
   group('save', 'Savings', 'saving', ['Brokerage', 'Retirement']),
 ];
@@ -33,50 +36,127 @@ const tx = (subcategoryId: Id | null, dollars: number) => ({
 const summary = (nodes: readonly { label: string; amount: number }[]) =>
   nodes.map((n) => [n.label, n.amount / 100]);
 
+const month = [
+  tx('Paychecks', 5000),
+  tx('Interest', 20),
+  tx('Taxes', -700), // an estimated tax payment
+  tx('Rent', -1500),
+  tx('Groceries', -300),
+  tx('Groceries', 40), // a refund
+  tx('Coffee Shops', -20),
+  tx('Insurance', -100),
+  tx('Brokerage', -1000),
+  tx('Retirement', -500),
+  tx('Credit Card Payment', -800), // only one side of a transfer
+  tx(null, -60),
+  tx(null, 900), // an uncategorized check deposited
+];
+
 describe('cashFlow', () => {
-  it('splits money in by source and money out by where it went, with what was left', () => {
-    const flow = cashFlow(
-      [
-        tx('Paychecks', 5000),
-        tx('Interest', 20),
-        tx('Rent', -1500),
-        tx('Groceries', -300),
-        tx('Groceries', 40), // a refund
-        tx('Brokerage', -1000),
-        tx('Credit Card Payment', -800), // only one side of a transfer
-        tx(null, -60),
-        tx(null, 900), // an uncategorized check deposited
-      ],
-      tree,
-    );
+  it('splits money in by source, and money out into taxes, savings and expenses', () => {
+    const flow = cashFlow(month, tree);
     // Uncategorized money in outweighs money out: it's negative spending, shown as money in
-    // to check. Transfers that don't net to zero are money out to check.
+    // to check.
     expect(summary(flow.left)).toEqual([
       ['Paychecks', 5000],
       ['Interest', 20],
       ['Uncategorized', 840],
     ]);
-    expect(flow.left.map((n) => n.check)).toEqual([false, false, true]);
+    expect(flow.left.map((n) => [n.check, n.negative])).toEqual([
+      [false, false],
+      [false, false],
+      [true, true],
+    ]);
+    // Transfers that don't net to zero stay out of Expenses, as their own box to check.
     expect(summary(flow.right)).toEqual([
-      ['Housing', 1500],
+      ['Taxes', 700],
+      ['Savings', 1500],
+      ['Expenses', 1880],
       ['Transfers', 800],
-      ['Food & Dining', 260],
-      ['Savings', 1000],
-      ['Left over', 2300],
+      ['Left over', 980],
     ]);
     expect(flow.right.map((n) => [n.kind, n.check])).toEqual([
+      ['tax', false],
+      ['saving', false],
       ['spending', false],
       ['spending', true],
-      ['spending', false],
-      ['saving', false],
       ['leftOver', false],
     ]);
+    expect(flow.right.map((n) => n.opens)).toEqual([
+      null,
+      { key: 'savings', into: 'sub-categories' },
+      { key: 'expenses', into: 'categories' },
+      { key: 'cat:moves', into: 'sub-categories' },
+      null,
+    ]);
+    // Expenses' transactions are its categories', without taxes.
+    expect(flow.right[2]?.subcategoryIds).toEqual([
+      'Rent',
+      'Groceries',
+      'Coffee Shops',
+      'Insurance',
+    ]);
     expect(flow.income / 100).toBe(5020);
-    // 1500 + 800 + 260 - 840
-    expect(flow.spent / 100).toBe(1720);
-    expect(flow.saved / 100).toBe(1000);
-    // (income - spending) / income
-    expect(Math.round((flow.savingRate ?? 0) * 1000)).toBe(657);
+    expect(flow.taxes / 100).toBe(700);
+    // Expenses, transfers and uncategorized, netted: 1880 + 800 - 840
+    expect(flow.spent / 100).toBe(1840);
+    expect(flow.saved / 100).toBe(1500);
+    // (income - taxes - spent) / income
+    expect(Math.round((flow.savingRate ?? 0) * 1000)).toBe(494);
+  });
+
+  it('splits Expenses into categories, and a category into its sub-categories', () => {
+    const categories = cashFlow(month, tree, { open: ['expenses'] });
+    expect(summary(categories.right)).toEqual([
+      ['Taxes', 700],
+      ['Savings', 1500],
+      ['Housing', 1500],
+      ['Food & Dining', 280],
+      ['Financial', 100],
+      ['Transfers', 800],
+      ['Left over', 980],
+    ]);
+    expect(categories.right[2]?.parent).toEqual({ key: 'expenses', name: 'Expenses' });
+    expect(categories.right[2]?.opens).toEqual({ key: 'cat:home', into: 'sub-categories' });
+
+    const subs = cashFlow(month, tree, { open: ['expenses', 'cat:food'] });
+    expect(summary(subs.right).slice(2, 6)).toEqual([
+      ['Housing', 1500],
+      ['Groceries', 260],
+      ['Coffee Shops', 20],
+      ['Financial', 100],
+    ]);
+    expect(subs.right[3]?.parent).toEqual({ key: 'cat:food', name: 'Food & Dining' });
+    expect(subs.right[3]?.subcategoryIds).toEqual(['Groceries']);
+
+    // A split category inside a closed Expenses stays hidden.
+    expect(summary(cashFlow(month, tree, { open: ['cat:food'] }).right)).toEqual(
+      summary(cashFlow(month, tree).right),
+    );
+  });
+
+  it('splits Savings and Transfers into their sub-categories', () => {
+    const flow = cashFlow(month, tree, { open: ['savings', 'cat:moves'] });
+    expect(summary(flow.right)).toEqual([
+      ['Taxes', 700],
+      ['Brokerage', 1000],
+      ['Retirement', 500],
+      ['Expenses', 1880],
+      ['Credit Card Payment', 800],
+      ['Left over', 980],
+    ]);
+    expect(flow.right[1]?.parent).toEqual({ key: 'savings', name: 'Savings' });
+    expect(flow.right[4]?.check).toBe(true);
+  });
+
+  it('shows a tax refund bigger than taxes paid as money in', () => {
+    const flow = cashFlow([tx('Paychecks', 1000), tx('Taxes', -100), tx('Taxes', 400)], tree);
+    expect(summary(flow.left)).toEqual([
+      ['Paychecks', 1000],
+      ['Taxes', 300],
+    ]);
+    expect(flow.left[1]).toMatchObject({ kind: 'tax', negative: true, check: false });
+    expect(flow.taxes / 100).toBe(-300);
   });
 
   it('balances an overspent period with money from savings', () => {
@@ -85,7 +165,7 @@ describe('cashFlow', () => {
       ['Paychecks', 1000],
       ['From savings', 500],
     ]);
-    expect(summary(flow.right)).toEqual([['Housing', 1500]]);
+    expect(summary(flow.right)).toEqual([['Expenses', 1500]]);
     expect(flow.left[1]?.kind).toBe('fromSavings');
     expect(Math.round((flow.savingRate ?? 0) * 100)).toBe(-50);
   });
@@ -94,7 +174,7 @@ describe('cashFlow', () => {
     const flow = cashFlow(
       [tx('Paychecks', 1000), tx('Rent', -500), tx('Groceries', -50), tx('Hobbies', -20)],
       tree,
-      { maxCategories: 1 },
+      { open: ['expenses'], maxCategories: 1 },
     );
     expect(summary(flow.right)).toEqual([
       ['Housing', 500],
@@ -102,22 +182,7 @@ describe('cashFlow', () => {
       ['Left over', 430],
     ]);
     expect(flow.right[1]?.subcategoryIds).toEqual(['Groceries', 'Coffee Shops', 'Hobbies']);
-  });
-
-  it('splits an opened category into its sub-categories, in place', () => {
-    const flow = cashFlow(
-      [tx('Paychecks', 1000), tx('Rent', -500), tx('Groceries', -50), tx('Coffee Shops', -20)],
-      tree,
-      { expanded: ['food'] },
-    );
-    expect(summary(flow.right)).toEqual([
-      ['Housing', 500],
-      ['Groceries', 50],
-      ['Coffee Shops', 20],
-      ['Left over', 430],
-    ]);
-    expect(flow.right[1]?.parent).toEqual({ id: 'food', name: 'Food & Dining' });
-    expect(flow.right[1]?.subcategoryIds).toEqual(['Groceries']);
+    expect(flow.right[1]?.parent).toEqual({ key: 'expenses', name: 'Expenses' });
   });
 
   it('is empty with no money in or out', () => {

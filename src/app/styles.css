@@ -103,6 +103,11 @@ button {
 }
 
 /* Bottom tab bar */
+html {
+  /* So scrolling something into view stops above the tab bar, not under it. */
+  scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
 .app {
   padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
@@ -1094,9 +1099,14 @@ section + .picker-list {
 
 .report-head {
   display: flex;
+  flex-wrap: wrap; /* When the figures fill the row, Filter goes under them. */
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.report-head > button {
+  margin-left: auto;
 }
 
 .report-total {
@@ -1198,6 +1208,8 @@ section + .picker-list {
   --flow-income: #00a888;
   --flow-spending: #338ced;
   --flow-saving: #e76624;
+  /* Taxes: a lighter shade of spending, both money that leaves. Labels name every box. */
+  --flow-tax: #84b9f3;
   --flow-neutral: #6b7076;
 }
 
@@ -1206,6 +1218,7 @@ section + .picker-list {
     --flow-income: #00b894;
     --flow-spending: #257de0;
     --flow-saving: #f47230;
+    --flow-tax: #0f4a96;
     --flow-neutral: #b0b4b8;
   }
 }
@@ -1216,7 +1229,7 @@ section + .picker-list {
 
 .flow-stats {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.75rem;
   margin: 0;
 }
 
@@ -1227,7 +1240,7 @@ section + .picker-list {
 
 .flow-stats dd {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1267,6 +1280,10 @@ section + .picker-list {
 
 .flow-saving {
   fill: var(--flow-saving);
+}
+
+.flow-tax {
+  fill: var(--flow-tax);
 }
 
 .flow-leftOver,

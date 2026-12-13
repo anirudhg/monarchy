@@ -172,6 +172,9 @@ Spec: see `docs/requirements.md`.
       transfers count in full, netted. An uncategorized deposit is negative spending, and
       transfers that don't net to zero are marked "⚠ Check this"; in the Sankey a negative box
       moves to the money-in side.
+- [x] Cash flow grouped as Taxes, Savings and Expenses (user feedback, Dec 2026): Expenses
+      splits into categories, then sub-categories; transfers and uncategorized stay their own
+      boxes. Taxes shows only taxes paid directly until paychecks are broken down (milestone 5).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

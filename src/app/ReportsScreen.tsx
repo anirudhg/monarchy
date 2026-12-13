@@ -36,8 +36,8 @@ export interface ReportView {
   filter: TransactionFilter;
   /** Categories opened to show their sub-categories, in the spending report. */
   expanded: readonly Id[];
-  /** Categories split into their sub-categories, in the cash flow. */
-  flowExpanded: readonly Id[];
+  /** Cash flow boxes split open, by their `opens` key. */
+  flowExpanded: readonly string[];
 }
 
 export type Report = 'spending' | 'cashFlow';
@@ -116,7 +116,7 @@ export function ReportsScreen({
   const inPeriod = applyFilter(transactions, { ...NO_FILTER, from, to });
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
-  const flow = cashFlow(shown, tree, { expanded: view.flowExpanded });
+  const flow = cashFlow(shown, tree, { open: view.flowExpanded });
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -209,6 +209,12 @@ export function ReportsScreen({
               <dt>In</dt>
               <dd>{formatMoney(flow.income, household.currency, { whole: true })}</dd>
             </div>
+            {flow.taxes !== 0 && (
+              <div>
+                <dt>Taxes</dt>
+                <dd>{formatMoney(flow.taxes, household.currency, { whole: true })}</dd>
+              </div>
+            )}
             <div>
               <dt>Spent</dt>
               <dd>{formatMoney(flow.spent, household.currency, { whole: true })}</dd>
@@ -255,19 +261,20 @@ export function ReportsScreen({
               flow={flow}
               currency={household.currency}
               onShowTransactions={showTransactions}
-              onSplit={(categoryId, open) => {
+              onSplit={(key, open) => {
                 change({
                   flowExpanded: open
-                    ? [...view.flowExpanded, categoryId]
-                    : view.flowExpanded.filter((e) => e !== categoryId),
+                    ? [...view.flowExpanded, key]
+                    : view.flowExpanded.filter((e) => e !== key),
                 });
               }}
             />
           )}
           <p className="muted small">
-            Money in is income categories; money out is spending and savings. Kept is the share of
-            income not spent. Transfers between your accounts, and uncategorized money in, are left
-            out.
+            Money in is income; money out is taxes, savings and expenses. Kept is the share of
+            income left after taxes and spending. Uncategorized money and transfers count in full,
+            as their own boxes: ⚠ marks money that came in uncategorized, and transfers that don’t
+            net to zero. Taxes taken out of a paycheck before it’s paid aren’t in your statements.
           </p>
         </>
       ) : (

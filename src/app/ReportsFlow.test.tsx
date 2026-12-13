@@ -161,7 +161,7 @@ describe('cash flow', () => {
     expect(boxes()).toEqual([
       'Paychecks, $4,500, 100%',
       'Uncategorized, -$20, <1%, check this',
-      'Travel & Lifestyle, $15, <1%',
+      'Expenses, $15, <1%',
       'Left over, $4,505, 100%',
     ]);
     expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent-$5Kept100%');
@@ -174,9 +174,16 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Next month' }));
     expect(boxes()[0]).toMatch(/^From savings, /);
 
-    // The year: tap a box to see it, split it into sub-categories, and open its transactions.
+    // The year: split Expenses into categories, a category into sub-categories, and open
+    // its transactions.
     await user.click(screen.getByRole('button', { name: 'Year' }));
-    const food = screen.getByRole('button', { name: /^Food & Dining, / });
+    await user.click(screen.getByRole('button', { name: /^Expenses, / }));
+    await user.click(
+      within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
+        name: 'Split into categories',
+      }),
+    );
+    const food = screen.getByRole('button', { name: /^Expenses: Food & Dining, / });
     await user.click(food);
     expect(food).toHaveAttribute('aria-pressed', 'true');
     const detail = screen.getByRole('region', { name: 'Selected' });
@@ -197,6 +204,8 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await user.click(await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }));
     await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
-    expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^Expenses: Food & Dining, / }));
+    await user.click(screen.getByRole('button', { name: 'Put Expenses back together' }));
+    expect(screen.getByRole('button', { name: /^Expenses, / })).toBeVisible();
   });
 });
