@@ -270,12 +270,6 @@ export function ReportsScreen({
               }}
             />
           )}
-          <p className="muted small">
-            Money in is income; money out is taxes, savings and expenses. Kept is the share of
-            income left after taxes and spending. Expenses include uncategorized money and
-            transfers, counted in full; more money in than out there shows as money in. Taxes
-            withheld from paychecks will show once paycheck breakdown is set up.
-          </p>
         </>
       ) : (
         <>
@@ -349,10 +343,6 @@ export function ReportsScreen({
               })}
             </ul>
           )}
-          <p className="muted small">
-            Income and savings are left out. Refunds count against their category. Uncategorized
-            money and transfers count in full, so more money in than out there shows as a minus.
-          </p>
         </>
       )}
 

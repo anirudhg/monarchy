@@ -182,6 +182,8 @@ Spec: see `docs/requirements.md`.
       you're on goes back to its top. The Transactions tab keeps its own filter.
 - [x] Swipe right on a page to go back (user feedback, Dec 2026), with the screen underneath
       showing. Check on the phone how it feels.
+- [x] No explanatory notes under the reports (user feedback, Dec 2026): the screens should make
+      it clear.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

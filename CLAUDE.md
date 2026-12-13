@@ -55,6 +55,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   so it's easy to unit test. UI components stay thin.
 - Inject browser APIs (storage, fetch) as parameters with defaults, so tests can pass fakes.
 - Mobile first: 44px minimum touch targets, respect safe-area insets, no horizontal scroll.
+- No explanatory notes or footnotes: if a screen needs explaining, change the screen.
 
 ## Layout
 
