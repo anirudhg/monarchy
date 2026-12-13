@@ -113,15 +113,26 @@ export interface FormatOptions {
   whole?: boolean;
   /** Always show a sign, e.g. "+$5.00". */
   signed?: boolean;
+  /** Short, for chart axes: "$500", "$1K", "$2.5K". */
+  compact?: boolean;
 }
 
 /** Format for display. This is the only place minor units become a float. */
 export function formatMoney(
   amount: Minor,
   currency: CurrencyCode,
-  { locale, whole = false, signed = false }: FormatOptions = {},
+  { locale, whole = false, signed = false, compact = false }: FormatOptions = {},
 ): string {
   const exponent = minorExponent(currency);
+  if (compact) {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1,
+    }).format(amount / 10 ** exponent);
+  }
   const formatter = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,

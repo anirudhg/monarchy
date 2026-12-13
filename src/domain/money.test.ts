@@ -85,6 +85,9 @@ describe('formatMoney', () => {
     expect(formatMoney(minor(123456), 'USD', { locale: 'en-US', whole: true })).toBe('$1,235');
     expect(formatMoney(minor(500), 'USD', { locale: 'en-US', signed: true })).toBe('+$5.00');
     expect(formatMoney(minor(0), 'USD', { locale: 'en-US', signed: true })).toBe('$0.00');
+    expect(formatMoney(minor(50000), 'USD', { locale: 'en-US', compact: true })).toBe('$500');
+    expect(formatMoney(minor(250000), 'USD', { locale: 'en-US', compact: true })).toBe('$2.5K');
+    expect(formatMoney(minor(0), 'USD', { locale: 'en-US', compact: true })).toBe('$0');
   });
 
   it('knows minor exponents', () => {
