@@ -103,11 +103,6 @@ button {
 }
 
 /* Bottom tab bar */
-html {
-  /* So scrolling something into view stops above the tab bar, not under it. */
-  scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
-}
-
 .app {
   padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
@@ -1287,8 +1282,7 @@ section + .picker-list {
 }
 
 .flow-leftOver,
-.flow-fromSavings,
-.flow-check {
+.flow-fromSavings {
   fill: var(--flow-neutral);
 }
 
@@ -1321,9 +1315,10 @@ section + .picker-list {
   margin-top: 0;
 }
 
-/* A row or box worth a look: uncategorized money in, or transfers that don't net to zero. */
-.check-note {
-  color: var(--fg);
-  fill: var(--fg);
-  font-weight: 600;
+/* A label over bands, outlined in the background color so it reads. */
+.flow-label.halo {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }

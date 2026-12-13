@@ -168,13 +168,14 @@ Spec: see `docs/requirements.md`.
       on the right through one trunk; In, Spent and Kept at the top; tap a box for its amount,
       its transactions, or to split a category into sub-categories. Reports switch between
       Spending and Cash flow.
-- [x] Expose anomalies in both reports (user feedback, Dec 2026): uncategorized money and
-      transfers count in full, netted. An uncategorized deposit is negative spending, and
-      transfers that don't net to zero are marked "⚠ Check this"; in the Sankey a negative box
-      moves to the money-in side.
-- [x] Cash flow grouped as Taxes, Savings and Expenses (user feedback, Dec 2026): Expenses
-      splits into categories, then sub-categories; transfers and uncategorized stay their own
-      boxes. Taxes withheld from paychecks show once paycheck breakdown is set up (milestone 5).
+- [x] Count uncategorized money and transfers in both reports (user feedback, Dec 2026): in
+      full, netted, shown like any other category. An uncategorized deposit is negative
+      spending; in the Sankey a negative box moves to the money-in side. Flagging them waits
+      for milestone 6.
+- [x] Cash flow grouped as Taxes, Savings and Expenses (user feedback, Dec 2026), with
+      Expenses flowing on into its categories in a third column; a category or Savings splits
+      into sub-categories. Taxes withheld from paychecks show once paycheck breakdown is set up
+      (milestone 5).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging
@@ -194,6 +195,7 @@ Spec: see `docs/requirements.md`.
 - [ ] Flag on/off toggles in Settings
 - [ ] Account transfers don't net to zero over a period (a statement not uploaded yet, or a mis-filed
       transaction), shown calmly with the leftover amount
+- [ ] Uncategorized money in over a period (such as a deposit not filed yet), shown the same way
 
 ## Backlog
 

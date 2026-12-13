@@ -61,9 +61,9 @@ describe('categoryBreakdown', () => {
       ],
       tree,
     );
-    expect(result.rows.map((r) => [r.name, r.amount / 100, r.check])).toEqual([
-      ['Transfers', 800, true],
-      ['Travel & Lifestyle', 50, false],
+    expect(result.rows.map((r) => [r.name, r.amount / 100])).toEqual([
+      ['Transfers', 800],
+      ['Travel & Lifestyle', 50],
     ]);
     expect(result.total).toBe(minor(85000));
   });
@@ -81,11 +81,11 @@ describe('categoryBreakdown', () => {
     expect(result.rows).toEqual([]);
   });
 
-  it('counts uncategorized money in full, so money in shows as negative spending to check', () => {
+  it('counts uncategorized money in full, so money in shows as negative spending', () => {
     const result = categoryBreakdown([tx(null, -20), tx(null, 900), tx('Hobbies', -100)], tree);
-    expect(result.rows.map((r) => [r.name, r.amount / 100, r.share, r.check])).toEqual([
-      ['Travel & Lifestyle', 100, 1, false],
-      ['Uncategorized', -880, null, true],
+    expect(result.rows.map((r) => [r.name, r.amount / 100, r.share])).toEqual([
+      ['Travel & Lifestyle', 100, 1],
+      ['Uncategorized', -880, null],
     ]);
     expect(result.total / 100).toBe(-780);
   });
@@ -96,11 +96,11 @@ describe('categoryBreakdown', () => {
 });
 
 describe('subcategoryBreakdown', () => {
-  it('flags transfers that don’t net to zero', () => {
-    const result = subcategoryBreakdown([tx('Credit Card Payment', -800)], tree, 'moves');
-    expect(result.rows.map((r) => [r.name, r.amount / 100, r.check])).toEqual([
-      ['Credit Card Payment', 800, true],
-    ]);
+  it('keeps transfers that don’t net to zero, either way', () => {
+    const out = subcategoryBreakdown([tx('Credit Card Payment', -800)], tree, 'moves');
+    expect(out.rows.map((r) => [r.name, r.amount / 100])).toEqual([['Credit Card Payment', 800]]);
+    const back = subcategoryBreakdown([tx('Credit Card Payment', 300)], tree, 'moves');
+    expect(back.rows.map((r) => [r.name, r.amount / 100])).toEqual([['Credit Card Payment', -300]]);
   });
 
   it('ranks one category’s sub-categories', () => {

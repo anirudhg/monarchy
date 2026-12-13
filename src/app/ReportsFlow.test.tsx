@@ -99,11 +99,11 @@ describe('category breakdown', () => {
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeVisible();
     // Only the cards are imported, so their payments came in uncategorized: negative spending,
-    // marked to check, which brings the total down.
+    // which brings the total down.
     expect(screen.getByText('-$1,646.91')).toBeVisible();
     expect(rows('Categories')).toEqual([
       ['Travel & Lifestyle', '$15.49', '100%'],
-      ['Uncategorized', '-$1,662.40', '⚠ Check this'],
+      ['Uncategorized', '-$1,662.40'],
     ]);
     await user.click(screen.getByRole('button', { name: 'Year' }));
     expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
@@ -157,33 +157,24 @@ describe('cash flow', () => {
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label'));
     // The card payments came in uncategorized and outweigh what went out uncategorized, so
-    // Uncategorized is negative spending, on the money-in side, marked to check.
+    // Uncategorized is negative spending, on the money-in side. Expenses flows on into its
+    // categories.
     expect(boxes()).toEqual([
       'Paychecks, $4,500, 100%',
-      'Uncategorized, -$20, <1%, check this',
+      'Uncategorized, -$20, <1%',
       'Expenses, $15, <1%',
       'Left over, $4,505, 100%',
+      'Travel & Lifestyle, $15, <1%',
     ]);
     expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent-$5Kept100%');
-    await user.click(screen.getByRole('button', { name: /^Uncategorized, / }));
-    expect(screen.getByRole('region', { name: 'Selected' })).toHaveTextContent(
-      'More came in than went out here.',
-    );
 
     // December has no income yet: what was spent came from savings.
     await user.click(screen.getByRole('button', { name: 'Next month' }));
     expect(boxes()[0]).toMatch(/^From savings, /);
 
-    // The year: split Expenses into categories, a category into sub-categories, and open
-    // its transactions.
+    // The year: split a category into sub-categories, and open its transactions.
     await user.click(screen.getByRole('button', { name: 'Year' }));
-    await user.click(screen.getByRole('button', { name: /^Expenses, / }));
-    await user.click(
-      within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
-        name: 'Split into categories',
-      }),
-    );
-    const food = screen.getByRole('button', { name: /^Expenses: Food & Dining, / });
+    const food = screen.getByRole('button', { name: /^Food & Dining, / });
     await user.click(food);
     expect(food).toHaveAttribute('aria-pressed', 'true');
     const detail = screen.getByRole('region', { name: 'Selected' });
@@ -204,8 +195,6 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await user.click(await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }));
     await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
-    await user.click(screen.getByRole('button', { name: /^Expenses: Food & Dining, / }));
-    await user.click(screen.getByRole('button', { name: 'Put Expenses back together' }));
-    expect(screen.getByRole('button', { name: /^Expenses, / })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });
 });

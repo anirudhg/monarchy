@@ -1,23 +1,25 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { sankeyLayout, type CashFlow, type FlowNode } from '../domain/cashFlow';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { sankeyLayout, type CashFlow, type FlowNode, type SankeyBox } from '../domain/cashFlow';
 import type { Id } from '../domain/model';
 import { formatMoney, negate, type CurrencyCode } from '../domain/money';
 
-// Drawn in a 358-wide box that scales to the screen: labels left of the money-in boxes and
-// right of the money-out boxes, with one trunk in between.
+// Drawn in a 358-wide box that scales to the screen. Money in on the left, labeled to its left;
+// one trunk; money out (Taxes, Savings, Expenses, Left over) in the middle, labeled to its
+// right; and Expenses' categories in a third column, labeled at the right edge.
 const WIDTH = 358;
 const BOX = 8;
-const LEFT_BOX_X = 92;
-const TRUNK_X = LEFT_BOX_X + BOX + 34;
-const RIGHT_BOX_X = TRUNK_X + BOX + 56;
+const LEFT_BOX_X = 80;
+const TRUNK_X = LEFT_BOX_X + BOX + 26;
+const MID_X = TRUNK_X + BOX + 34;
+const BRANCH_X = 248;
 const VALUE_HEIGHT = 220;
 const MIN_SLOT = 36;
 const GAP = 6;
 
 /**
  * Where the money came from and went, as a Sankey sized for a phone: money in on the left,
- * money out on the right, joined through one trunk. Tap a box to highlight its flow and see
- * its transactions, or to split a group into its categories or a category into sub-categories.
+ * money out in the middle, and Expenses flowing on into its categories on the right. Tap a box
+ * to highlight its flow and see its transactions, or to split it into sub-categories.
  */
 export function CashFlowChart({
   flow,
@@ -28,17 +30,25 @@ export function CashFlowChart({
   flow: CashFlow;
   currency: CurrencyCode;
   onShowTransactions: (subcategoryIds: readonly (Id | null)[]) => void;
-  /** Splits a box open (true), or puts it back together (false), by its `opens` key. */
+  /** Splits a box into its sub-categories (true), or puts it back together (false), by key. */
   onSplit: (key: string, open: boolean) => void;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const expensesIndex = flow.right.findIndex((n) => n.key === 'expenses');
   const layout = sankeyLayout(
     flow.left.map((n) => n.amount),
     flow.right.map((n) => n.amount),
-    { valueHeight: VALUE_HEIGHT, minSlot: MIN_SLOT, gap: GAP },
+    {
+      valueHeight: VALUE_HEIGHT,
+      minSlot: MIN_SLOT,
+      gap: GAP,
+      ...(expensesIndex >= 0 && {
+        branch: { from: expensesIndex, values: flow.expenses.map((n) => n.amount) },
+      }),
+    },
   );
   const total = flow.right.reduce((sum, n) => sum + n.amount, 0);
-  const all = [...flow.left, ...flow.right];
+  const all = [...flow.left, ...flow.right, ...flow.expenses];
   const selected = all.find((n) => n.key === selectedKey) ?? null;
   // Money out shown on the money-in side is negative, and says so.
   const signed = (n: FlowNode) => (n.negative ? negate(n.amount) : n.amount);
@@ -48,26 +58,69 @@ export function CashFlowChart({
     return percent < 1 ? '<1%' : `${String(percent)}%`;
   };
   const describe = (n: FlowNode) =>
-    `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}${
-      n.check ? ', check this' : ''
-    }`;
+    `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}`;
   const toggle = (n: FlowNode) => {
     setSelectedKey(n.key === selectedKey ? null : n.key);
   };
-  const keyToggle = (event: KeyboardEvent, n: FlowNode) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      toggle(n);
-    }
-  };
+  // Tapping Expenses highlights its categories too.
+  const picked = (n: FlowNode) =>
+    selected !== null &&
+    (selected.key === n.key || (selected.key === 'expenses' && flow.expenses.includes(n)));
   const bandClass = (n: FlowNode) =>
-    `flow-band flow-${n.kind}${selected === null ? '' : selected.key === n.key ? ' picked' : ' dim'}`;
-  // The details sit under the chart: bring them into view when a box is tapped.
+    `flow-band flow-${n.kind}${selected === null ? '' : picked(n) ? ' picked' : ' dim'}`;
+
+  // The details sit under the chart: bring them into view when a box is tapped. Not with
+  // scrollIntoView, which iOS home-screen apps have misplaced the fixed tab bar after.
   const detail = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (selectedKey !== null)
-      detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const card = detail.current;
+    if (selectedKey === null || card === null) return;
+    const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect().height ?? 0;
+    const hidden = card.getBoundingClientRect().bottom - (window.innerHeight - bar);
+    if (hidden > 0) window.scrollBy({ top: hidden + 8, behavior: 'smooth' });
   }, [selectedKey]);
+
+  const branched = flow.expenses.length > 0;
+  const box = (
+    n: FlowNode,
+    at: SankeyBox,
+    x: number,
+    hit: { x: number; width: number },
+    label: ReactNode,
+  ) => (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={describe(n)}
+      aria-pressed={selectedKey === n.key}
+      className="flow-node"
+      onClick={() => {
+        toggle(n);
+      }}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggle(n);
+        }
+      }}
+    >
+      <rect
+        className="flow-hit"
+        x={hit.x}
+        y={at.slot}
+        width={hit.width}
+        height={Math.max(at.height, MIN_SLOT)}
+      />
+      <rect
+        className={`flow-box flow-${n.kind}`}
+        x={x}
+        y={at.y}
+        width={BOX}
+        height={Math.max(at.height, 2)}
+      />
+      {label}
+    </g>
+  );
 
   return (
     <>
@@ -85,89 +138,93 @@ export function CashFlowChart({
           height={layout.trunk.height}
           rx={2}
         />
+        {flow.expenses.map((n, i) => {
+          const at = layout.branch[i];
+          if (!at) return null;
+          return (
+            <path
+              key={n.key}
+              className={bandClass(n)}
+              d={band(MID_X + BOX, at.trunkY, BRANCH_X, at.y, at.height)}
+            />
+          );
+        })}
         {flow.left.map((n, i) => {
-          const box = layout.left[i];
-          if (!box) return null;
+          const at = layout.left[i];
+          if (!at) return null;
           return (
             <g key={n.key}>
               <path
                 className={bandClass(n)}
-                d={band(LEFT_BOX_X + BOX, box.y, TRUNK_X, box.trunkY, box.height)}
+                d={band(LEFT_BOX_X + BOX, at.y, TRUNK_X, at.trunkY, at.height)}
               />
-              <g
-                role="button"
-                tabIndex={0}
-                aria-label={describe(n)}
-                aria-pressed={selectedKey === n.key}
-                className="flow-node"
-                onClick={() => {
-                  toggle(n);
-                }}
-                onKeyDown={(event) => {
-                  keyToggle(event, n);
-                }}
-              >
-                <rect
-                  className="flow-hit"
-                  x={0}
-                  y={box.slot}
-                  width={LEFT_BOX_X + BOX}
-                  height={Math.max(box.height, MIN_SLOT)}
-                />
-                <rect
-                  className={`flow-box flow-${n.kind}`}
-                  x={LEFT_BOX_X}
-                  y={box.y}
-                  width={BOX}
-                  height={Math.max(box.height, 2)}
-                />
-                <Label x={LEFT_BOX_X - 6} anchor="end" y={box.y + box.height / 2} node={n}>
+              {box(
+                n,
+                at,
+                LEFT_BOX_X,
+                { x: 0, width: LEFT_BOX_X + BOX },
+                <Label
+                  x={LEFT_BOX_X - 6}
+                  anchor="end"
+                  y={at.y + at.height / 2}
+                  max={13}
+                  name={n.label}
+                >
                   {money(n)}
-                </Label>
-              </g>
+                </Label>,
+              )}
             </g>
           );
         })}
         {flow.right.map((n, i) => {
-          const box = layout.right[i];
-          if (!box) return null;
+          const at = layout.right[i];
+          if (!at) return null;
           return (
             <g key={n.key}>
               <path
                 className={bandClass(n)}
-                d={band(TRUNK_X + BOX, box.trunkY, RIGHT_BOX_X, box.y, box.height)}
+                d={band(TRUNK_X + BOX, at.trunkY, MID_X, at.y, at.height)}
               />
-              <g
-                role="button"
-                tabIndex={0}
-                aria-label={describe(n)}
-                aria-pressed={selectedKey === n.key}
-                className="flow-node"
-                onClick={() => {
-                  toggle(n);
-                }}
-                onKeyDown={(event) => {
-                  keyToggle(event, n);
-                }}
-              >
-                <rect
-                  className="flow-hit"
-                  x={RIGHT_BOX_X}
-                  y={box.slot}
-                  width={WIDTH - RIGHT_BOX_X}
-                  height={Math.max(box.height, MIN_SLOT)}
-                />
-                <rect
-                  className={`flow-box flow-${n.kind}`}
-                  x={RIGHT_BOX_X}
-                  y={box.y}
-                  width={BOX}
-                  height={Math.max(box.height, 2)}
-                />
-                <Label x={RIGHT_BOX_X + BOX + 6} anchor="start" y={box.y + box.height / 2} node={n}>
+              {box(
+                n,
+                at,
+                MID_X,
+                { x: MID_X, width: (branched ? BRANCH_X : WIDTH) - MID_X },
+                <Label
+                  x={MID_X + BOX + 6}
+                  anchor="start"
+                  y={at.y + at.height / 2}
+                  max={branched ? 11 : 20}
+                  name={n.label}
+                  halo={branched}
+                >
+                  {/* Beside a third column there's room for the amount only. */}
+                  {branched ? money(n) : `${money(n)} · ${share(n)}`}
+                </Label>,
+              )}
+            </g>
+          );
+        })}
+        {flow.expenses.map((n, i) => {
+          const at = layout.branch[i];
+          if (!at) return null;
+          return (
+            <g key={n.key}>
+              {box(
+                n,
+                at,
+                BRANCH_X,
+                { x: BRANCH_X, width: WIDTH - BRANCH_X },
+                <Label
+                  x={BRANCH_X + BOX + 6}
+                  anchor="start"
+                  y={at.y + at.height / 2}
+                  max={14}
+                  name={n.label}
+                >
                   {`${money(n)} · ${share(n)}`}
-                </Label>
-              </g>
+                </Label>,
+              )}
             </g>
           );
         })}
@@ -186,14 +243,6 @@ export function CashFlowChart({
               {flow.left.includes(selected) ? 'in' : 'out'}
             </span>
           </p>
-          {selected.check && (
-            <p className="check-note">
-              ⚠{' '}
-              {selected.kind === 'check'
-                ? 'More came in than went out here. Filing these transactions fixes it.'
-                : 'Transfers net to zero when both accounts are imported. Check for a missing account or a payment filed under the wrong category.'}
-            </p>
-          )}
           {selected.subcategoryIds.length > 0 && (
             <button
               type="button"
@@ -209,10 +258,10 @@ export function CashFlowChart({
               type="button"
               className="secondary"
               onClick={() => {
-                if (selected.opens !== null) onSplit(selected.opens.key, true);
+                if (selected.opens !== null) onSplit(selected.opens, true);
               }}
             >
-              Split into {selected.opens.into}
+              Split into sub-categories
             </button>
           )}
           {selected.parent !== null && (
@@ -233,35 +282,35 @@ export function CashFlowChart({
   );
 }
 
-/** A box's name, and under it its amount. */
+/** A box's name (cut to `max` letters), and under it its amount. */
 function Label({
   x,
   y,
   anchor,
-  node,
+  max,
+  name,
+  halo = false,
   children,
 }: {
   x: number;
   y: number;
   anchor: 'start' | 'end';
-  node: FlowNode;
+  max: number;
+  name: string;
+  /** Outlined in the background color, to read over bands. */
+  halo?: boolean;
   children: string;
 }) {
   return (
-    <text x={x} y={y} textAnchor={anchor} className="flow-label">
-      <tspan x={x} dy="-0.2em" className={node.check ? 'check-note' : undefined}>
-        {node.check ? '⚠ ' : ''}
-        {shorten(node.label, anchor === 'end' ? 13 : 20)}
+    <text x={x} y={y} textAnchor={anchor} className={halo ? 'flow-label halo' : 'flow-label'}>
+      <tspan x={x} dy="-0.2em">
+        {name.length > max ? `${name.slice(0, max - 1)}…` : name}
       </tspan>
       <tspan x={x} dy="1.15em" className="flow-amount">
         {children}
       </tspan>
     </text>
   );
-}
-
-function shorten(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 /** A band of thickness `h` from (x0, y0) to (x1, y1), curving halfway. */
