@@ -35,7 +35,8 @@ type Tab = (typeof TABS)[number][0];
 
 /**
  * A page opened in a tab, with a back link: Import from Accounts, Categories from Settings,
- * "Set up AI" from either, and a report's or an account's transactions. Each tab keeps its own
+ * "Set up AI" from either, a report's or an account's transactions, and a month opened from
+ * Trends. Each tab keeps its own
  * stack of pages, as iOS and Android do, and the ones underneath stay mounted, keeping their
  * state.
  */
@@ -44,13 +45,15 @@ type Page =
   | { kind: 'categories' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
-  | { kind: 'transactions'; view: TransactionView };
+  | { kind: 'transactions'; view: TransactionView }
+  | { kind: 'report'; view: ReportView };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
   categories: 'Categories',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
+  report: 'Reports',
 };
 
 /** A page, and where the screen under it was scrolled to, for going back. */
@@ -231,6 +234,28 @@ export function App() {
                   />
                 </>
               )}
+              {page.kind === 'report' && (
+                <>
+                  <BackButton label={backLabel(index)} onBack={back} />
+                  <ReportsScreen
+                    db={storage.db}
+                    household={storage.household}
+                    dataVersion={dataVersion}
+                    view={page.view}
+                    onViewChange={(view) => {
+                      setPages((stack) =>
+                        stack.map((layer, i) =>
+                          i === index ? { ...layer, page: { kind: 'report', view } } : layer,
+                        ),
+                      );
+                    }}
+                    onShowTransactions={showTransactions}
+                    onOpenReport={(view) => {
+                      open({ kind: 'report', view });
+                    }}
+                  />
+                </>
+              )}
             </div>
           ))}
         {storage.status === 'ready' && (
@@ -267,6 +292,9 @@ export function App() {
                 view={reportView}
                 onViewChange={setReportView}
                 onShowTransactions={showTransactions}
+                onOpenReport={(view) => {
+                  open({ kind: 'report', view });
+                }}
               />
             )}
             {tab === 'settings' && (

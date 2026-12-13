@@ -184,8 +184,11 @@ Spec: see `docs/requirements.md`.
       showing. Check on the phone how it feels.
 - [x] No explanatory notes under the reports (user feedback, Dec 2026): the screens should make
       it clear.
+- [x] Trends (decision 0018): a year's spending month by month as bars, with a dashed average
+      that leaves out empty months and the month in progress. Pick a category under the chart
+      to follow it; tap a month for its amount, and open that month's Spending report as a page.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
-- [ ] Your year · Recurring and subscriptions · Trends
+- [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

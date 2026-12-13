@@ -258,3 +258,73 @@ describe('cash flow', () => {
     expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });
 });
+
+describe('trends', () => {
+  it('shows a year month by month, follows a category, and opens a month', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([chaseCardCsv], 'Chase1234_Activity20261101_20261231_20261209.CSV'),
+      new File([amexCsv], 'activity.csv', { type: 'text/csv' }),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Import 11 transactions' }));
+    await screen.findByText('Added 11 transactions.');
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Trends' }));
+
+    // Always a year.
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Period' })).toBeNull();
+    const chart = screen.getByRole('group', { name: 'Spending by month' });
+    const months = () =>
+      within(chart)
+        .getAllByRole('button')
+        .map((m) => m.getAttribute('aria-label'));
+    const stats = () => [...document.querySelectorAll('.flow-stats dd')].map((d) => d.textContent);
+    // Uncategorized card payments came in, so November is below zero until they're filed.
+    expect(months().slice(10)).toEqual(['November 2026, -$1,647', 'December 2026, $311']);
+    expect(rows('Follow')).toEqual([
+      ['All spending', '-$1,336.21'],
+      ['Food & Dining', '$174.45', '92%'],
+      ['Travel & Lifestyle', '$15.49', '8%'],
+      ['Uncategorized', '-$1,526.15'],
+    ]);
+
+    // Follow one category. December isn't over, so the average is November's.
+    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
+    expect(screen.getByRole('button', { name: /^Food & Dining/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /^All spending/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(months().slice(10)).toEqual(['November 2026, $0', 'December 2026, $174']);
+    expect(stats()).toEqual(['$174', '$0']);
+
+    // A month opens its report as a page in the tab, with the category open.
+    await user.click(within(chart).getByRole('button', { name: 'December 2026, $174' }));
+    const selected = screen.getByRole('region', { name: 'Selected' });
+    expect(selected).toHaveTextContent('$174.45 spent so far');
+    await user.click(within(selected).getByRole('button', { name: 'Open December 2026' }));
+    expect(await screen.findByRole('heading', { name: 'December 2026' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Spending' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Sub-categories of Food & Dining' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
+
+    // Back to Trends as it was left; a year with nothing in it says so.
+    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
+    expect(await screen.findByRole('heading', { name: '2026' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Previous year' }));
+    expect(screen.getByText('Nothing spent in 2025.')).toBeVisible();
+  });
+});

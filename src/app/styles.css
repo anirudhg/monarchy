@@ -1350,3 +1350,94 @@ section + .picker-list {
   stroke-width: 3px;
   stroke-linejoin: round;
 }
+
+/* Trends: a column per month from zero, in the spending color, and a dashed average. */
+.trend {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1rem 0 0.5rem;
+  overflow: visible;
+}
+
+.trend-grid,
+.trend-baseline {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.trend-baseline {
+  stroke: var(--muted);
+}
+
+.trend-axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-axis.ahead {
+  opacity: 0.5;
+}
+
+.trend-bar {
+  fill: var(--flow-spending);
+  transition: opacity 0.15s;
+}
+
+.trend-month.dim .trend-bar {
+  opacity: 0.35;
+}
+
+.trend-hit {
+  fill: transparent;
+}
+
+.trend-month {
+  cursor: pointer;
+  outline: none;
+}
+
+.trend-month:focus-visible .trend-hit {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.trend-value,
+.trend-average text {
+  fill: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-average {
+  pointer-events: none;
+}
+
+.trend-average line {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.trend-average text {
+  fill: var(--muted);
+  font-weight: 400;
+}
+
+.trend-value.halo {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* The categories under Trends pick what the bars follow. */
+.breakdown-row[aria-pressed='true'] {
+  margin: 0 -0.5rem;
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+  border-radius: 8px;
+  background: var(--surface);
+}

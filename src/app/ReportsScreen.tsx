@@ -10,6 +10,7 @@ import {
 import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate } from '../domain/model';
 import { formatMoney } from '../domain/money';
+import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
   isFiltered,
@@ -24,6 +25,7 @@ import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
 import { formatMonth, todayIso } from './format';
+import { TrendChart } from './TrendChart';
 import { useAsync } from './useAsync';
 
 /** What the report shows. Kept by the app while it's open. */
@@ -38,9 +40,11 @@ export interface ReportView {
   expanded: readonly Id[];
   /** Cash flow boxes split open, by their `opens` key. */
   flowExpanded: readonly string[];
+  /** What the Trends bars follow. */
+  trendFocus: TrendFocus;
 }
 
-export type Report = 'spending' | 'cashFlow';
+export type Report = 'spending' | 'cashFlow' | 'trends';
 
 export const DEFAULT_REPORT: ReportView = {
   report: 'spending',
@@ -49,11 +53,13 @@ export const DEFAULT_REPORT: ReportView = {
   filter: NO_FILTER,
   expanded: [],
   flowExpanded: [],
+  trendFocus: null,
 };
 
 const REPORTS: readonly (readonly [Report, string])[] = [
   ['spending', 'Spending'],
   ['cashFlow', 'Cash flow'],
+  ['trends', 'Trends'],
 ];
 
 const PERIODS: readonly (readonly [Period, string])[] = [
@@ -65,7 +71,8 @@ const PERIODS: readonly (readonly [Period, string])[] = [
  * Reports for a month or a year. Spending: a ranked list with a bar per category, since
  * spending is usually dominated by a few categories; tap a row for its transactions, and the
  * arrow on a category opens its sub-categories in place. Cash flow: where the money came from
- * and went, as a Sankey sized for a phone (decision 0017).
+ * and went, as a Sankey sized for a phone (decision 0017). Trends: a year's spending month by
+ * month, for everything or one category, with a month opening its report (decision 0018).
  */
 export function ReportsScreen({
   db,
@@ -74,6 +81,7 @@ export function ReportsScreen({
   view,
   onViewChange,
   onShowTransactions,
+  onOpenReport,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -82,8 +90,12 @@ export function ReportsScreen({
   onViewChange: (view: ReportView) => void;
   /** Opens Transactions with this filter. */
   onShowTransactions: (filter: TransactionFilter) => void;
+  /** Opens another report, as a page over this one. */
+  onOpenReport: (view: ReportView) => void;
 }) {
   const [filtering, setFiltering] = useState(false);
+  // The Trends month tapped, "YYYY-MM".
+  const [month, setMonth] = useState<string | null>(null);
   const data = useAsync(
     async () => {
       const [transactions, accounts, tree] = await Promise.all([
@@ -110,19 +122,28 @@ export function ReportsScreen({
 
   const today = todayIso();
   const anchor = view.anchor ?? today;
-  const { from, to } = periodRange(view.period, anchor);
+  // Trends always shows a year.
+  const period = view.report === 'trends' ? 'year' : view.period;
+  const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
-  const periodName = view.period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
+  const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
   const inPeriod = applyFilter(transactions, { ...NO_FILTER, from, to });
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
   const flow = cashFlow(shown, tree, { open: view.flowExpanded });
+  // A category with nothing spent this year isn't in the list to pick, so follow everything.
+  const focus =
+    view.trendFocus !== null && breakdown.rows.some((row) => row.id === view.trendFocus?.category)
+      ? view.trendFocus
+      : null;
+  const trend = spendingTrend(shown, tree, { year: Number(anchor.slice(0, 4)), today, focus });
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
   };
   const step = (steps: number) => {
-    change({ anchor: shiftPeriod(view.period, anchor, steps) });
+    setMonth(null);
+    change({ anchor: shiftPeriod(period, anchor, steps) });
   };
   const showTransactions = (subcategories: readonly (Id | null)[]) => {
     const picked = view.filter.subcategories;
@@ -158,25 +179,27 @@ export function ReportsScreen({
           </button>
         ))}
       </div>
-      <div className="segmented" role="group" aria-label="Period">
-        {PERIODS.map(([period, label]) => (
-          <button
-            key={period}
-            type="button"
-            aria-pressed={view.period === period}
-            onClick={() => {
-              change({ period });
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {view.report !== 'trends' && (
+        <div className="segmented" role="group" aria-label="Period">
+          {PERIODS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view.period === value}
+              onClick={() => {
+                change({ period: value });
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="period-stepper">
         <button
           type="button"
           className="secondary"
-          aria-label={`Previous ${view.period}`}
+          aria-label={`Previous ${period}`}
           onClick={() => {
             step(-1);
           }}
@@ -187,7 +210,7 @@ export function ReportsScreen({
         <button
           type="button"
           className="secondary"
-          aria-label={`Next ${view.period}`}
+          aria-label={`Next ${period}`}
           disabled={isCurrent}
           onClick={() => {
             step(1);
@@ -203,6 +226,25 @@ export function ReportsScreen({
             <span className="muted small">Spent</span>
             <strong>{formatMoney(breakdown.total, household.currency)}</strong>
           </p>
+        ) : view.report === 'trends' ? (
+          <dl className="flow-stats">
+            <div>
+              <dt>
+                {focus === null
+                  ? 'Spent'
+                  : (breakdown.rows.find((row) => row.id === focus.category)?.name ?? 'Spent')}
+              </dt>
+              <dd>{formatMoney(trend.total, household.currency, { whole: true })}</dd>
+            </div>
+            <div>
+              <dt>Per month</dt>
+              <dd>
+                {trend.average === null
+                  ? '–'
+                  : formatMoney(trend.average, household.currency, { whole: true })}
+              </dd>
+            </div>
+          </dl>
         ) : (
           <dl className="flow-stats">
             <div>
@@ -252,7 +294,65 @@ export function ReportsScreen({
         </div>
       )}
 
-      {view.report === 'cashFlow' ? (
+      {view.report === 'trends' ? (
+        breakdown.rows.length === 0 ? (
+          <p className="muted">Nothing spent in {periodName}.</p>
+        ) : (
+          <>
+            <TrendChart
+              trend={trend}
+              currency={household.currency}
+              today={today}
+              selected={month}
+              onSelect={setMonth}
+              onOpen={(picked) => {
+                onOpenReport({
+                  ...view,
+                  report: 'spending',
+                  period: 'month',
+                  anchor: `${picked}-01`,
+                  expanded: focus?.category ? [focus.category] : [],
+                });
+              }}
+            />
+            <ul className="plain-list breakdown" aria-label="Follow">
+              <li>
+                <div className="breakdown-item">
+                  <button
+                    type="button"
+                    className="breakdown-row"
+                    aria-pressed={focus === null}
+                    onClick={() => {
+                      change({ trendFocus: null });
+                    }}
+                  >
+                    <span className="breakdown-label">
+                      <span>All spending</span>
+                      <span>{formatMoney(breakdown.total, household.currency)}</span>
+                    </span>
+                  </button>
+                  <span className="breakdown-spacer" aria-hidden="true" />
+                </div>
+              </li>
+              {breakdown.rows.map((row) => (
+                <li key={row.id ?? 'uncategorized'}>
+                  <div className="breakdown-item">
+                    <BreakdownBar
+                      row={row}
+                      currency={household.currency}
+                      pressed={focus !== null && focus.category === row.id}
+                      onOpen={() => {
+                        change({ trendFocus: { category: row.id } });
+                      }}
+                    />
+                    <span className="breakdown-spacer" aria-hidden="true" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      ) : view.report === 'cashFlow' ? (
         <>
           {flow.left.length === 0 && flow.right.length === 0 ? (
             <p className="muted">Nothing came in or went out in {periodName}.</p>
@@ -369,21 +469,23 @@ export function ReportsScreen({
 
 /**
  * A row: name and amount, and under them a bar as long as its share of what was spent.
- * A negative amount (more came in than went out) has no bar. Rows to check say so.
+ * A negative amount (more came in than went out) has no bar. `pressed` makes it a toggle.
  */
 function BreakdownBar({
   row,
   currency,
   onOpen,
+  pressed,
 }: {
   row: BreakdownRow;
   currency: string;
   onOpen: () => void;
+  pressed?: boolean;
 }) {
   const share = row.share;
   const percent = share === null ? null : Math.round(share * 100);
   return (
-    <button type="button" className="breakdown-row" onClick={onOpen}>
+    <button type="button" className="breakdown-row" aria-pressed={pressed} onClick={onOpen}>
       <span className="breakdown-label">
         <span>{row.name}</span>
         <span>{formatMoney(row.amount, currency)}</span>
