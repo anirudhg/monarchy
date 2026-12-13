@@ -187,6 +187,12 @@ Spec: see `docs/requirements.md`.
 - [x] Trends (decision 0018): a year's spending month by month as bars, with a dashed average
       that leaves out empty months and the month in progress. Pick a category under the chart
       to follow it; tap a month for its amount, and open that month's Spending report as a page.
+- [x] Each report keeps its own Month/Year choice, starting on Month for Spending and Year for
+      Cash flow (user feedback, Dec 2026).
+- [x] Pages in other tabs stay open (user feedback, Dec 2026): leaving an import halfway and
+      coming back finds it where it was. Reading files shows "Reading 3 of 8 files…" with a
+      progress bar, and a file iOS can't hand over is listed as failed instead of stopping
+      the import.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

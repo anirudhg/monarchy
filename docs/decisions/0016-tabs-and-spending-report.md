@@ -16,8 +16,10 @@ The first report is spending by category. It has to decide what counts as spendi
   Categories and rules is a row in Settings. Pages open inside a tab with a back link and
   stack, keeping their state (and scroll position) underneath. **Each tab keeps its own
   stack,** as iOS tab bars and Android's multiple back stacks do: another tab shows where it
-  was left, and tapping the tab you're on goes back to its top. The app never switches tabs
-  for you, except to show what an import or an AI run just added.
+  was left, and tapping the tab you're on goes back to its top. Pages in other tabs stay
+  open, hidden, so their work goes on (an import keeps reading while you look at another tab,
+  as Apple's guidance says a tab should keep its place). The app never switches tabs for you,
+  except to show what an import or an AI run just added.
 - **Swipe right on a page to go back,** as on iOS (from anywhere on the page, as iOS 26
   allows, not only the edge). iOS gives home-screen web apps no swipe-back (WebKit bug
   152687), so the app has its own: the page follows the finger with the screen underneath
@@ -36,7 +38,9 @@ The first report is spending by category. It has to decide what counts as spendi
   uncategorized deposit is negative spending (a minus amount, no bar), and transfers that
   don't net to zero (one side not imported, or a payment filed wrong) show what's left. The
   total is net, so these move it.
-- **A month or a year at a time,** stepped with ‹ and ›; the report's filter has accounts
+- **A month or a year at a time,** stepped with ‹ and ›. Spending and Cash flow each keep
+  their own choice, starting on Month and Year, and show the same time when you switch
+  between them. The report's filter has accounts
   and categories but no dates. Tapping any row (a category, a sub-category or
   Uncategorized) opens its transactions for that period as a page in Reports; the arrow on a
   category opens its sub-categories under it.
@@ -53,6 +57,8 @@ they count in full. For a day they were marked "⚠ Check this"; the user then c
 them like any other category and leave flagging to milestone 6's gentle flags (2026-12-13).
 At first, a tapped row switched to the Transactions tab and replaced its filter; going back
 meant finding the report again, so transactions now open in the tab you're in (2026-12-13).
+At first, only the tab showing kept its pages open, so leaving an import started it over;
+and one Month/Year choice was shared by both reports (2026-12-13).
 
 ## Consequences
 

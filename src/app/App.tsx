@@ -36,9 +36,9 @@ type Tab = (typeof TABS)[number][0];
 /**
  * A page opened in a tab, with a back link: Import from Accounts, Categories from Settings,
  * "Set up AI" from either, a report's or an account's transactions, and a month opened from
- * Trends. Each tab keeps its own
- * stack of pages, as iOS and Android do, and the ones underneath stay mounted, keeping their
- * state.
+ * Trends. Each tab keeps its own stack of pages, as iOS does. Every page stays mounted, hidden
+ * when it's underneath another or in another tab, so it keeps its state: an import keeps going
+ * while you look at another tab.
  */
 type Page =
   | { kind: 'import' }
@@ -75,8 +75,11 @@ export function App() {
   const [tab, setTab] = useState<Tab>('accounts');
   const [stacks, setStacks] = useState(NO_PAGES);
   const pages = stacks[tab];
+  const setPagesOf = (owner: Tab, change: (stack: readonly Layer[]) => readonly Layer[]) => {
+    setStacks((all) => ({ ...all, [owner]: change(all[owner]) }));
+  };
   const setPages = (change: (stack: readonly Layer[]) => readonly Layer[]) => {
-    setStacks((all) => ({ ...all, [tab]: change(all[tab]) }));
+    setPagesOf(tab, change);
   };
   // Where to scroll once the next screen is showing.
   const pendingScroll = useRef<number | null>(null);
@@ -89,18 +92,24 @@ export function App() {
     setPages((stack) => [...stack, { page, returnY: window.scrollY }]);
     pendingScroll.current = 0;
   };
-  const back = () => {
-    pendingScroll.current = pages.at(-1)?.returnY ?? 0;
-    setPages((stack) => stack.slice(0, -1));
+  // Closes the top page of a tab: the one showing, unless a page in another tab finished.
+  const back = (owner: Tab = tab) => {
+    if (owner === tab) pendingScroll.current = pages.at(-1)?.returnY ?? 0;
+    setPagesOf(owner, (stack) => stack.slice(0, -1));
   };
   // Swipe right on a page to go back, with the screen underneath showing as it was left.
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  const swipe = useSwipeBack(back, () => {
-    const element = pages.length > 1 ? layers.current[pages.length - 2] : root.current;
-    const top = pages.at(-1);
-    return element && top ? { element, scrollY: top.returnY } : null;
-  });
+  const swipe = useSwipeBack(
+    () => {
+      back();
+    },
+    () => {
+      const element = pages.length > 1 ? layers.current[pages.length - 2] : root.current;
+      const top = pages.at(-1);
+      return element && top ? { element, scrollY: top.returnY } : null;
+    },
+  );
   const showTransactions = (filter: TransactionFilter) => {
     open({ kind: 'transactions', view: { ...DEFAULT_VIEW, filter } });
   };
@@ -113,10 +122,12 @@ export function App() {
   const openAiSetup = (then: (() => void) | null = null) => {
     open({ kind: 'aiSetup', then });
   };
-  // The label of the back link on page `index`: whatever is underneath it.
-  const backLabel = (index: number): string => {
-    const below = pages[index - 1];
-    return below ? PAGE_TITLE[below.page.kind] : (TABS.find(([value]) => value === tab)?.[1] ?? '');
+  // The label of the back link on page `index` of a tab: whatever is underneath it.
+  const backLabel = (owner: Tab, index: number): string => {
+    const below = stacks[owner][index - 1];
+    return below
+      ? PAGE_TITLE[below.page.kind]
+      : (TABS.find(([value]) => value === owner)?.[1] ?? '');
   };
   // The Transactions filter and sort, kept across tabs while the app is open.
   const [transactionView, setTransactionView] = useState<TransactionView>(DEFAULT_VIEW);
@@ -169,95 +180,123 @@ export function App() {
           </section>
         )}
         {storage.status === 'ready' &&
-          pages.map(({ page }, index) => (
-            <div
-              key={`${tab}:${String(index)}`}
-              hidden={index !== pages.length - 1}
-              className="page-layer"
-              ref={(element) => {
-                layers.current[index] = element;
-                if (index === pages.length - 1) swipe.attach(element);
-              }}
-            >
-              {page.kind === 'aiSetup' && (
-                <AiSetupScreen
-                  db={storage.db}
-                  household={storage.household}
-                  backLabel={backLabel(index)}
-                  onClose={back}
-                  onSaved={() => {
-                    back();
-                    setDataVersion((v) => v + 1);
-                    page.then?.();
-                  }}
-                />
-              )}
-              {page.kind === 'import' && (
-                <>
-                  <BackButton label={backLabel(index)} onBack={back} />
-                  <ImportScreen
+          TABS.flatMap(([owner]) =>
+            stacks[owner].map(({ page }, index) => (
+              <div
+                key={`${owner}:${String(index)}`}
+                hidden={owner !== tab || index !== stacks[owner].length - 1}
+                className="page-layer"
+                ref={(element) => {
+                  // Swiping back works on the tab showing.
+                  if (owner !== tab) return;
+                  layers.current[index] = element;
+                  if (index === pages.length - 1) swipe.attach(element);
+                }}
+              >
+                {page.kind === 'aiSetup' && (
+                  <AiSetupScreen
                     db={storage.db}
                     household={storage.household}
-                    onImported={reload}
-                    onSetUpAi={openAiSetup}
-                    onStartAi={ai.start}
-                    onDone={() => {
-                      back();
-                      setTab('transactions');
+                    backLabel={backLabel(owner, index)}
+                    onClose={() => {
+                      back(owner);
+                    }}
+                    onSaved={() => {
+                      back(owner);
+                      setDataVersion((v) => v + 1);
+                      page.then?.();
                     }}
                   />
-                </>
-              )}
-              {page.kind === 'categories' && (
-                <>
-                  <BackButton label={backLabel(index)} onBack={back} />
-                  <CategoriesScreen db={storage.db} household={storage.household} />
-                </>
-              )}
-              {page.kind === 'transactions' && (
-                <>
-                  <BackButton label={backLabel(index)} onBack={back} />
-                  <TransactionsScreen
-                    db={storage.db}
-                    household={storage.household}
-                    view={page.view}
-                    onViewChange={(view) => {
-                      setPages((stack) =>
-                        stack.map((layer, i) =>
-                          i === index ? { ...layer, page: { kind: 'transactions', view } } : layer,
-                        ),
-                      );
-                    }}
-                    dataVersion={dataVersion}
-                    onStartAi={startAiOnce}
-                    onEdited={reload}
-                  />
-                </>
-              )}
-              {page.kind === 'report' && (
-                <>
-                  <BackButton label={backLabel(index)} onBack={back} />
-                  <ReportsScreen
-                    db={storage.db}
-                    household={storage.household}
-                    dataVersion={dataVersion}
-                    view={page.view}
-                    onViewChange={(view) => {
-                      setPages((stack) =>
-                        stack.map((layer, i) =>
-                          i === index ? { ...layer, page: { kind: 'report', view } } : layer,
-                        ),
-                      );
-                    }}
-                    onShowTransactions={showTransactions}
-                    onOpenReport={(view) => {
-                      open({ kind: 'report', view });
-                    }}
-                  />
-                </>
-              )}
-            </div>
-          ))}
+                )}
+                {page.kind === 'import' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <ImportScreen
+                      db={storage.db}
+                      household={storage.household}
+                      onImported={reload}
+                      onSetUpAi={openAiSetup}
+                      onStartAi={ai.start}
+                      onDone={() => {
+                        back(owner);
+                        setTab('transactions');
+                      }}
+                    />
+                  </>
+                )}
+                {page.kind === 'categories' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <CategoriesScreen db={storage.db} household={storage.household} />
+                  </>
+                )}
+                {page.kind === 'transactions' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <TransactionsScreen
+                      db={storage.db}
+                      household={storage.household}
+                      view={page.view}
+                      onViewChange={(view) => {
+                        setPagesOf(owner, (stack) =>
+                          stack.map((layer, i) =>
+                            i === index
+                              ? { ...layer, page: { kind: 'transactions', view } }
+                              : layer,
+                          ),
+                        );
+                      }}
+                      dataVersion={dataVersion}
+                      onStartAi={startAiOnce}
+                      onEdited={reload}
+                    />
+                  </>
+                )}
+                {page.kind === 'report' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <ReportsScreen
+                      db={storage.db}
+                      household={storage.household}
+                      dataVersion={dataVersion}
+                      view={page.view}
+                      onViewChange={(view) => {
+                        setPagesOf(owner, (stack) =>
+                          stack.map((layer, i) =>
+                            i === index ? { ...layer, page: { kind: 'report', view } } : layer,
+                          ),
+                        );
+                      }}
+                      onShowTransactions={showTransactions}
+                      onOpenReport={(view) => {
+                        open({ kind: 'report', view });
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            )),
+          )}
         {storage.status === 'ready' && (
           <div hidden={pages.length > 0} ref={root}>
             {tab === 'accounts' && (

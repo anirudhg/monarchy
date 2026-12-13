@@ -294,6 +294,13 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.import-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
 .field {
   display: flex;
   flex-direction: column;

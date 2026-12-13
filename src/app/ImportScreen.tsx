@@ -42,7 +42,7 @@ interface Selected {
 
 type Stage =
   | { name: 'pick' }
-  | { name: 'reading' }
+  | { name: 'reading'; done: number; total: number }
   | { name: 'preview'; selected: Selected[]; failed: Extract<ReadFile, { ok: false }>[] }
   | { name: 'saving' }
   | { name: 'done'; added: number; skipped: number }
@@ -58,23 +58,67 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onS
 
   async function onFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    setStage({ name: 'reading' });
-    const read = await Promise.all(
-      [...files].map(async (f) => readStatementFile(f.name, await f.text(), household.currency)),
-    );
-    const current = await listAccounts(db, household.id);
-    const good = read.filter((r): r is GoodFile => r.ok);
-    setStage({
-      name: 'preview',
-      selected: good.map((file) => ({
-        file,
-        choice: suggestAccount(file.statement.format, file.hints, current),
-      })),
-      failed: read.filter((r): r is Extract<ReadFile, { ok: false }> => !r.ok),
-    });
+    const total = files.length;
+    let done = 0;
+    setStage({ name: 'reading', done, total });
+    try {
+      const read = await Promise.all(
+        [...files].map(async (f): Promise<ReadFile> => {
+          let file: ReadFile;
+          try {
+            file = readStatementFile(f.name, await f.text(), household.currency);
+          } catch (error) {
+            // iOS can fail to hand over a file, such as one still in iCloud.
+            console.error(error);
+            file = {
+              fileName: f.name,
+              ok: false,
+              error: 'Couldn’t open this file. Try choosing it again.',
+            };
+          }
+          done += 1;
+          setStage({ name: 'reading', done, total });
+          return file;
+        }),
+      );
+      const current = await listAccounts(db, household.id);
+      const good = read.filter((r): r is GoodFile => r.ok);
+      setStage({
+        name: 'preview',
+        selected: good.map((file) => ({
+          file,
+          choice: suggestAccount(file.statement.format, file.hints, current),
+        })),
+        failed: read.filter((r): r is Extract<ReadFile, { ok: false }> => !r.ok),
+      });
+    } catch (error) {
+      console.error(error);
+      setStage({
+        name: 'error',
+        message: 'Something went wrong while reading the files. Nothing was imported.',
+      });
+    }
   }
 
-  if (stage.name === 'pick' || stage.name === 'reading') {
+  if (stage.name === 'reading') {
+    return (
+      <section>
+        <h1>Import</h1>
+        <p>
+          Reading {stage.done.toLocaleString()} of {stage.total.toLocaleString()}{' '}
+          {stage.total === 1 ? 'file' : 'files'}…
+        </p>
+        <progress
+          className="import-progress"
+          aria-label="Reading files"
+          value={stage.done}
+          max={stage.total}
+        />
+      </section>
+    );
+  }
+
+  if (stage.name === 'pick') {
     return (
       <section>
         <h1>Import</h1>
@@ -83,12 +127,11 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onS
           files at once. Files that overlap are fine: nothing is counted twice.
         </p>
         <label className="file-button">
-          {stage.name === 'reading' ? 'Reading…' : 'Choose CSV files'}
+          Choose CSV files
           <input
             type="file"
             accept=".csv,text/csv"
             multiple
-            disabled={stage.name === 'reading'}
             onChange={(e) => {
               void onFiles(e.currentTarget.files);
               e.currentTarget.value = '';

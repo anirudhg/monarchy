@@ -75,4 +75,46 @@ describe('import flow', () => {
     await chooseFiles([csvFile('notes.csv', 'Name,Phone\nA,1\n')]);
     expect(await screen.findByRole('alert')).toHaveTextContent(/doesn’t look like a Chase or Amex/);
   });
+
+  it('shows how far reading has got, and lists a file it couldn’t open', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
+    // One file iOS is slow to hand over, and one it can't.
+    let handOver: (text: string) => void = () => {};
+    const slow = csvFile(CHASE_NAME, '');
+    slow.text = () =>
+      new Promise((resolve) => {
+        handOver = resolve;
+      });
+    const broken = csvFile('broken.csv', '');
+    broken.text = () => Promise.reject(new DOMException('Could not read', 'NotReadableError'));
+    await chooseFiles([slow, broken]);
+
+    const progress = await screen.findByRole('progressbar', { name: 'Reading files' });
+    expect(progress).toHaveAttribute('value', '1');
+    expect(progress).toHaveAttribute('max', '2');
+    expect(screen.getByText('Reading 1 of 2 files…')).toBeVisible();
+
+    handOver(chaseCardCsv);
+    expect(await screen.findByText(CHASE_NAME)).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('broken.csv');
+    expect(alert).toHaveTextContent('Couldn’t open this file. Try choosing it again.');
+  });
+
+  it('keeps an import where it was while you look at another tab', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
+    await chooseFiles([csvFile('activity.csv', amexCsv)]);
+    expect(await screen.findByText('activity.csv')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeVisible();
+    expect(screen.queryByText('activity.csv')).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    expect(screen.getByText('activity.csv')).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Import \d+ transactions?$/ })).toBeVisible();
+  });
 });
