@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary } from '../storage/settings';
@@ -15,7 +15,7 @@ import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
 import { useStorage } from './useStorage';
-import { NO_FILTER } from '../domain/transactionFilter';
+import { NO_FILTER, type TransactionFilter } from '../domain/transactionFilter';
 
 const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
   persisted: 'Storage: protected from eviction',
@@ -33,35 +33,70 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 /**
- * A page opened over a tab, with a back link: Import from Accounts, Categories from Settings,
- * "Set up AI" from either. They stack, and the ones underneath stay mounted, keeping their state.
+ * A page opened in a tab, with a back link: Import from Accounts, Categories from Settings,
+ * "Set up AI" from either, and a report's or an account's transactions. Each tab keeps its own
+ * stack of pages, as iOS and Android do, and the ones underneath stay mounted, keeping their
+ * state.
  */
 type Page =
   | { kind: 'import' }
   | { kind: 'categories' }
   // `then` runs once a key is saved.
-  | { kind: 'aiSetup'; then: (() => void) | null };
+  | { kind: 'aiSetup'; then: (() => void) | null }
+  | { kind: 'transactions'; view: TransactionView };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
   categories: 'Categories',
   aiSetup: 'Set up AI',
+  transactions: 'Transactions',
+};
+
+/** A page, and where the screen under it was scrolled to, for going back. */
+interface Layer {
+  page: Page;
+  returnY: number;
+}
+
+const NO_PAGES: Record<Tab, readonly Layer[]> = {
+  accounts: [],
+  transactions: [],
+  reports: [],
+  settings: [],
 };
 
 export function App() {
   const storage = useStorage();
   const [persistence, setPersistence] = useState<PersistenceStatus | null>(null);
   const [tab, setTab] = useState<Tab>('accounts');
-  const [pages, setPages] = useState<readonly Page[]>([]);
+  const [stacks, setStacks] = useState(NO_PAGES);
+  const pages = stacks[tab];
+  const setPages = (change: (stack: readonly Layer[]) => readonly Layer[]) => {
+    setStacks((all) => ({ ...all, [tab]: change(all[tab]) }));
+  };
+  // Where to scroll once the next screen is showing.
+  const pendingScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null) return;
+    window.scrollTo(0, pendingScroll.current);
+    pendingScroll.current = null;
+  });
   const open = (page: Page) => {
-    setPages((stack) => [...stack, page]);
+    setPages((stack) => [...stack, { page, returnY: window.scrollY }]);
+    pendingScroll.current = 0;
   };
   const back = () => {
+    pendingScroll.current = pages.at(-1)?.returnY ?? 0;
     setPages((stack) => stack.slice(0, -1));
   };
+  const showTransactions = (filter: TransactionFilter) => {
+    open({ kind: 'transactions', view: { ...DEFAULT_VIEW, filter } });
+  };
+  // Another tab shows where it was left; the tab you're on goes back to its top.
   const goToTab = (next: Tab) => {
+    if (next === tab) setPages(() => []);
     setTab(next);
-    setPages([]);
+    pendingScroll.current = 0;
   };
   const openAiSetup = (then: (() => void) | null = null) => {
     open({ kind: 'aiSetup', then });
@@ -69,7 +104,7 @@ export function App() {
   // The label of the back link on page `index`: whatever is underneath it.
   const backLabel = (index: number): string => {
     const below = pages[index - 1];
-    return below ? PAGE_TITLE[below.kind] : (TABS.find(([value]) => value === tab)?.[1] ?? '');
+    return below ? PAGE_TITLE[below.page.kind] : (TABS.find(([value]) => value === tab)?.[1] ?? '');
   };
   // The Transactions filter and sort, kept across tabs while the app is open.
   const [transactionView, setTransactionView] = useState<TransactionView>(DEFAULT_VIEW);
@@ -122,8 +157,8 @@ export function App() {
           </section>
         )}
         {storage.status === 'ready' &&
-          pages.map((page, index) => (
-            <div key={index} hidden={index !== pages.length - 1}>
+          pages.map(({ page }, index) => (
+            <div key={`${tab}:${String(index)}`} hidden={index !== pages.length - 1}>
               {page.kind === 'aiSetup' && (
                 <AiSetupScreen
                   db={storage.db}
@@ -147,7 +182,8 @@ export function App() {
                     onSetUpAi={openAiSetup}
                     onStartAi={ai.start}
                     onDone={() => {
-                      goToTab('transactions');
+                      back();
+                      setTab('transactions');
                     }}
                   />
                 </>
@@ -156,6 +192,26 @@ export function App() {
                 <>
                   <BackButton label={backLabel(index)} onBack={back} />
                   <CategoriesScreen db={storage.db} household={storage.household} />
+                </>
+              )}
+              {page.kind === 'transactions' && (
+                <>
+                  <BackButton label={backLabel(index)} onBack={back} />
+                  <TransactionsScreen
+                    db={storage.db}
+                    household={storage.household}
+                    view={page.view}
+                    onViewChange={(view) => {
+                      setPages((stack) =>
+                        stack.map((layer, i) =>
+                          i === index ? { ...layer, page: { kind: 'transactions', view } } : layer,
+                        ),
+                      );
+                    }}
+                    dataVersion={dataVersion}
+                    onStartAi={startAiOnce}
+                    onEdited={reload}
+                  />
                 </>
               )}
             </div>
@@ -171,11 +227,7 @@ export function App() {
                   open({ kind: 'import' });
                 }}
                 onOpenAccount={(accountId) => {
-                  setTransactionView({
-                    ...transactionView,
-                    filter: { ...NO_FILTER, accounts: [accountId] },
-                  });
-                  goToTab('transactions');
+                  showTransactions({ ...NO_FILTER, accounts: [accountId] });
                 }}
               />
             )}
@@ -187,6 +239,7 @@ export function App() {
                 onViewChange={setTransactionView}
                 dataVersion={dataVersion}
                 onStartAi={startAiOnce}
+                onEdited={reload}
               />
             )}
             {tab === 'reports' && (
@@ -196,10 +249,7 @@ export function App() {
                 dataVersion={dataVersion}
                 view={reportView}
                 onViewChange={setReportView}
-                onShowTransactions={(filter) => {
-                  setTransactionView({ ...transactionView, filter });
-                  goToTab('transactions');
-                }}
+                onShowTransactions={showTransactions}
               />
             )}
             {tab === 'settings' && (

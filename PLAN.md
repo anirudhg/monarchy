@@ -176,6 +176,10 @@ Spec: see `docs/requirements.md`.
       Expenses flowing on into its categories in a third column; a category or Savings splits
       into sub-categories. Taxes withheld from paychecks show once paycheck breakdown is set up
       (milestone 5).
+- [x] Transactions open inside the tab you're in (user feedback, Dec 2026): a report row, a cash
+      flow box or an account opens a Transactions page with "‹ Reports" or "‹ Accounts", and
+      back returns to the screen as it was left. Each tab keeps its own pages; tapping the tab
+      you're on goes back to its top. The Transactions tab keeps its own filter.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging

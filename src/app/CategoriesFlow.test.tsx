@@ -91,7 +91,9 @@ describe('managing categories', () => {
       await screen.findByRole('button', { name: /Blue Bottle Coffee.*Coffee & Tea/ }),
     ).toBeInTheDocument();
 
-    // Delete the sub-category: its transaction has to move somewhere first.
+    // Delete the sub-category: its transaction has to move somewhere first. (Settings shows
+    // Categories as it was left; tapping Settings again goes back to its top.)
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await openCategory(user, 'Food & Dining');

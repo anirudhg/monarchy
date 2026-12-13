@@ -5,3 +5,6 @@ import { afterEach } from 'vitest';
 afterEach(() => {
   cleanup();
 });
+
+// jsdom doesn't scroll; the app scrolls when it opens or leaves a page.
+window.scrollTo = () => {};

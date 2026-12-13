@@ -104,9 +104,11 @@ describe('Set up AI', () => {
     expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
   });
 
-  it('closes when you go to another tab', async () => {
+  it('stays open in its tab, and tapping the tab again closes it', async () => {
     const user = await openSetup();
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('button', { name: 'Back to Settings' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
   });

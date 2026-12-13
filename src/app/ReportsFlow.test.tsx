@@ -64,15 +64,16 @@ describe('category breakdown', () => {
       ['Restaurants & Bars', '$6.25', '4%'],
     ]);
 
-    // A sub-category opens its transactions for the month.
+    // A sub-category opens its transactions for the month, without leaving Reports.
     await user.click(screen.getByRole('button', { name: /^Groceries/ }));
     expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
       'Groceries · Dec 1, 2026 – Dec 31, 2026',
     );
     expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('2 transactions');
+    expect(screen.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
 
-    // The report is as it was left, and a category opens all its transactions.
-    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    // Back: the report is as it was left. A category opens all its transactions.
+    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
     expect(
       await screen.findByRole('button', { name: 'Sub-categories of Food & Dining' }),
     ).toHaveAttribute('aria-expanded', 'true');
@@ -81,6 +82,13 @@ describe('category breakdown', () => {
       'Groceries, Restaurants & Bars and 1 more · Dec 1, 2026 – Dec 31, 2026',
     );
     expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('3 transactions');
+    // Tapping the tab you're on goes back to its top.
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await screen.findByRole('heading', { name: 'December 2026' });
+    // The Transactions tab keeps its own filter.
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    await screen.findByRole('heading', { name: 'Transactions' });
+    expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await screen.findByRole('heading', { name: 'December 2026' });
 
@@ -115,10 +123,30 @@ describe('category breakdown', () => {
     ]);
 
     // Uncategorized goes straight to its transactions.
+    const before = rows('Categories').find(([name]) => name === 'Uncategorized')?.[1];
     await user.click(screen.getByRole('button', { name: /^Uncategorized/ }));
     expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
       'Uncategorized · Jan 1, 2026 – Dec 31, 2026',
     );
+
+    // Filing one there shows in the report on the way back.
+    await user.click(
+      screen.getAllByRole('button', { name: /· Uncategorized$/ })[0] ?? document.body,
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Category: Uncategorized' }),
+    );
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search categories' }),
+      'groceries',
+    );
+    const results = screen.getByRole('list', { name: 'Results' });
+    await user.click(within(results).getAllByRole('button')[0] ?? results);
+    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
+    await screen.findByRole('heading', { name: '2026' });
+    expect(rows('Categories').find(([name]) => name === 'Uncategorized')?.[1]).not.toBe(before);
   });
 });
 
@@ -191,9 +219,11 @@ describe('cash flow', () => {
       'Groceries · Jan 1, 2026 – Dec 31, 2026',
     );
 
-    // Back on the report, the split is kept until it's put back together.
-    await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await user.click(await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }));
+    // Back on the report, the split and the tapped box are as they were.
+    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
+    expect(
+      await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
     expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });

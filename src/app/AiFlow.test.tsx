@@ -54,6 +54,8 @@ afterEach(() => {
 });
 
 async function importFile(user: User, name: string, csv: string) {
+  // Twice: the second tap goes back to the top of Accounts, past an earlier import.
+  await user.click(screen.getByRole('button', { name: 'Accounts' }));
   await user.click(screen.getByRole('button', { name: 'Accounts' }));
   await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
   await userEvent.upload(screen.getByLabelText<HTMLInputElement>(/Choose CSV files/), [

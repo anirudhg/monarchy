@@ -50,6 +50,8 @@ interface Props {
   onViewChange: (view: TransactionView) => void;
   /** Runs AI once (setting up a key first if needed), without turning AI on. */
   onStartAi: () => void;
+  /** After a transaction is changed: reloads this list, and screens open underneath it. */
+  onEdited: () => void;
 }
 
 export function TransactionsScreen({
@@ -59,13 +61,12 @@ export function TransactionsScreen({
   view,
   onViewChange,
   onStartAi,
+  onEdited,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
   const [filtering, setFiltering] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
-  // Bumped after an edit, to reload without losing the list.
-  const [version, setVersion] = useState(0);
   const data = useAsync(
     async () => {
       const [transactions, accounts, tree, rules, askable] = await Promise.all([
@@ -81,7 +82,7 @@ export function TransactionsScreen({
       );
       return { transactions, accountName, subcategoryName, tree, rules, askable };
     },
-    [db, household.id, dataVersion, version],
+    [db, household.id, dataVersion],
     { keepPrevious: true },
   );
 
@@ -260,7 +261,7 @@ export function TransactionsScreen({
           accountName={accountName.get(editing.accountId) ?? 'Account'}
           onClose={(changed) => {
             setEditing(null);
-            if (changed) setVersion((v) => v + 1);
+            if (changed) onEdited();
           }}
         />
       )}

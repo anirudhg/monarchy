@@ -55,7 +55,7 @@ describe('import flow', () => {
     const line = await screen.findByRole('status', { name: 'Filter' });
     expect(line).toHaveTextContent('Chase card ••1234');
     expect(line).toHaveTextContent('6 transactions');
-    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Accounts' }));
 
     // Re-import the same files: they go into the existing accounts and add nothing.
     await user.click(screen.getByRole('button', { name: 'Import more statements' }));

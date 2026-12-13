@@ -13,8 +13,11 @@ The first report is spending by category. It has to decide what counts as spendi
 ## Decision
 
 - **Tabs: Accounts, Transactions, Reports, Settings.** Import is a page opened from Accounts;
-  Categories and rules is a row in Settings. Pages open over a tab with a back link and
-  stack, keeping their state underneath.
+  Categories and rules is a row in Settings. Pages open inside a tab with a back link and
+  stack, keeping their state (and scroll position) underneath. **Each tab keeps its own
+  stack,** as iOS tab bars and Android's multiple back stacks do: another tab shows where it
+  was left, and tapping the tab you're on goes back to its top. The app never switches tabs
+  for you, except to show what an import or an AI run just added.
 - **Spending by category is a ranked list with a thin bar per row,** largest first, in one
   color. Spending is usually dominated by a few categories, which squeezes a donut's small
   slices; bars on one baseline compare more exactly, fit long names and scroll on a phone.
@@ -26,15 +29,21 @@ The first report is spending by category. It has to decide what counts as spendi
   total is net, so these move it.
 - **A month or a year at a time,** stepped with ‹ and ›; the report's filter has accounts
   and categories but no dates. Tapping any row (a category, a sub-category or
-  Uncategorized) opens Transactions filtered to it for that period; the arrow on a category
-  opens its sub-categories under it.
-- **Tapping an account** on the Accounts tab opens Transactions filtered to that account.
+  Uncategorized) opens its transactions for that period as a page in Reports; the arrow on a
+  category opens its sub-categories under it.
+- **Tapping an account** on the Accounts tab opens its transactions as a page in Accounts.
+- **A page of transactions** is the Transactions list with its own filter and sort, starting
+  from what was tapped; the Transactions tab's filter is left alone. Edits there reload the
+  screen underneath, so going back shows them (Baymard: back returns to the list as it was
+  left).
 
 **Updates (2026-12-12, user feedback):** at first, tapping a category opened a separate view of
 its sub-categories. Rows now open their transactions, and sub-categories open in place. At
 first, uncategorized money in and transfers were left out; the user wanted them exposed, so
 they count in full. For a day they were marked "⚠ Check this"; the user then chose to show
 them like any other category and leave flagging to milestone 6's gentle flags (2026-12-13).
+At first, a tapped row switched to the Transactions tab and replaced its filter; going back
+meant finding the report again, so transactions now open in the tab you're in (2026-12-13).
 
 ## Consequences
 
