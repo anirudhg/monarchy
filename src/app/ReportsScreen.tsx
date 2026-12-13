@@ -274,7 +274,7 @@ export function ReportsScreen({
             Money in is income; money out is taxes, savings and expenses. Kept is the share of
             income left after taxes and spending. Uncategorized money and transfers count in full,
             as their own boxes: ⚠ marks money that came in uncategorized, and transfers that don’t
-            net to zero. Taxes taken out of a paycheck before it’s paid aren’t in your statements.
+            net to zero. Taxes withheld from paychecks will show once paycheck breakdown is set up.
           </p>
         </>
       ) : (

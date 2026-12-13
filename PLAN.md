@@ -174,7 +174,7 @@ Spec: see `docs/requirements.md`.
       moves to the money-in side.
 - [x] Cash flow grouped as Taxes, Savings and Expenses (user feedback, Dec 2026): Expenses
       splits into categories, then sub-categories; transfers and uncategorized stay their own
-      boxes. Taxes shows only taxes paid directly until paychecks are broken down (milestone 5).
+      boxes. Taxes withheld from paychecks show once paycheck breakdown is set up (milestone 5).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions · Trends
 - [ ] Month exclusion and one-off tagging
@@ -183,7 +183,8 @@ Spec: see `docs/requirements.md`.
 
 - [x] RSU Income sub-category (in the default list since schema v7)
 - [ ] Pay stub template from ADP: gross pay and each deduction, with saving vs cost categories
-- [ ] Match payroll deposits in checking; show each as gross income minus deductions
+- [ ] Match payroll deposits in checking; show each as gross income minus deductions, so cash
+      flow shows gross pay in, and withheld taxes and 401(k) as Taxes and Savings
 - [ ] Mismatch note when a deposit differs from the template
 - [ ] Year-to-date check-in that spreads differences over paychecks since the last one
 
