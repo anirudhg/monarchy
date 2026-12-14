@@ -23,6 +23,15 @@ export default defineConfig({
       // iPhone viewport, touch and user agent, rendered with Chromium.
       use: { ...devices['iPhone 15'], defaultBrowserType: 'chromium' },
     },
+    {
+      // Safari's engine: closer to the phone than Chromium for scrolling, focus and touch.
+      // It isn't iOS, so the keyboard and system gestures still need the phone (docs/ios-traps.md).
+      name: 'webkit',
+      use: { ...devices['iPhone 15'] },
+      // Playwright's offline switch also cuts off WebKit's service worker, so a reload fails
+      // even though the worker is serving the page. Chromium runs that test.
+      grepInvert: /works offline/,
+    },
   ],
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort`,

@@ -1,0 +1,150 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+// Guards for the iPhone problems in docs/ios-traps.md. They run in Chromium and in WebKit
+// (Safari's engine); a fix for a new trap adds its test here.
+
+const fixture = (name: string) =>
+  readFileSync(new URL(`../src/import/fixtures/${name}`, import.meta.url));
+
+const files = [
+  {
+    name: 'Chase1234_Activity20261101_20261231_20261209.CSV',
+    mimeType: 'text/csv',
+    buffer: fixture('chase-card.csv'),
+  },
+  {
+    name: 'Chase0001_Activity20261101_20261130_20261209.CSV',
+    mimeType: 'text/csv',
+    buffer: fixture('chase-checking.csv'),
+  },
+  { name: 'activity.csv', mimeType: 'text/csv', buffer: fixture('amex.csv') },
+];
+
+async function importAll(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Import statements' }).click();
+  await page.locator('input[type=file]').setInputFiles(files);
+  await page.getByRole('button', { name: 'Import 17 transactions' }).click();
+  await expect(page.getByText('Added 17 transactions.')).toBeVisible();
+}
+
+const tab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+
+/** Controls on screen smaller than a fingertip (44 by 44), and how far the page scrolls sideways. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const small: string[] = [];
+    const controls = document.querySelectorAll<HTMLElement>(
+      'button, a[href], input, select, textarea',
+    );
+    for (const control of controls) {
+      if (control.closest('[hidden]')) continue;
+      // A checkbox or radio is tapped through its label.
+      const target =
+        control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type)
+          ? (control.closest('label') ?? control)
+          : control;
+      const box = target.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (box.width < 44 || box.height < 44) {
+        const name = control.getAttribute('aria-label') ?? control.textContent;
+        small.push(`${name.trim().slice(0, 30)} (${String(box.width)}×${String(box.height)})`);
+      }
+    }
+    return { small, sideways: document.documentElement.scrollWidth - window.innerWidth };
+  });
+}
+
+/** How far the tab bar's bottom sits from the bottom of the screen. */
+function tabBarGap(page: Page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector('.tabs');
+    return bar ? window.innerHeight - bar.getBoundingClientRect().bottom : null;
+  });
+}
+
+test.describe('iPhone traps', () => {
+  test('every tab: fingertip-sized controls, no sideways scroll, tab bar pinned to the bottom', async ({
+    page,
+  }) => {
+    await importAll(page);
+    for (const name of ['Accounts', 'Transactions', 'Reports', 'Settings']) {
+      await tab(page, name);
+      expect(await measure(page), name).toEqual({ small: [], sideways: 0 });
+      expect(await tabBarGap(page), name).toBe(0);
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      expect(await tabBarGap(page), `${name}, scrolled`).toBe(0);
+    }
+
+    // And in the sheets.
+    await tab(page, 'Transactions');
+    await page.getByRole('button', { name: 'Filter' }).click();
+    expect(await measure(page), 'Filter sheet').toEqual({ small: [], sideways: 0 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Blue Bottle Coffee/ }).click();
+    expect(await measure(page), 'Transaction sheet').toEqual({ small: [], sideways: 0 });
+  });
+
+  test('a sheet holds the page behind still and opens with nothing focused', async ({
+    page,
+    browserName,
+  }) => {
+    await importAll(page);
+    await tab(page, 'Transactions');
+    await expect(page.getByRole('button', { name: /^Blue Bottle Coffee/ })).toBeVisible();
+    await page.evaluate(() => {
+      window.scrollTo(0, 400);
+    });
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+
+    // Open a row that's already on screen, so nothing scrolls it into view first.
+    await page.evaluate(() => {
+      const rows = [...document.querySelectorAll<HTMLElement>('.tx-row')];
+      const onScreen = rows.find((row) => {
+        const box = row.getBoundingClientRect();
+        return box.top > 100 && box.bottom < window.innerHeight - 100;
+      });
+      onScreen?.click();
+    });
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    // iOS opens the keyboard or a menu for a focused field.
+    await expect(sheet).toBeFocused();
+
+    // What holds it: the page can't scroll, and the sheet's own scrolling doesn't hand over.
+    expect(
+      await page.evaluate(() => [
+        getComputedStyle(document.documentElement).overflow,
+        getComputedStyle(document.querySelector('.sheet') ?? document.body).overscrollBehaviorY,
+      ]),
+    ).toEqual(['hidden', 'contain']);
+
+    // Mobile WebKit has no mouse wheel to try it with.
+    if (browserName === 'chromium') {
+      await page.mouse.move(200, 60);
+      await page.mouse.wheel(0, 600);
+      const box = await sheet.boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 600);
+      await page.mouse.wheel(0, 600);
+    }
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
+  test('an import keeps its place when you switch tabs', async ({ page }) => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Import statements' }).click();
+    await page.locator('input[type=file]').setInputFiles(files);
+    const importButton = page.getByRole('button', { name: 'Import 17 transactions' });
+    await expect(importButton).toBeVisible();
+
+    await tab(page, 'Reports');
+    await expect(importButton).toBeHidden();
+    await tab(page, 'Accounts');
+    await expect(importButton).toBeVisible();
+  });
+});

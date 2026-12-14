@@ -41,7 +41,7 @@ jobs:
 
       - run: npm run build
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
 
       # The exact build that passed the tests is what gets deployed.

@@ -11,7 +11,8 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
 
 - `npm run check`: everything CI runs (format, lint, typecheck, unit, build, e2e). Must pass before every push.
 - `npm test` / `npm run test:watch`: unit tests (Vitest, jsdom)
-- `npm run e2e`: Playwright against the production build on an emulated iPhone. Needs `npm run build` first.
+- `npm run e2e`: Playwright against the production build on an emulated iPhone, in Chromium and in
+  WebKit (Safari's engine). Needs `npm run build` first.
 - `npm run lint`, `npm run typecheck`, `npm run format`
 - `npm run dev`: dev server (no CSP in dev; the CSP is injected at build time)
 
@@ -25,6 +26,9 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
 4. **Review happens in chat.** Summarize what changed, key excerpts, test results and open questions.
 5. **Push only after the user says "ship it".** Push to `main`, which deploys to GitHub Pages.
 6. Update `PLAN.md` (and a decision record if a decision was made) in the same change.
+7. **Before any UI change, read `docs/ios-traps.md`** and handle the traps it touches. A fix for a
+   new iPhone problem adds a row there and a test in `e2e/ios.spec.ts` where a browser can show it.
+   Take screenshots for checks in WebKit.
 
 Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`, `ci:`).
 
