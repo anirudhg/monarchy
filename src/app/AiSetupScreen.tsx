@@ -103,17 +103,14 @@ export function AiSetupScreen({
       <BackButton label={backLabel} onBack={onClose} />
       <h1 id="setup-title">Set up AI</h1>
       <p className="muted small">
-        Anthropic’s Haiku model can categorize new merchants for you. Monarchy sends it merchant
-        names and categories, and nothing else. Most imports cost less than a cent.
+        Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and
+        categories.
       </p>
 
       <ol className="steps" aria-label="Get a key">
         <li>
           <strong>Buy $3 of credit</strong>
-          <span className="muted small">
-            This is the Claude Console, which has its own account. $3 covers hundreds of imports.
-            Turn off auto-reload.
-          </span>
+          <span className="muted small">$3 covers hundreds of imports. Turn off auto-reload.</span>
           <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
         </li>
         <li>

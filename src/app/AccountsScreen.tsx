@@ -40,9 +40,7 @@ export function AccountsScreen({ db, household, dataVersion, onImport, onOpenAcc
         <h1>Monarchy</h1>
         <p className="muted">Know what your year costs, calmly.</p>
         <div className="card">
-          <p>
-            Start by importing CSV statements from Chase or Amex. Two years is a good first import.
-          </p>
+          <p>Import CSV statements from Chase or Amex, ideally the last 2 years.</p>
           <button type="button" onClick={onImport}>
             Import statements
           </button>

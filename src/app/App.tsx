@@ -19,7 +19,7 @@ import { useStorage } from './useStorage';
 import { NO_FILTER, type TransactionFilter } from '../domain/transactionFilter';
 
 const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
-  persisted: 'Storage: protected from eviction',
+  persisted: 'Storage: protected',
   'not-persisted': 'Storage: may be cleared by the browser. Add to Home Screen to protect it.',
   unsupported: 'Storage: protection not supported by this browser',
 };
@@ -159,10 +159,7 @@ export function App() {
         {storage.status === 'error' && storage.error instanceof MigrationFailedError && (
           <section role="alert">
             <h1>Couldn’t update your data</h1>
-            <p>
-              This version of Monarchy needed to update the data on this phone, and the update
-              didn’t work. Your data is unchanged. Close Monarchy and open it again.
-            </p>
+            <p>Your data is unchanged. Close Monarchy and open it again.</p>
             <p className="muted small">
               If this keeps happening, note this: v{__BUILD_INFO__.version} ·{' '}
               {__BUILD_INFO__.commit} · from data v{storage.error.fromVersion}
@@ -173,9 +170,8 @@ export function App() {
           <section role="alert">
             <h1>Can’t open storage</h1>
             <p>
-              Monarchy keeps your data in this browser, and the browser didn’t allow it. Private
-              Browsing can cause this. Nothing has been saved. Try opening Monarchy from your Home
-              Screen.
+              This browser won’t let Monarchy save data, as in Private Browsing. Open Monarchy from
+              your Home Screen.
             </p>
           </section>
         )}

@@ -55,12 +55,10 @@ export function RulesScreen({
       {data.status === 'ready' && (
         <>
           {data.value.rules.length === 0 ? (
-            <p className="muted">
-              No rules yet. When you file a transaction, you can make a rule from it.
-            </p>
+            <p className="muted">No rules yet. Categorize a transaction to make one from it.</p>
           ) : (
             <>
-              <p className="muted small">Newest first. When two rules match, the newer one wins.</p>
+              <p className="muted small">Newest first. When 2 rules match, the newer one wins.</p>
               <ul className="plain-list rule-list">
                 {data.value.rules.map((rule) => (
                   <li key={rule.id}>

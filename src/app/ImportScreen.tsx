@@ -123,8 +123,8 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onS
       <section>
         <h1>Import</h1>
         <p className="muted">
-          Choose CSV exports from Chase (checking or credit card) or Amex. You can pick several
-          files at once. Files that overlap are fine: nothing is counted twice.
+          Choose CSV exports from Chase or Amex, as many as you like. Overlapping files are fine:
+          nothing is counted twice.
         </p>
         <label className="file-button">
           Choose CSV files

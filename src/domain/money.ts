@@ -63,15 +63,15 @@ export function parseAmount(input: string, currency: CurrencyCode): ParseResult 
   const whole = match?.[2];
   const fraction = match?.[3];
   if (!match || (whole === undefined && fraction === undefined)) {
-    return { ok: false, error: `Not an amount: "${input}"` };
+    return { ok: false, error: `Not an amount: “${input}”` };
   }
   const leading = match[1];
   const trailing = match[4];
   if (leading && trailing) {
-    return { ok: false, error: `Two signs in amount: "${input}"` };
+    return { ok: false, error: `Amount has 2 signs: “${input}”` };
   }
   if (leading === '-' || trailing === '-') {
-    if (negative) return { ok: false, error: `Two signs in amount: "${input}"` };
+    if (negative) return { ok: false, error: `Amount has 2 signs: “${input}”` };
     negative = true;
   }
 
@@ -80,14 +80,14 @@ export function parseAmount(input: string, currency: CurrencyCode): ParseResult 
   if (fractionDigits.length > exponent) {
     return {
       ok: false,
-      error: `Too many decimal places for ${currency} (max ${String(exponent)}): "${input}"`,
+      error: `Too many decimal places for ${currency} (max ${String(exponent)}): “${input}”`,
     };
   }
 
   const digits = (whole ?? '0').replaceAll(',', '') + fractionDigits.padEnd(exponent, '0');
   const value = Number(digits);
   if (!Number.isSafeInteger(value)) {
-    return { ok: false, error: `Amount too large: "${input}"` };
+    return { ok: false, error: `Amount too large: “${input}”` };
   }
   // Avoid producing -0.
   return { ok: true, value: minor(negative && value !== 0 ? -value : value) };

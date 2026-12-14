@@ -175,7 +175,7 @@ describe('AI after an import', () => {
     expect(
       await screen.findByText('Also categorize the 5 uncategorized transactions now?'),
     ).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await user.click(screen.getByRole('button', { name: 'Categorize now' }));
     expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
     expect(screen.queryByText(/Also categorize/)).toBeNull();
 

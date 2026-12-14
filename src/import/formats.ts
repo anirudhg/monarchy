@@ -64,7 +64,7 @@ type Field<T> = { ok: true; value: T } | { ok: false; error: string };
 function dateField(text: string): Field<IsoDate> {
   const value = parseUsDate(text);
   return value === null
-    ? { ok: false, error: `Not a date (expected MM/DD/YYYY): "${text}"` }
+    ? { ok: false, error: `Not a date (expected MM/DD/YYYY): “${text}”` }
     : { ok: true, value };
 }
 

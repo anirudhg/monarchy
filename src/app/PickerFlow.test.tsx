@@ -114,7 +114,7 @@ describe('picking a category', () => {
     expect(screen.getByText('Searched without picking').closest('div')).toHaveTextContent('1');
   });
 
-  it('makes a sub-category from the search and files the transaction under it', async () => {
+  it('makes a sub-category from the search and categorizes the transaction under it', async () => {
     const user = await importAmex();
     await open(user, 'Target');
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
@@ -155,7 +155,7 @@ describe('picking a category', () => {
 
     // Filed, then the usual rule offer.
     const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
-    expect(within(offer).getByText(/Filed under Pet sitting\./)).toBeVisible();
+    expect(within(offer).getByText(/Categorized as Pet sitting\./)).toBeVisible();
     await noRule(user, 'Target', 'Pet sitting');
 
     // It's a sub-category like any other.

@@ -132,10 +132,7 @@ export function TransactionSheet({
           onClose(true);
         }}
       >
-        <p>
-          Filed under {subName}. A rule files matching transactions for you, now and in future
-          imports.
-        </p>
+        <p>Categorized as {subName}.</p>
         <p className="muted small">
           {describeCriteria(step.suggestion, household.currency)} → {subName}
         </p>

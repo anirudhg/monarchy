@@ -192,7 +192,7 @@ export function SettingsScreen({
                       onStartAi();
                     }}
                   >
-                    Yes
+                    Categorize now
                   </button>
                   <button
                     type="button"

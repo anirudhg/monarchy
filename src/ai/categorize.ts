@@ -59,6 +59,7 @@ function codesFor(options: readonly SubcategoryOption[]): Map<string, Subcategor
   return codes;
 }
 
+// Not on screen: this and the instructions below are sent to the model.
 function describe(code: string, option: SubcategoryOption): string {
   const line = `- ${code}: ${option.categoryName} › ${option.name}`;
   const definition = option.key === null ? undefined : SUBCATEGORY_DEFINITIONS[option.key];
@@ -67,6 +68,7 @@ function describe(code: string, option: SubcategoryOption): string {
   return `${line}. Covers: ${definition.covers}.${notHere}`;
 }
 
+// Not on screen: sent to the model.
 const INSTRUCTIONS = `You categorize bank transactions for a household budget app.
 For each merchant, answer with the code of the one sub-category it belongs to, or "${UNSURE}" if you can't tell with confidence. A wrong pick is worse than "${UNSURE}".
 The bank's category, when given, is a hint and may be wrong.

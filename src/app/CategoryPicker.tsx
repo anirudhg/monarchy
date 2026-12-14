@@ -54,7 +54,7 @@ export function CategoryPicker({
         <input
           type="search"
           aria-label="Search categories"
-          placeholder="Search, e.g. daycare or Lyft"
+          placeholder="Search, like daycare or Lyft"
           autoComplete="off"
           enterKeyHint="search"
           data-autofocus
