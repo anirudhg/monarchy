@@ -57,6 +57,8 @@ describe('rules', () => {
     ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
     expect(within(sheet()).getByLabelText('Text')).toHaveValue("Trader Joe's");
+    // Nothing is focused for you: on the phone that would open the match menu.
+    expect(sheet()).toHaveFocus();
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText('1 past transaction matches')).toBeVisible();
     expect(within(sheet()).getByLabelText('Categorize it as Restaurants & Bars')).toBeChecked();

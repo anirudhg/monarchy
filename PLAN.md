@@ -200,6 +200,17 @@ Spec: see `docs/requirements.md`.
 - [x] Sheets on iOS (user feedback, Dec 2026): a sheet fits above the keyboard, so the end of a
       list can be scrolled to while typing, and the page behind it no longer scrolls. Check on
       the phone.
+- [x] Cash flow shows every category, with no "Other" box, and money spent beyond what came
+      in shows as Deficit (user feedback, Dec 2026; decision 0017).
+- [x] Search transactions by merchant or bank description, from a field at the top of the
+      list (user feedback, Dec 2026).
+- [x] Uncategorized is always at the end of the picker, ticked when it's the current one, so a
+      transaction can be put back (user feedback, Dec 2026).
+- [x] Swipe back starts from the left edge or from a sideways drag, even one that starts with
+      a tiny move (user feedback, Dec 2026; decision 0016). Check on the phone.
+- [x] Sheets don't put the cursor anywhere on their own, except the category search, so the
+      rule sheet opens without its match menu open; a sheet ignores a stale keyboard offset
+      left behind by iOS 26 (user feedback, Dec 2026).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

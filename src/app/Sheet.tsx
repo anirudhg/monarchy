@@ -5,7 +5,9 @@ let openSheets = 0;
 
 /**
  * A bottom sheet: a modal panel for a short task. Escape or tapping outside
- * closes it; focus moves into it on open and back to where it was on close.
+ * closes it; focus moves into it on open and back to where it was on close. It lands on the
+ * panel, not a field, since iOS opens the keyboard or a menu for a focused field: a field that
+ * should take typing straight away (a search) asks with `data-autofocus`.
  * The page behind doesn't scroll while it's open, and it fits the part of the screen you
  * can see: iOS shrinks only that when the keyboard opens, leaving the page's layout (and a
  * sheet pinned to its bottom) under the keyboard.
@@ -31,7 +33,10 @@ export function Sheet({
     const fit = () => {
       const element = backdrop.current;
       if (!element || !viewport) return;
-      element.style.top = `${String(viewport.offsetTop)}px`;
+      // iOS 26 can leave a stale offset behind once the keyboard closes; the visible part
+      // never sits lower than the bottom of the page's layout.
+      const top = Math.max(0, Math.min(viewport.offsetTop, window.innerHeight - viewport.height));
+      element.style.top = `${String(top)}px`;
       element.style.height = `${String(viewport.height)}px`;
     };
     fit();
@@ -58,8 +63,8 @@ export function Sheet({
 
   useEffect(() => {
     const previous = document.activeElement;
-    const first = panel.current?.querySelector<HTMLElement>('input, select, textarea, button');
-    (first ?? panel.current)?.focus();
+    const field = panel.current?.querySelector<HTMLElement>('[data-autofocus]');
+    (field ?? panel.current)?.focus();
     return () => {
       if (previous instanceof HTMLElement) previous.focus();
     };

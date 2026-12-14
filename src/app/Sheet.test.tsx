@@ -42,5 +42,35 @@ describe('Sheet', () => {
     });
     expect(backdrop?.style.height).toBe('300px');
     expect(backdrop?.style.top).toBe('40px');
+
+    // The keyboard closes, but iOS 26 can leave the offset behind: there's nothing above to pan
+    // past, so the sheet stays on the screen.
+    viewport.height = window.innerHeight;
+    viewport.offsetTop = 300;
+    act(() => {
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    expect(backdrop?.style.top).toBe('0px');
+  });
+
+  it('moves focus into the sheet, onto a field only when it asks', () => {
+    const first = render(
+      <Sheet title="Rule" onClose={() => {}}>
+        <select aria-label="Match">
+          <option>contains</option>
+        </select>
+      </Sheet>,
+    );
+    // iOS opens a menu or the keyboard for a focused field.
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    first.unmount();
+
+    render(
+      <Sheet title="Category" onClose={() => {}}>
+        <button type="button">Back</button>
+        <input aria-label="Search" data-autofocus />
+      </Sheet>,
+    );
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
   });
 });

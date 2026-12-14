@@ -59,7 +59,10 @@ describe('picking a category', () => {
     await open(user, 'Uber');
     expect(within(sheet()).queryByRole('group', { name: 'Suggested' })).toBeNull();
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
-    await user.type(within(sheet()).getByRole('searchbox', { name: 'Search categories' }), 'lyft');
+    // The search is ready to type into.
+    const search = within(sheet()).getByRole('searchbox', { name: 'Search categories' });
+    expect(search).toHaveFocus();
+    await user.type(search, 'lyft');
     const results = within(sheet()).getByRole('list', { name: 'Results' });
     await user.click(within(results).getAllByRole('button')[0] ?? results);
     expect(await screen.findByRole('dialog', { name: 'Make a rule from this?' })).toBeVisible();

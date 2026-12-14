@@ -57,6 +57,7 @@ export function CategoryPicker({
           placeholder="Search, e.g. daycare or Lyft"
           autoComplete="off"
           enterKeyHint="search"
+          data-autofocus
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
