@@ -78,6 +78,7 @@ export async function saveRule(
       maxAmount: input.maxAmount,
       fromDate: input.fromDate,
       toDate: input.toDate,
+      ...(input.direction && { direction: input.direction }),
       subcategoryId: input.subcategoryId,
       savedAt: deps.clock.now().toISOString(),
     };

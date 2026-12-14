@@ -1,7 +1,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import { amountCondition, amountRange, type AmountCondition } from '../domain/amountCondition';
 import type { CategoryTree } from '../domain/categories';
-import type { Household, Id, Rule, RuleCriteria, TextMatch } from '../domain/model';
+import type { Household, Id, Rule, RuleCriteria, RuleDirection, TextMatch } from '../domain/model';
 import { formatMoney, parseAmount, type Minor } from '../domain/money';
 import {
   checkCriteria,
@@ -22,7 +22,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { CategorySelect } from './CategorySelect';
-import { describeCriteria, FIELD_LABEL, MATCH_LABEL } from './ruleText';
+import { describeCriteria, DIRECTION_LABEL, FIELD_LABEL, MATCH_LABEL } from './ruleText';
 import { Sheet } from './Sheet';
 
 /** A rule being made: criteria, and the sub-category if one is chosen yet. */
@@ -33,6 +33,12 @@ export type RuleTask =
   { kind: 'new'; draft: RuleDraft; amount?: Minor } | { kind: 'edit'; rule: Rule };
 
 type AmountKind = Exclude<AmountCondition['kind'], 'any'>;
+
+const DIRECTIONS: readonly (readonly [RuleDirection | null, string])[] = [
+  [null, 'Either'],
+  ['in', DIRECTION_LABEL.in],
+  ['out', DIRECTION_LABEL.out],
+];
 
 const AMOUNT_LABEL: Record<AmountKind, string> = {
   is: 'is',
@@ -109,6 +115,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   );
   const [firstText, setFirstText] = useState(initialFirst);
   const [secondText, setSecondText] = useState(initialSecond);
+  const [direction, setDirection] = useState<RuleDirection | null>(initial.direction ?? null);
   const [fromDate, setFromDate] = useState(initial.fromDate ?? '');
   const [toDate, setToDate] = useState(initial.toDate ?? '');
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(initial.subcategoryId);
@@ -175,6 +182,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
       maxAmount,
       fromDate: fromDate || null,
       toDate: toDate || null,
+      ...(direction && { direction }),
     };
     const problem = checkCriteria(criteria);
     if (problem) {
@@ -223,6 +231,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
         maxAmount: rule.maxAmount,
         fromDate: rule.fromDate,
         toDate: rule.toDate,
+        ...(rule.direction && { direction: rule.direction }),
         subcategoryId: rule.subcategoryId,
       };
       await saveRule(
@@ -431,6 +440,20 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
             />
           </label>
         </div>
+        <div className="segmented rule-direction" role="group" aria-label="Money in or out">
+          {DIRECTIONS.map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={direction === value}
+              onClick={() => {
+                setDirection(value);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <details
           className="rule-ranges"
           open={amountOn}
@@ -476,7 +499,6 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
               />
             </label>
           )}
-          <p className="muted small">By size: it matches a charge or a refund of that amount.</p>
         </details>
         <details className="rule-ranges" open={hasDates}>
           <summary>Dates</summary>

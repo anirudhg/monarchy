@@ -66,6 +66,8 @@ export function matches(
         ? haystack.startsWith(needle)
         : haystack.endsWith(needle);
   if (!textOk) return false;
+  if (c.direction === 'in' && t.amount <= 0) return false;
+  if (c.direction === 'out' && t.amount >= 0) return false;
   const size = Math.abs(t.amount);
   if (c.minAmount !== null && size < c.minAmount) return false;
   if (c.maxAmount !== null && size > c.maxAmount) return false;

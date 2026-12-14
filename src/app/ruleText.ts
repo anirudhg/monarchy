@@ -4,15 +4,17 @@ import { formatMoney, type CurrencyCode, type Minor } from '../domain/money';
 import { formatDate } from './format';
 
 export const FIELD_LABEL = { merchant: 'Merchant', description: 'Description' } as const;
+export const DIRECTION_LABEL = { in: 'Money in', out: 'Money out' } as const;
 export const MATCH_LABEL = {
   contains: 'contains',
   startsWith: 'starts with',
   endsWith: 'ends with',
 } as const;
 
-/** "Merchant contains “amazon”, amount less than $100.00, from Dec 1, 2026" */
+/** "Merchant contains “amazon”, money out, amount less than $100.00, from Dec 1, 2026" */
 export function describeCriteria(c: RuleCriteria, currency: CurrencyCode): string {
   const parts = [`${FIELD_LABEL[c.field]} ${MATCH_LABEL[c.match]} “${c.text}”`];
+  if (c.direction) parts.push(DIRECTION_LABEL[c.direction].toLowerCase());
   const money = (m: Minor) => formatMoney(m, currency);
   const amount = amountCondition(c.minAmount, c.maxAmount);
   switch (amount.kind) {

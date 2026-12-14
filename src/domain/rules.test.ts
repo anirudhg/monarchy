@@ -100,6 +100,15 @@ describe('matches', () => {
     expect(matches(criteria('amazon', { fromDate: '2026-11-16' }), t)).toBe(false);
     expect(matches(criteria('amazon', { toDate: '2026-11-14' }), t)).toBe(false);
   });
+
+  it('checks money in or out, either when not set', () => {
+    const refund = { ...t, amount: minor(4500) };
+    expect(matches(criteria('amazon', { direction: 'out' }), t)).toBe(true);
+    expect(matches(criteria('amazon', { direction: 'out' }), refund)).toBe(false);
+    expect(matches(criteria('amazon', { direction: 'in' }), refund)).toBe(true);
+    expect(matches(criteria('amazon', { direction: 'in' }), t)).toBe(false);
+    expect(matches(criteria('amazon'), refund)).toBe(true);
+  });
 });
 
 describe('checkCriteria', () => {

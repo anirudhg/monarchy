@@ -172,4 +172,39 @@ describe('rules', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(within(sheet()).getByRole('alert')).toHaveTextContent('Less than 0 matches nothing');
   });
+
+  it('matches money in, money out, or either', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([chaseCardCsv], 'Chase1234_Activity20261101_20261231_20261209.CSV'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Import 6 transactions' }));
+    await screen.findByText('Added 6 transactions.');
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+
+    await fileFirst(user, /^Netflix/, 'Entertainment & Recreation');
+    await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
+    const direction = () => within(sheet()).getByRole('group', { name: 'Money in or out' });
+    const pressed = () =>
+      within(direction())
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.textContent);
+    expect(pressed()).toEqual(['Either']);
+    await user.click(within(direction()).getByRole('button', { name: 'Money out' }));
+    expect(pressed()).toEqual(['Money out']);
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    expect(
+      await within(sheet()).findByText(/“Netflix”, money out → Entertainment & Recreation/),
+    ).toBeVisible();
+    await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
+    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await user.click(await screen.findByRole('button', { name: /money out/ }));
+    expect(pressed()).toEqual(['Money out']);
+  });
 });

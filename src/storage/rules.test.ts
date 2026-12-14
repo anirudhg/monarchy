@@ -113,6 +113,20 @@ describe('saveRule', () => {
     expect((await listRules(db, household.id)).map((r) => r.id)).toEqual([first.id, second.id]);
   });
 
+  it('keeps money in or out, and nothing for either', async () => {
+    const { db, household, deps, sub } = await setup();
+    const refunds = await saveRule(
+      db,
+      household.id,
+      { ...input('amazon', sub('shopping')), direction: 'in' },
+      [],
+      deps,
+    );
+    const either = await saveRule(db, household.id, input('costco', sub('groceries')), [], deps);
+    expect(await db.get('rules', refunds.id)).toMatchObject({ direction: 'in' });
+    expect(await db.get('rules', either.id)).not.toHaveProperty('direction');
+  });
+
   it('refuses invalid rules, archived targets and other households, changing nothing', async () => {
     const { db, household, deps, sub } = await setup();
     await db.add('transactions', transaction('theirs', 'other-household', 'Amazon'));

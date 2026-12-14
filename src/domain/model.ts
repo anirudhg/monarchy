@@ -107,6 +107,9 @@ export interface Transaction {
 export type RuleField = 'merchant' | 'description';
 export type TextMatch = 'contains' | 'startsWith' | 'endsWith';
 
+/** Money in (a positive amount) or money out (negative). */
+export type RuleDirection = 'in' | 'out';
+
 /** What a rule matches. Text ignores case and extra spaces; bounds are inclusive. */
 export interface RuleCriteria {
   field: RuleField;
@@ -117,6 +120,8 @@ export interface RuleCriteria {
   maxAmount: Minor | null;
   fromDate: IsoDate | null;
   toDate: IsoDate | null;
+  /** Only money in, or only money out. Absent (older rules too): either. */
+  direction?: RuleDirection;
 }
 
 /** Files matching transactions under a sub-category, at import and when you choose to apply it. */

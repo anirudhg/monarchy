@@ -40,4 +40,13 @@ describe('describeCriteria', () => {
       ),
     ).toBe('Merchant contains “amazon”, amount between $5.00 and $100.00, from Dec 1, 2026');
   });
+
+  it('says money in or out', () => {
+    expect(describeCriteria({ ...base, direction: 'in' }, 'USD')).toBe(
+      'Merchant contains “amazon”, money in',
+    );
+    expect(describeCriteria({ ...base, direction: 'out', maxAmount: minor(9999) }, 'USD')).toBe(
+      'Merchant contains “amazon”, money out, amount less than $100.00',
+    );
+  });
 });
