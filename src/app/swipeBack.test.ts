@@ -2,16 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { claimsTouch, letsGoBack, startsSliding } from './swipeBack';
 
 describe('claimsTouch', () => {
-  // Decided on the finger's first move, because iOS commits to scrolling then.
-  it('claims a touch whose first move is more sideways to the right than up or down', () => {
-    expect(claimsTouch(3, 1)).toBe(true);
-    expect(claimsTouch(20, 16)).toBe(true);
+  // Decided on the finger's first move, because iOS commits to scrolling then. That move is
+  // often only a pixel or two, as much down as across.
+  const middle = 200;
+
+  it('claims a touch whose first move is at least as much to the right as up or down', () => {
+    expect(claimsTouch(3, 1, middle)).toBe(true);
+    expect(claimsTouch(20, 16, middle)).toBe(true);
+    expect(claimsTouch(1, 1, middle)).toBe(true);
+    expect(claimsTouch(2, -2, middle)).toBe(true);
   });
 
   it('leaves a touch that starts moving up, down or left to the browser', () => {
-    expect(claimsTouch(1, 3)).toBe(false);
-    expect(claimsTouch(2, -2)).toBe(false);
-    expect(claimsTouch(-3, 0)).toBe(false);
+    expect(claimsTouch(1, 3, middle)).toBe(false);
+    expect(claimsTouch(0, 2, middle)).toBe(false);
+    expect(claimsTouch(-3, 0, middle)).toBe(false);
+  });
+
+  it('claims any move to the right from the left edge, as iOS’s edge swipe does', () => {
+    expect(claimsTouch(1, 3, 12)).toBe(true);
+    expect(claimsTouch(0, 3, 12)).toBe(false);
+    expect(claimsTouch(-1, 0, 12)).toBe(false);
   });
 });
 

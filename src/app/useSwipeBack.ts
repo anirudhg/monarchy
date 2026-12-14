@@ -146,7 +146,7 @@ function swipeBack(initial: Callbacks) {
       const dy = touch.clientY - g.y0;
       if (g.claimed === null) {
         if (dx === 0 && dy === 0) return;
-        g.claimed = claimsTouch(dx, dy);
+        g.claimed = claimsTouch(dx, dy, g.x0);
       }
       if (!g.claimed) return;
       // Taken: the page doesn't scroll for the rest of this touch.
