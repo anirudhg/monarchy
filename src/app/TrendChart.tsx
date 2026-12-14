@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import { formatMoney, minor, type CurrencyCode, type Minor } from '../domain/money';
 import { axisTicks, type Trend, type TrendMonth } from '../domain/trend';
 import { formatMonth } from './format';
@@ -21,14 +21,13 @@ const initial = new Intl.DateTimeFormat(undefined, { month: 'narrow', timeZone: 
 
 /**
  * Spending month by month over a year: a bar per month from zero, and a dashed line at the
- * average. Tap a month to see what it came to and open its report.
+ * average. Tap a month to show it in the totals and list on the page; tap it again for the year.
  */
 export function TrendChart({
   trend,
   currency,
   selected,
   onSelect,
-  onOpen,
   today,
 }: {
   trend: Trend;
@@ -36,29 +35,16 @@ export function TrendChart({
   /** "YYYY-MM", or null. */
   selected: string | null;
   onSelect: (month: string | null) => void;
-  onOpen: (month: string) => void;
   today: string;
 }) {
   const ticks = axisTicks(Math.max(...trend.months.map((m) => m.amount)));
   const top = ticks.at(-1) ?? 1;
   const y = (amount: number) => BASELINE - (Math.max(amount, 0) / top) * PLOT_HEIGHT;
   const money = (amount: Minor) => formatMoney(amount, currency, { whole: true });
-  const picked = trend.months.find((m) => m.month === selected) ?? null;
   const thisMonth = today.slice(0, 7);
   const toggle = (m: TrendMonth) => {
     onSelect(m.month === selected ? null : m.month);
   };
-
-  // The details sit under the chart: bring them into view when a month is tapped (as in
-  // CashFlowChart, without scrollIntoView, which misplaces the tab bar on iOS).
-  const detail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const card = detail.current;
-    if (selected === null || card === null) return;
-    const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect().height ?? 0;
-    const hidden = card.getBoundingClientRect().bottom - (window.innerHeight - bar);
-    if (hidden > 0) window.scrollBy({ top: hidden + 8, behavior: 'smooth' });
-  }, [selected]);
 
   return (
     <>
@@ -138,27 +124,6 @@ export function TrendChart({
           </g>
         )}
       </svg>
-
-      {picked && (
-        <div ref={detail} className="card flow-detail" role="region" aria-label="Selected">
-          <p>
-            <strong>{formatMonth(picked.month)}</strong>
-            <br />
-            <span className="muted">
-              {formatMoney(picked.amount, currency)} spent
-              {picked.month === thisMonth ? ' so far' : ''}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              onOpen(picked.month);
-            }}
-          >
-            Open {formatMonth(picked.month)}
-          </button>
-        </div>
-      )}
     </>
   );
 }

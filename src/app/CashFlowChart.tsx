@@ -50,13 +50,16 @@ export function CashFlowChart({
     },
   );
   const total = flow.right.reduce((sum, n) => sum + n.amount, 0);
+  // A category is a share of expenses, like the Spending report; the rest, of all money.
+  const expenses = flow.expenses.reduce((sum, n) => sum + n.amount, 0);
+  const base = (n: FlowNode) => (flow.expenses.includes(n) ? expenses : total);
   const all = [...flow.left, ...flow.right, ...flow.expenses];
   const selected = all.find((n) => n.key === selectedKey) ?? null;
   // Money out shown on the money-in side is negative, and says so.
   const signed = (n: FlowNode) => (n.negative ? negate(n.amount) : n.amount);
   const money = (n: FlowNode) => formatMoney(signed(n), currency, { whole: true });
   const share = (n: FlowNode) => {
-    const percent = Math.round((n.amount / total) * 100);
+    const percent = Math.round((n.amount / base(n)) * 100);
     return percent < 1 ? '<1%' : `${String(percent)}%`;
   };
   const describe = (n: FlowNode) =>
@@ -245,8 +248,12 @@ export function CashFlowChart({
               </strong>
               <br />
               <span className="muted">
-                {formatMoney(signed(selected), currency)} · {share(selected)} of money{' '}
-                {flow.left.includes(selected) ? 'in' : 'out'}
+                {formatMoney(signed(selected), currency)} · {share(selected)} of{' '}
+                {flow.expenses.includes(selected)
+                  ? 'expenses'
+                  : flow.left.includes(selected)
+                    ? 'money in'
+                    : 'money out'}
               </span>
             </p>
             {selected.opens !== null && (

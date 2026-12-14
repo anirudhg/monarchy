@@ -25,9 +25,12 @@ an average as a line over the chart.
 - **Following a category:** the year's categories are listed under the chart, largest first,
   after "All spending". Tapping one switches the bars, totals and average to it, and the
   header names it. The Filter sheet still applies, as in the other reports.
-- **A month:** tap a bar for its amount (above the bar and in a card under the chart, "so far"
-  for this month); the card's button opens that month's Spending report as a page in the tab
-  (decision 0016), on Month, with the followed category opened. Back returns to Trends as it was left.
+- **A month:** tap a bar and the page shows that month: its amount above the bar, the first
+  total named for it ("Spent · Dec 2026", or the followed category), and the category list below
+  for that month alone. A followed category with nothing in that month stays in the list at $0.
+  Tap the bar again for the whole year. Since 2026-12-14; before, a card under the chart opened
+  the month's Spending report as a page, and the user didn't want to leave Trends. Copilot's
+  Categories tab works the same way: picking a month resets the category bars to it.
 
 ## Consequences
 

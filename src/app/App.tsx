@@ -47,8 +47,7 @@ type Page =
   | { kind: 'usage' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
-  | { kind: 'transactions'; view: TransactionView }
-  | { kind: 'report'; view: ReportView };
+  | { kind: 'transactions'; view: TransactionView };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
@@ -56,7 +55,6 @@ const PAGE_TITLE: Record<Page['kind'], string> = {
   usage: 'Usage',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
-  report: 'Reports',
 };
 
 /** A page, and where the screen under it was scrolled to, for going back. */
@@ -281,34 +279,6 @@ export function App() {
                     />
                   </>
                 )}
-                {page.kind === 'report' && (
-                  <>
-                    <BackButton
-                      label={backLabel(owner, index)}
-                      onBack={() => {
-                        back(owner);
-                      }}
-                    />
-                    <ReportsScreen
-                      db={storage.db}
-                      household={storage.household}
-                      dataVersion={dataVersion}
-                      view={page.view}
-                      onViewChange={(view) => {
-                        setPagesOf(owner, (stack) =>
-                          stack.map((layer, i) =>
-                            i === index ? { ...layer, page: { kind: 'report', view } } : layer,
-                          ),
-                        );
-                      }}
-                      onShowTransactions={showTransactions}
-                      onOpenReport={(view) => {
-                        open({ kind: 'report', view });
-                      }}
-                      onEdited={reload}
-                    />
-                  </>
-                )}
               </div>
             )),
           )}
@@ -346,9 +316,6 @@ export function App() {
                 view={reportView}
                 onViewChange={setReportView}
                 onShowTransactions={showTransactions}
-                onOpenReport={(view) => {
-                  open({ kind: 'report', view });
-                }}
                 onEdited={reload}
               />
             )}

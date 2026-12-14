@@ -9,7 +9,7 @@ import {
 } from '../domain/breakdown';
 import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate } from '../domain/model';
-import { formatMoney } from '../domain/money';
+import { formatMoney, minor } from '../domain/money';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
@@ -26,7 +26,7 @@ import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
-import { formatMonth, todayIso } from './format';
+import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
 import { useAsync } from './useAsync';
@@ -86,7 +86,6 @@ export function ReportsScreen({
   view,
   onViewChange,
   onShowTransactions,
-  onOpenReport,
   onEdited,
 }: {
   db: MonarchyDb;
@@ -96,8 +95,6 @@ export function ReportsScreen({
   onViewChange: (view: ReportView) => void;
   /** Opens Transactions with this filter. */
   onShowTransactions: (filter: TransactionFilter) => void;
-  /** Opens another report, as a page over this one. */
-  onOpenReport: (view: ReportView) => void;
   /** After a transaction is changed from a list in a report. */
   onEdited: () => void;
 }) {
@@ -146,6 +143,20 @@ export function ReportsScreen({
       ? view.trendFocus
       : null;
   const trend = spendingTrend(shown, tree, { year: Number(anchor.slice(0, 4)), today, focus });
+  // A Trends month tapped: the totals and the list show it.
+  const picked = trend.months.find((m) => m.month === month) ?? null;
+  const pickedBreakdown = picked
+    ? categoryBreakdown(
+        shown.filter((t) => t.date.startsWith(picked.month)),
+        tree,
+      )
+    : breakdown;
+  const followed = breakdown.rows.find((row) => focus !== null && row.id === focus.category);
+  // The followed category stays in the list for a month it had nothing in.
+  const trendRows =
+    followed && !pickedBreakdown.rows.some((row) => row.id === followed.id)
+      ? [...pickedBreakdown.rows, { ...followed, amount: minor(0), share: null }]
+      : pickedBreakdown.rows;
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -240,11 +251,14 @@ export function ReportsScreen({
           <dl className="flow-stats">
             <div>
               <dt>
-                {focus === null
-                  ? 'Spent'
-                  : (breakdown.rows.find((row) => row.id === focus.category)?.name ?? 'Spent')}
+                {followed?.name ?? 'Spent'}
+                {picked && ` · ${formatShortMonth(picked.month)}`}
               </dt>
-              <dd>{formatMoney(trend.total, household.currency, { whole: true })}</dd>
+              <dd>
+                {formatMoney(picked ? picked.amount : trend.total, household.currency, {
+                  whole: true,
+                })}
+              </dd>
             </div>
             <div>
               <dt>Per month</dt>
@@ -315,15 +329,6 @@ export function ReportsScreen({
               today={today}
               selected={month}
               onSelect={setMonth}
-              onOpen={(picked) => {
-                onOpenReport({
-                  ...view,
-                  report: 'spending',
-                  periods: { ...view.periods, spending: 'month' },
-                  anchor: `${picked}-01`,
-                  expanded: focus?.category ? [focus.category] : [],
-                });
-              }}
             />
             <ul className="plain-list breakdown" aria-label="Follow">
               <li>
@@ -338,13 +343,13 @@ export function ReportsScreen({
                   >
                     <span className="breakdown-label">
                       <span>All spending</span>
-                      <span>{formatMoney(breakdown.total, household.currency)}</span>
+                      <span>{formatMoney(pickedBreakdown.total, household.currency)}</span>
                     </span>
                   </button>
                   <span className="breakdown-spacer" aria-hidden="true" />
                 </div>
               </li>
-              {breakdown.rows.map((row) => (
+              {trendRows.map((row) => (
                 <li key={row.id ?? 'uncategorized'}>
                   <div className="breakdown-item">
                     <BreakdownBar

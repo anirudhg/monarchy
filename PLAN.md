@@ -225,6 +225,12 @@ Spec: see `docs/requirements.md`.
       rules, AI (the key with Remove, and the switch), and Usage, a page with AI picks you
       changed and the usage counts. The rule sheet's money choice is a Money field: In or out,
       In, Out.
+- [x] Trends shows a tapped month in place: the totals and the category list switch to it, and
+      tapping the bar again shows the year (user feedback, Dec 2026; decision 0018). Its card that
+      opened the month's Spending report is gone.
+- [x] Cash flow: an expense category's % is of expenses, not of all money (user feedback, Dec
+      2026; decision 0017).
+- [x] CI fails a stalled run after 8 minutes and reruns it once.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

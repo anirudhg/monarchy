@@ -33,6 +33,10 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   2026-12-14, which didn't explain itself; budget Sankeys show the gap as a deficit).
 - **Every expense category has its own box** (until 2026-12-14, past 7 the smallest folded
   into "Other"; the user wanted to see them all).
+- **Shares:** an expense category's % is of expenses, as in the Spending report; every other
+  box's is of all money in or out, and the card says which ("11% of expenses"). Since 2026-12-14;
+  before, every box was a share of all money. Sankey charts use either the whole flow or the box
+  a flow comes from as the base, and label it.
 - **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows a
   card with its amount and share, and its transactions below the card under month headings
   (newest first, 10 at a time; a row opens the transaction sheet over the report, so you never
