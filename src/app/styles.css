@@ -1324,7 +1324,7 @@ section + .picker-list {
 }
 
 .flow-leftOver,
-.flow-fromSavings {
+.flow-deficit {
   fill: var(--flow-neutral);
 }
 

@@ -219,7 +219,7 @@ describe('cash flow', () => {
 
     // December has no income yet: what was spent came from savings.
     await user.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(boxes()[0]).toMatch(/^From savings, /);
+    expect(boxes()[0]).toMatch(/^Deficit, /);
 
     // The year: split a category into sub-categories, and open its transactions. Spending
     // stays on its month, showing the same time.

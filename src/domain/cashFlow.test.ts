@@ -146,29 +146,29 @@ describe('cashFlow', () => {
     expect(flow.taxes / 100).toBe(-300);
   });
 
-  it('balances an overspent period with money from savings', () => {
+  it('balances an overspent period with a deficit', () => {
     const flow = cashFlow([tx('Paychecks', 1000), tx('Rent', -1500)], tree);
     expect(summary(flow.left)).toEqual([
       ['Paychecks', 1000],
-      ['From savings', 500],
+      ['Deficit', 500],
     ]);
     expect(summary(flow.right)).toEqual([['Expenses', 1500]]);
     expect(summary(flow.expenses)).toEqual([['Housing', 1500]]);
-    expect(flow.left[1]?.kind).toBe('fromSavings');
+    expect(flow.left[1]?.kind).toBe('deficit');
     expect(Math.round((flow.savingRate ?? 0) * 100)).toBe(-50);
   });
 
-  it('folds small categories into Other', () => {
+  it('shows every category, however small', () => {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+    const wide = [
+      group('income', 'Income', 'income', ['Paychecks']),
+      ...names.map((name) => group(name, name, 'expense', [`${name} sub`])),
+    ];
     const flow = cashFlow(
-      [tx('Paychecks', 1000), tx('Rent', -500), tx('Groceries', -50), tx('Hobbies', -20)],
-      tree,
-      { maxCategories: 1 },
+      [tx('Paychecks', 1000), ...names.map((name, i) => tx(`${name} sub`, -(90 - i * 10)))],
+      wide,
     );
-    expect(summary(flow.expenses)).toEqual([
-      ['Housing', 500],
-      ['Other', 70],
-    ]);
-    expect(flow.expenses[1]?.subcategoryIds).toEqual(['Groceries', 'Coffee Shops', 'Hobbies']);
+    expect(summary(flow.expenses).map(([label]) => label)).toEqual(names);
   });
 
   it('is empty with no money in or out', () => {

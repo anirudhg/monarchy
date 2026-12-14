@@ -29,8 +29,10 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
 - **Negative money out goes on the money-in side,** shown as a minus amount, because a Sankey
   can't draw a negative flow: an uncategorized deposit, or a tax refund larger than what was
   paid.
-- **Overspending balances** with a "From savings" box on the left.
-- **Past 7 expense categories,** the smallest fold into "Other".
+- **Overspending balances** with a "Deficit" box on the left (named "From savings" until
+  2026-12-14, which didn't explain itself; budget Sankeys show the gap as a deficit).
+- **Every expense category has its own box** (until 2026-12-14, past 7 the smallest folded
+  into "Other"; the user wanted to see them all).
 - **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows its
   amount and share, with See transactions and, where it has more inside, "Split into
   sub-categories": a category or Savings shows its sub-categories in place until put back
@@ -60,7 +62,7 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
 ## Consequences
 
 - With little categorized, Uncategorized dominates the chart, on whichever side it nets to.
-- A long category list makes the chart taller than the screen; past 7 categories the rest fold
-  into "Other".
+- A long category list makes the chart taller than the screen; it scrolls like the rest of
+  the page.
 - If the two-sided Sankey doesn't work on the phone in practice, the fallback is Copilot's
   pattern: stacked Income and Out bars over a ranked list.
