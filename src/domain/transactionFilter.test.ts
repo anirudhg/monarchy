@@ -5,6 +5,7 @@ import {
   datePreset,
   isFiltered,
   NO_FILTER,
+  searchTransactions,
   sortTransactions,
   totalOf,
   type FilterTarget,
@@ -64,6 +65,33 @@ describe('applyFilter', () => {
   it('combines categories and dates', () => {
     const filter = { subcategories: ['groceries'], accounts: null, from: '2026-11-01', to: null };
     expect(ids(applyFilter(list, filter))).toEqual(['t1']);
+  });
+});
+
+describe('searchTransactions', () => {
+  const rows = [
+    { id: 'a', merchant: 'Whole Foods', description: 'WHOLE FOODS MARKET #10234 SAN FRANCISCO CA' },
+    { id: 'b', merchant: 'Blue Bottle Coffee', description: 'SQ *BLUE BOTTLE COFFEE' },
+    { id: 'c', merchant: 'Rent', description: 'ZELLE TO PARKSIDE APTS' },
+  ];
+  const ids = (query: string) => searchTransactions(rows, query).map((r) => r.id);
+
+  it('finds the cleaned merchant or the bank’s description, ignoring case and spaces', () => {
+    expect(ids('whole')).toEqual(['a']);
+    expect(ids('  BLUE   bottle ')).toEqual(['b']);
+    expect(ids('parkside')).toEqual(['c']);
+    expect(ids('#10234')).toEqual(['a']);
+    // The iPhone keyboard types curly quotes.
+    expect(
+      searchTransactions([{ merchant: "Trader Joe's", description: '' }], 'joe’s'),
+    ).toHaveLength(1);
+    expect(ids('ee')).toEqual(['b']);
+  });
+
+  it('keeps everything for an empty search, and nothing for no match', () => {
+    expect(ids('')).toEqual(['a', 'b', 'c']);
+    expect(ids('   ')).toEqual(['a', 'b', 'c']);
+    expect(ids('costco')).toEqual([]);
   });
 });
 

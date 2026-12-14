@@ -4,6 +4,7 @@ import { formatMoney } from '../domain/money';
 import {
   applyFilter,
   isFiltered,
+  searchTransactions,
   NO_FILTER,
   sortTransactions,
   totalOf,
@@ -31,9 +32,11 @@ const ROWS_PER_PAGE = 100;
 export interface TransactionView {
   filter: TransactionFilter;
   sort: TransactionSort;
+  /** Typed in the search field: merchants and bank descriptions. */
+  search: string;
 }
 
-export const DEFAULT_VIEW: TransactionView = { filter: NO_FILTER, sort: 'newest' };
+export const DEFAULT_VIEW: TransactionView = { filter: NO_FILTER, sort: 'newest', search: '' };
 
 const SORTS: readonly (readonly [TransactionSort, string])[] = [
   ['newest', 'Newest first'],
@@ -98,7 +101,11 @@ export function TransactionsScreen({
     );
   }
 
-  const shown = sortTransactions(applyFilter(transactions, view.filter), view.sort);
+  const shown = sortTransactions(
+    searchTransactions(applyFilter(transactions, view.filter), view.search),
+    view.sort,
+  );
+  const searching = view.search.trim() !== '';
   const byDate = view.sort === 'newest' || view.sort === 'oldest';
   const byMonth = new Map<string, Transaction[]>();
   for (const t of shown) {
@@ -151,6 +158,18 @@ export function TransactionsScreen({
           </button>
         </div>
       )}
+      <input
+        type="search"
+        className="tx-search"
+        aria-label="Search transactions"
+        placeholder="Search merchants and descriptions"
+        autoComplete="off"
+        enterKeyHint="search"
+        value={view.search}
+        onChange={(event) => {
+          change({ ...view, search: event.target.value });
+        }}
+      />
       <div className="list-controls">
         <button
           type="button"
@@ -176,28 +195,34 @@ export function TransactionsScreen({
           ))}
         </select>
       </div>
-      {filtered && (
+      {(filtered || searching) && (
         <div role="status" aria-label="Filter" className="filter-line">
           <p className="small">
-            {describeFilter(view.filter, subcategoryName, accountName)}
-            <br />
+            {filtered && (
+              <>
+                {describeFilter(view.filter, subcategoryName, accountName)}
+                <br />
+              </>
+            )}
             <span className="muted">
               {shown.length.toLocaleString()} {shown.length === 1 ? 'transaction' : 'transactions'}{' '}
               · {formatMoney(totalOf(shown), household.currency, { signed: true })}
             </span>
           </p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              change({ ...view, filter: NO_FILTER });
-            }}
-          >
-            Clear
-          </button>
+          {filtered && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                change({ ...view, filter: NO_FILTER });
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
       )}
-      {shown.length === 0 && <p className="muted">No transactions match this filter.</p>}
+      {shown.length === 0 && <p className="muted">No transactions match.</p>}
 
       {byDate ? (
         <>

@@ -147,3 +147,34 @@ describe('filtering and sorting transactions', () => {
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeVisible();
   });
 });
+
+describe('searching transactions', () => {
+  it('finds merchants and bank descriptions as you type, together with the filter', async () => {
+    const user = await importBoth();
+    const search = screen.getByRole('searchbox', { name: 'Search transactions' });
+    expect(search).toHaveAttribute('placeholder', 'Search merchants and descriptions');
+
+    // The cleaned name, or the bank's own text.
+    await user.type(search, 'trader');
+    expect(merchants()).toEqual(["Trader Joe's", "Trader Joe's"]);
+    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('2 transactions');
+    await user.clear(search);
+    await user.type(search, 'help.uber');
+    expect(merchants()).toEqual(['Uber']);
+
+    // Nothing matches.
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByText('No transactions match.')).toBeVisible();
+
+    // Kept across tabs, like the filter.
+    await user.clear(search);
+    await user.type(search, 'netflix');
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(await screen.findByRole('searchbox', { name: 'Search transactions' })).toHaveValue(
+      'netflix',
+    );
+    expect(merchants()).toEqual(['Netflix']);
+  });
+});

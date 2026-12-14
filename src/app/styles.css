@@ -928,6 +928,13 @@ section + .picker-list {
 }
 
 /* Transactions: filter and sort */
+/* Transactions: search, then Filter and Sort. */
+.tx-search {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 0;
+}
+
 .list-controls {
   display: flex;
   gap: 0.5rem;

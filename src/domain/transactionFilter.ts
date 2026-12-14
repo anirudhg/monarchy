@@ -95,3 +95,22 @@ export function datePreset(preset: DatePreset, today: IsoDate): { from: IsoDate;
       return { from: iso(year, 0, 1), to: iso(year, 11, 31) };
   }
 }
+
+// Curly quotes (what the iPhone keyboard types) match straight ones.
+const normalize = (text: string) =>
+  text.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase();
+
+/**
+ * Transactions whose cleaned merchant name or bank description contains `query`, ignoring
+ * case, extra spaces and curly quotes. An empty search keeps everything.
+ */
+export function searchTransactions<T extends Pick<Transaction, 'merchant' | 'description'>>(
+  transactions: readonly T[],
+  query: string,
+): T[] {
+  const needle = normalize(query);
+  if (needle === '') return [...transactions];
+  return transactions.filter(
+    (t) => normalize(t.merchant).includes(needle) || normalize(t.description).includes(needle),
+  );
+}
