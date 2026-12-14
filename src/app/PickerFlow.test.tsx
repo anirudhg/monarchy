@@ -71,9 +71,13 @@ describe('picking a category', () => {
     await user.click(within(suggested).getByRole('button', { name: 'Taxi & Ride Shares' }));
     await noRule(user, 'Target', 'Taxi & Ride Shares');
 
-    // Browse: the full list, grouped by category.
+    // Browse: the full list, grouped by category, ending with Uncategorized, ticked here.
     await open(user, 'Delta Air Lines');
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
+    expect(within(sheet()).getByRole('button', { name: 'Uncategorized' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     await user.click(within(sheet()).getByRole('button', { name: 'Travel & Vacation' }));
     await noRule(user, 'Delta Air Lines', 'Travel & Vacation');
 
@@ -89,6 +93,9 @@ describe('picking a category', () => {
     // Back to uncategorized.
     await open(user, 'Target');
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Taxi & Ride Shares' }));
+    expect(within(sheet()).getByRole('button', { name: 'Uncategorized' })).not.toHaveAttribute(
+      'aria-current',
+    );
     await user.click(within(sheet()).getByRole('button', { name: 'Uncategorized' }));
     expect(
       await screen.findByRole('button', { name: /^Target.*Uncategorized/ }),

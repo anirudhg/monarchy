@@ -124,21 +124,22 @@ export function CategoryPicker({
           </ul>
         </section>
       ))}
-      {current !== null && (
-        <ul className="plain-list picker-list">
-          <li>
-            <button
-              type="button"
-              className="picker-option"
-              onClick={() => {
-                fromList(null);
-              }}
-            >
-              Uncategorized
-            </button>
-          </li>
-        </ul>
-      )}
+      <ul className="plain-list picker-list">
+        <li>
+          <button
+            type="button"
+            className="picker-option"
+            aria-current={current === null ? 'true' : undefined}
+            onClick={() => {
+              // Already uncategorized: nothing to change.
+              if (current === null) back();
+              else fromList(null);
+            }}
+          >
+            Uncategorized
+          </button>
+        </li>
+      </ul>
     </Sheet>
   );
 }
