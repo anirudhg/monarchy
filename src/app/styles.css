@@ -1109,7 +1109,7 @@ section + .picker-list {
 
 .segmented button {
   flex: 1;
-  min-height: 36px;
+  min-height: 44px;
   margin: 0;
   border-radius: 8px;
   background: none;
