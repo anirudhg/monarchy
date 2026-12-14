@@ -8,6 +8,9 @@ import type { CategoryKind } from './model';
  * and sized for AI filing. Schema v7 replaced every household's categories
  * with this list (decision 0013).
  *
+ * Added since (schema v10, Dec 2026): Cash & Cash Equivalents and Home
+ * Maintenance, both last in their categories.
+ *
  * Keys are stable identifiers: never change or reuse one, including retired
  * keys (credit-card-payment, mortgage, rent, furniture-housewares, check,
  * balance-adjustments and others from before v7). Rename via `name`.
@@ -41,6 +44,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
       ['mortgage-rent', 'Mortgage & Rent'],
       ['home-improvement', 'Home Improvement'],
       ['hoa-fees', 'HOA Fees'],
+      ['home-maintenance', 'Home Maintenance'],
     ],
   },
   {
@@ -174,6 +178,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
       ['college-savings-529', 'College Savings (529)'],
       ['retirement', 'Retirement'],
       ['brokerage', 'Brokerage'],
+      ['cash-equivalents', 'Cash & Cash Equivalents'],
     ],
   },
 ];

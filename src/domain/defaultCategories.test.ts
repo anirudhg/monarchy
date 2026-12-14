@@ -14,9 +14,9 @@ describe('DEFAULT_CATEGORIES', () => {
       expect(key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it('is the approved list: 15 categories, 52 sub-categories', () => {
+  it('is the approved list: 15 categories, 54 sub-categories', () => {
     expect(DEFAULT_CATEGORIES).toHaveLength(15);
-    expect(subKeys).toHaveLength(52);
+    expect(subKeys).toHaveLength(54);
   });
 
   it('has one Income, one Saving and one Other category; the rest are Spending', () => {
@@ -42,12 +42,23 @@ describe('DEFAULT_CATEGORIES', () => {
       expect(subKeys).not.toContain(retired);
   });
 
-  it('files college, retirement and brokerage as saving', () => {
+  it('files college, retirement, brokerage and cash equivalents as saving', () => {
     const savings = DEFAULT_CATEGORIES.find((c) => c.kind === 'saving');
     expect(savings?.subcategories.map(([, name]) => name)).toEqual([
       'College Savings (529)',
       'Retirement',
       'Brokerage',
+      'Cash & Cash Equivalents',
+    ]);
+  });
+
+  it('keeps upkeep apart from improvements', () => {
+    const housing = DEFAULT_CATEGORIES.find((c) => c.key === 'housing');
+    expect(housing?.subcategories.map(([, name]) => name)).toEqual([
+      'Mortgage & Rent',
+      'Home Improvement',
+      'HOA Fees',
+      'Home Maintenance',
     ]);
   });
 });

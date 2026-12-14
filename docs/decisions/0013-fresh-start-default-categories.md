@@ -23,6 +23,13 @@ filing slower and AI less accurate. Few categories had been customized yet.
 - Retired keys (mortgage, rent, furniture-housewares, check, balance-adjustments and others)
   are never reused. Account Transfer keeps the `transfer` key.
 
+**Update (2026-12-14, user feedback):** two built-in sub-categories added, 54 in all:
+Savings › Cash & Cash Equivalents (high-yield savings, money market, CDs, Treasury bills) and
+Housing › Home Maintenance (cleaners, lawn care, pest control; repairs and renovation stay in
+Home Improvement). Schema v10 adds them, last in their category, to each household that
+still has the category and has no sub-category of that name there. Not a fresh start: nothing
+else changes.
+
 ## Consequences
 
 - After the update, everything is uncategorized and there are no rules: filing starts again,

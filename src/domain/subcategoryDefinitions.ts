@@ -46,10 +46,14 @@ export const SUBCATEGORY_DEFINITIONS: Readonly<Record<string, SubcategoryDefinit
     'HOA → HOA Fees; property tax → Taxes; home insurance → Insurance',
   ),
   'home-improvement': d(
-    'Repairs, maintenance, renovation, cleaners, gardeners (Home Depot, Lowe’s, Ace Hardware, Thumbtack)',
-    'Furniture and decor → Home',
+    'Repairs, renovation and upgrades (Home Depot, Lowe’s, Ace Hardware, contractors, Thumbtack)',
+    'Cleaners, gardeners, pest control → Home Maintenance; furniture and decor → Home',
   ),
   'hoa-fees': d('Homeowners or condo association dues'),
+  'home-maintenance': d(
+    'Regular upkeep services: house cleaners, gardeners and lawn care, pest control, pool and gutter cleaning (Handy, Molly Maid, TruGreen, Terminix)',
+    'Repairs and renovation → Home Improvement',
+  ),
 
   // Bills & Utilities
   garbage: d('Trash and recycling service (Waste Management, Republic Services, Recology)'),
@@ -201,5 +205,9 @@ export const SUBCATEGORY_DEFINITIONS: Readonly<Record<string, SubcategoryDefinit
   brokerage: d(
     'Deposits into taxable investment accounts (Schwab, Fidelity, Robinhood)',
     'RSU sale proceeds → RSU Income',
+  ),
+  'cash-equivalents': d(
+    'Money set aside in high-yield savings, money market funds, CDs or Treasury bills (Marcus, Ally, Wealthfront Cash, TreasuryDirect)',
+    'Interest earned → Interest',
   ),
 };

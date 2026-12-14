@@ -2,6 +2,7 @@ import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
 import { startCategoriesFresh } from './freshCategories';
+import { addNewDefaults } from './newDefaults';
 import type {
   Account,
   Category,
@@ -156,6 +157,9 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   (db) => {
     db.createObjectStore('aiAnswers', { keyPath: ['householdId', 'merchantKey'] });
   },
+
+  // v10: new built-in sub-categories (Dec 2026).
+  (_db, tx) => addNewDefaults(tx, ['cash-equivalents', 'home-maintenance']),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
