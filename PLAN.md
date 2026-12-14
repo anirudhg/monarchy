@@ -279,6 +279,8 @@ Future improvements, not scheduled.
 - Per-child tags
 - Year-over-year change for each category on the cash flow chart (user feedback, Dec 2026).
 - Tags on expenses (user feedback, Dec 2026). Per-child tags could be one use of them.
+- Saved report views (user feedback, Dec 2026): remove outliers or set filters, and keep that view
+  to come back to.
 - Reports: family costs, what matters, quarterly notes
 - More flags
 - Custom domain (decision 0009)
