@@ -33,13 +33,14 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   2026-12-14, which didn't explain itself; budget Sankeys show the gap as a deficit).
 - **Every expense category has its own box** (until 2026-12-14, past 7 the smallest folded
   into "Other"; the user wanted to see them all).
-- **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows its
-  amount and share, its transactions under that (newest first, 10 at a time; a row opens the
-  transaction sheet over the report, so you never leave it: user feedback, Dec 2026) and, where
-  it has more inside, "Split into
-  sub-categories": a category or Savings shows its sub-categories in place until put back
-  together (tap, then a button in the details card, as Power BI's and Birst's phone apps drill
-  down, rather than small "+" targets). The card is scrolled into view with a plain page
+- **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows a
+  card with its amount and share, and its transactions below the card under month headings
+  (newest first, 10 at a time; a row opens the transaction sheet over the report, so you never
+  leave it: user feedback, Dec 2026). Where it has more inside, "Split" on the right of the
+  card's title shows a category's or Savings' sub-categories in place, and "Combine" on a
+  sub-category puts them back (tap, then the card's action, as Power BI's and Birst's phone apps
+  drill down, rather than small "+" targets; on the title line, as iOS section headers place
+  their actions, so it doesn't read as part of the list). The card is scrolled into view with a plain page
   scroll that stops above the tab bar, not scrollIntoView, after a report of the iOS
   home-screen tab bar drifting.
   Accounts and categories are chosen with the same Filter sheet as the other screens.

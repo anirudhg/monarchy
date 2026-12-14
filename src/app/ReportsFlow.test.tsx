@@ -233,14 +233,20 @@ describe('cash flow', () => {
     expect(food).toHaveAttribute('aria-pressed', 'true');
     const detail = screen.getByRole('region', { name: 'Selected' });
     expect(detail).toHaveTextContent('Food & Dining');
-    await user.click(within(detail).getByRole('button', { name: 'Split into sub-categories' }));
+    await user.click(within(detail).getByRole('button', { name: 'Split' }));
     expect(boxes()).toContain('Food & Dining: Groceries, $168, 4%');
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
 
-    // Its transactions are listed right under the chart, newest first, and open in place.
-    const groceries = within(screen.getByRole('region', { name: 'Selected' })).getByRole('list', {
-      name: 'Transactions',
-    });
+    // Its transactions are listed right under the chart, newest first under month headings,
+    // and open in place.
+    const selectedBox = screen.getByRole('region', { name: 'Selected' });
+    const months = within(selectedBox)
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent);
+    expect(months.length).toBeGreaterThan(0);
+    expect(months.every((m) => /^[A-Z][a-z]+ 2026$/.test(m))).toBe(true);
+    const [groceries] = within(selectedBox).getAllByRole('list', { name: 'Transactions' });
+    if (!groceries) throw new Error('No transactions listed');
     const rows = within(groceries).getAllByRole('button');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((row) => row.textContent.includes('Groceries'))).toBe(true);
@@ -282,7 +288,7 @@ describe('cash flow', () => {
       await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
-    await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
+    await user.click(screen.getByRole('button', { name: 'Combine' }));
     expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });
 });

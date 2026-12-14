@@ -235,41 +235,44 @@ export function CashFlowChart({
       </svg>
 
       {selected && (
-        <div ref={detail} className="card flow-detail" role="region" aria-label="Selected">
-          <p>
-            <strong>
-              {selected.parent ? `${selected.parent.name} › ` : ''}
-              {selected.label}
-            </strong>
-            <br />
-            <span className="muted">
-              {formatMoney(signed(selected), currency)} · {share(selected)} of money{' '}
-              {flow.left.includes(selected) ? 'in' : 'out'}
-            </span>
-          </p>
-          {selected.opens !== null && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                if (selected.opens !== null) onSplit(selected.opens, true);
-              }}
-            >
-              Split into sub-categories
-            </button>
-          )}
-          {selected.parent !== null && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                if (selected.parent !== null) onSplit(selected.parent.key, false);
-                setSelectedKey(null);
-              }}
-            >
-              Put {selected.parent.name} back together
-            </button>
-          )}
+        <div ref={detail} role="region" aria-label="Selected">
+          {/* The box, with its own action on the right of its title, as iOS section headers do. */}
+          <div className="card flow-detail">
+            <p>
+              <strong>
+                {selected.parent ? `${selected.parent.name} › ` : ''}
+                {selected.label}
+              </strong>
+              <br />
+              <span className="muted">
+                {formatMoney(signed(selected), currency)} · {share(selected)} of money{' '}
+                {flow.left.includes(selected) ? 'in' : 'out'}
+              </span>
+            </p>
+            {selected.opens !== null && (
+              <button
+                type="button"
+                className="link-button flow-action"
+                onClick={() => {
+                  if (selected.opens !== null) onSplit(selected.opens, true);
+                }}
+              >
+                Split
+              </button>
+            )}
+            {selected.parent !== null && (
+              <button
+                type="button"
+                className="link-button flow-action"
+                onClick={() => {
+                  if (selected.parent !== null) onSplit(selected.parent.key, false);
+                  setSelectedKey(null);
+                }}
+              >
+                Combine
+              </button>
+            )}
+          </div>
           {selected.subcategoryIds.length > 0 && (
             // A fresh list for each box, starting from its first page.
             <div key={selected.key}>{transactions(selected.subcategoryIds)}</div>

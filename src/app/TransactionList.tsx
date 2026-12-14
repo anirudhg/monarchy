@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, Transaction } from '../domain/model';
+import { monthOf } from '../import/dates';
 import type { MonarchyDb } from '../storage/schema';
+import { formatMonth } from './format';
 import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
 
 const PAGE = 10;
 
 /**
- * A short list of transactions inside another screen, a page at a time. A row opens the
- * transaction sheet over the screen, so you stay where you are.
+ * A short list of transactions inside another screen, a page at a time, under month headings
+ * as on the Transactions tab. A row opens the transaction sheet over the screen, so you stay
+ * where you are.
  */
 export function TransactionList({
   db,
@@ -33,25 +36,35 @@ export function TransactionList({
 }) {
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
+  const byMonth = new Map<string, Transaction[]>();
+  for (const t of transactions.slice(0, shown)) {
+    const month = monthOf(t.date);
+    byMonth.set(month, [...(byMonth.get(month) ?? []), t]);
+  }
   return (
     <>
-      <ul className="plain-list transactions" aria-label="Transactions">
-        {transactions.slice(0, shown).map((t) => (
-          <TransactionRow
-            key={t.id}
-            transaction={t}
-            accountName={accountName.get(t.accountId) ?? 'Account'}
-            categoryName={
-              t.subcategoryId
-                ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
-                : 'Uncategorized'
-            }
-            onOpen={() => {
-              setEditing(t);
-            }}
-          />
-        ))}
-      </ul>
+      {[...byMonth].map(([month, rows]) => (
+        <div key={month}>
+          <h2 className="section-title">{formatMonth(month)}</h2>
+          <ul className="plain-list transactions" aria-label="Transactions">
+            {rows.map((t) => (
+              <TransactionRow
+                key={t.id}
+                transaction={t}
+                accountName={accountName.get(t.accountId) ?? 'Account'}
+                categoryName={
+                  t.subcategoryId
+                    ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
+                    : 'Uncategorized'
+                }
+                onOpen={() => {
+                  setEditing(t);
+                }}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
       {transactions.length > shown && (
         <button
           type="button"

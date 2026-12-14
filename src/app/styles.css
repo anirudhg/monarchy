@@ -1360,8 +1360,22 @@ section + .picker-list {
   font-variant-numeric: tabular-nums;
 }
 
+.flow-detail {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .flow-detail p {
-  margin-top: 0;
+  margin: 0;
+}
+
+.flow-action {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.6rem -0.25rem 0 0;
 }
 
 /* A label over bands, outlined in the background color so it reads. */
