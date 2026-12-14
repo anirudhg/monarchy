@@ -29,6 +29,11 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
 7. **Before any UI change, read `docs/ios-traps.md`** and handle the traps it touches. A fix for a
    new iPhone problem adds a row there and a test in `e2e/ios.spec.ts` where a browser can show it.
    Take screenshots for checks in WebKit.
+8. **Before writing any on-screen text, follow `docs/content-guide.md`.** The copy check in
+   `npm run test` enforces it. When the user names or renames something, use their word exactly
+   and add the old one to `RETIRED` in `build/copy.ts`.
+9. **Keep to what the user decided.** Before proposing a change to something already settled,
+   check `docs/decisions/` and `PLAN.md`; if a plan reverses a decision, say so plainly.
 
 Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`, `ci:`).
 
@@ -60,6 +65,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 - Inject browser APIs (storage, fetch) as parameters with defaults, so tests can pass fakes.
 - Mobile first: 44px minimum touch targets, respect safe-area insets, no horizontal scroll.
 - No explanatory notes or footnotes: if a screen needs explaining, change the screen.
+- In chat, answers are short and use the names on screen, not code names.
 
 ## Layout
 

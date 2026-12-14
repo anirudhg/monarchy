@@ -211,6 +211,9 @@ Spec: see `docs/requirements.md`.
 - [x] Sheets don't put the cursor anywhere on their own, except the category search, so the
       rule sheet opens without its match menu open; a sheet ignores a stale keyboard offset
       left behind by iOS 26 (user feedback, Dec 2026).
+- [x] Checks against repeat mistakes (retro, Dec 2026): on-screen text follows
+      docs/content-guide.md and a copy check fails the build when it doesn't; e2e runs in WebKit
+      too, with a test for each iPhone trap in docs/ios-traps.md.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
