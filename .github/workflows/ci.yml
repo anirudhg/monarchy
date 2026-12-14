@@ -18,7 +18,8 @@ jobs:
   check:
     name: Lint, type-check, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A normal run takes about 2 minutes. A stall fails here, and retry.yml reruns it once.
+    timeout-minutes: 8
     # Playwright's own image has the test browsers and their system libraries, so a slow
     # package mirror can't stall the run. Pinned by digest, like the actions; keep its version
     # in step with @playwright/test.
