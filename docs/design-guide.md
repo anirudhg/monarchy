@@ -1,0 +1,74 @@
+# Design guide
+
+How Monarchy's screens are built. Monarchy is used on an iPhone, so it follows Apple's
+Human Interface Guidelines (HIG) for iOS, in a plain web build. Text has its own guide,
+`docs/content-guide.md`.
+
+**The check:** `build/design.test.ts` runs in `npm test`. Every class a screen uses, and every
+class `src/app/styles.css` styles, must be a part listed under **Parts** below. A new look
+means adding a part here first, on purpose, and saying which HIG pattern it follows.
+
+## Rules
+
+1. **One way to do each thing.** Before adding a part, use one that's here. Two screens that
+   do the same thing look the same.
+   Source: HIG, [Consistency](https://developer.apple.com/design/human-interface-guidelines/designing-for-ios).
+2. **Settings and lists are grouped rows.** Rows sit on a rounded surface, one per line: a row
+   that opens a page ends in `›`, a row with a switch has the switch on the right, a row with a
+   value has the value on the right. A section's name sits above its group in the one
+   section-title style.
+   Sources: HIG, [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)
+   (inset grouped style), [Settings](https://developer.apple.com/design/human-interface-guidelines/settings).
+3. **A switch turns one thing on or off, at once.** No Save button after it.
+   Source: HIG, [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles).
+4. **A choice in a form is a field.** Picking one of a few values (like money in or out) is a
+   select field, labelled like the fields around it.
+   Source: HIG, [Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons)
+   ("a flat list of mutually exclusive options").
+5. **A segmented control switches views, not values.** It sits at the top of what it changes,
+   like the report and period in Reports.
+   Source: HIG, [Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls).
+6. **Secondary pages, not disclosure boxes, for less-used things.** Things most people rarely
+   need (like usage counts) go on their own page behind a `›` row.
+   Source: HIG, [Settings](https://developer.apple.com/design/human-interface-guidelines/settings)
+   ("minimize the number of settings" on the main screen).
+7. **No helper lines.** A muted sentence under a control is only for: an error or warning, an
+   empty state, what leaves the phone (privacy), a step in a how-to page, or a result just
+   reached. The copy check holds each one to a list, `HELPER_TEXT` in `build/copy.ts`, with
+   its reason. If a screen needs explaining, change the screen. Apple allows a footer under a
+   group; Monarchy uses one only for these.
+8. **Fingertip-sized.** Every control is at least 44 by 44 points.
+   Source: HIG, [Layout](https://developer.apple.com/design/human-interface-guidelines/layout).
+   `e2e/ios.spec.ts` checks it on every tab.
+9. **One primary button per view.** It's filled; the others are outlined (`.secondary`) or text
+   (`.link-button`). Something that deletes is a text button set apart at the end (`.danger`).
+   Source: HIG, [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons).
+
+## Parts
+
+Every class the app may use. A name ending in `*` is a family: a chart's own pieces.
+
+| Part              | Classes                                                                                                                                                         | Use                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App frame         | `.app`, `.with-banner`, `.page-layer`, `.bottom-bar`, `.tabs`, `.back`                                                                                          | The page, the tab bar and the back button. Every page has one `h1`.                                                                                              |
+| Page motion       | `.swiping`, `.swipe-under`, `.settling`                                                                                                                         | Swipe back.                                                                                                                                                      |
+| Section title     | `.section-title`                                                                                                                                                | The only heading style inside a page. Names the group below it.                                                                                                  |
+| Grouped rows      | `.group`, `.nav-row`, `.switch-row`, `.value-row`                                                                                                               | Settings-style rows on a rounded surface. `.nav-row` opens a page (`›`), `.switch-row` holds a switch, `.value-row` has a value or one text button on the right. |
+| Plain list        | `.plain-list`, `.row-button`                                                                                                                                    | A list of tappable rows without a surface, like rules.                                                                                                           |
+| Transaction row   | `.transactions`, `.tx-row`, `.tx-main`, `.tx-merchant`, `.tx-amount`, `.incoming`, `.tx-meta`, `.tx-search`, `.tx-sheet-amount`, `.bank-text`, `.list-controls` | One transaction in any list, the same everywhere.                                                                                                                |
+| Card              | `.card`, `.notice`, `.account-card`                                                                                                                             | A block that asks one question or shows one result, with its buttons.                                                                                            |
+| Field             | `.field`, `.field-row`, `.field-button`, `.field-button-value`, `.toggle`, `.amount-row`, `.amount-and`, `.preset-row`, `.choices`                              | A label above its control. Choices among a few values are a `select`.                                                                                            |
+| Buttons           | `.secondary`, `.link-button`, `.danger`, `.file-button`, `.file-name`, `.button`                                                                                | Filled is primary; `.secondary` is outlined; `.link-button` is text; `.button` is a link drawn as a button.                                                      |
+| Segmented control | `.segmented`, `.period-stepper`                                                                                                                                 | Switches the view, at the top of what it changes.                                                                                                                |
+| Text              | `.muted`, `.small`, `.count`, `.kind`, `.form-error`, `.tag`                                                                                                    | Secondary text, numbers, errors. A muted sentence is helper text: see rule 7.                                                                                    |
+| Sheet             | `.sheet`, `.sheet-open`, `.sheet-backdrop`, `.sheet-title`, `.sheet-section`, `.sheet-actions`                                                                  | A task on top of the page.                                                                                                                                       |
+| Banners           | `.update-banner`, `.ai-banner`, `.ai-banner-text`, `.import-progress`                                                                                           | App-wide status at the top.                                                                                                                                      |
+| Category picker   | `.picker-*`, `.guesses`, `.guess-buttons`                                                                                                                       | Search, suggestions and the full list.                                                                                                                           |
+| Categories        | `.category-list`, `.category-actions`, `.archived-list`                                                                                                         | The Categories page.                                                                                                                                             |
+| Rules             | `.rule-list`, `.rule-match`, `.rule-text-row`, `.rule-ranges`                                                                                                   | The Rules page and rule sheet.                                                                                                                                   |
+| Filter            | `.filter-*`                                                                                                                                                     | The Transactions filter sheet.                                                                                                                                   |
+| Import            | `.review-pair`, `.ai-line`                                                                                                                                      | Import review.                                                                                                                                                   |
+| Set up AI         | `.steps`                                                                                                                                                        | The numbered how-to.                                                                                                                                             |
+| Reports           | `.report-head`, `.report-total`, `.breakdown`, `.breakdown-*`, `.dim`, `.picked`                                                                                | The report header and the Spending breakdown.                                                                                                                    |
+| Cash flow chart   | `.cash-flow`, `.flow-*`, `.halo`                                                                                                                                | The cash flow chart and its card.                                                                                                                                |
+| Trend chart       | `.trend`, `.trend-*`, `.ahead`                                                                                                                                  | The monthly trend.                                                                                                                                               |

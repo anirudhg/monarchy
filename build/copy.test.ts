@@ -89,6 +89,28 @@ describe('extractCopy', () => {
   });
 });
 
+describe('helper text', () => {
+  it('is a muted sentence, allowed only from HELPER_TEXT', () => {
+    const source = `
+      export const A = ({ n }: { n: number }) => (
+        <div>
+          <p className="muted small">This should go down as AI learns.</p>
+          <p className="muted">Nothing spent in {n}.</p>
+          <span className="muted small">Name</span>
+          <p className="muted">Archived. <button type="button">Restore</button></p>
+        </div>
+      );`;
+    const found = extractCopy(source, 'src/app/A.tsx');
+    expect(found.filter((c) => c.helper).map((c) => c.text)).toEqual([
+      'This should go down as AI learns.',
+      'Nothing spent in {…}.',
+    ]);
+    expect(found.flatMap(problems)).toEqual([
+      'helper text: only for errors, empty states, privacy, how-to steps and results',
+    ]);
+  });
+});
+
 describe('the app’s text', () => {
   it('follows docs/content-guide.md', () => {
     // Tests run from the repository's root.

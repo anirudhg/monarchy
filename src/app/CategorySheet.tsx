@@ -329,9 +329,6 @@ function EditSheet({
             >
               Archive
             </button>
-            <p className="muted small">
-              Hides it from pickers. Its transactions keep it, and reports still count them.
-            </p>
           </>
         )}
         <button

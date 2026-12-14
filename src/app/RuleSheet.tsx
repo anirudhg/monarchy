@@ -22,7 +22,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { CategorySelect } from './CategorySelect';
-import { describeCriteria, DIRECTION_LABEL, FIELD_LABEL, MATCH_LABEL } from './ruleText';
+import { describeCriteria, FIELD_LABEL, MATCH_LABEL } from './ruleText';
 import { Sheet } from './Sheet';
 
 /** A rule being made: criteria, and the sub-category if one is chosen yet. */
@@ -34,10 +34,11 @@ export type RuleTask =
 
 type AmountKind = Exclude<AmountCondition['kind'], 'any'>;
 
-const DIRECTIONS: readonly (readonly [RuleDirection | null, string])[] = [
-  [null, 'Either'],
-  ['in', DIRECTION_LABEL.in],
-  ['out', DIRECTION_LABEL.out],
+/** The Money field's choices; '' is either. */
+const DIRECTIONS: readonly (readonly [RuleDirection | '', string])[] = [
+  ['', 'In or out'],
+  ['in', 'In'],
+  ['out', 'Out'],
 ];
 
 const AMOUNT_LABEL: Record<AmountKind, string> = {
@@ -440,20 +441,22 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
             />
           </label>
         </div>
-        <div className="segmented rule-direction" role="group" aria-label="Money in or out">
-          {DIRECTIONS.map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={direction === value}
-              onClick={() => {
-                setDirection(value);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <label className="field">
+          <span className="muted small">Money</span>
+          <select
+            value={direction ?? ''}
+            onChange={(e) => {
+              const value = e.target.value;
+              setDirection(value === 'in' || value === 'out' ? value : null);
+            }}
+          >
+            {DIRECTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
         <details
           className="rule-ranges"
           open={amountOn}
@@ -597,7 +600,9 @@ function ApplyChoices({
       <legend>
         {legend}
         {hand > 0 && (
-          <span className="muted">. You categorized {String(hand)} of them by hand.</span>
+          <>
+            . <span className="muted">You categorized {String(hand)} of them by hand.</span>
+          </>
         )}
       </legend>
       <Radio

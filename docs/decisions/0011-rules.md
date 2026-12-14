@@ -19,8 +19,9 @@ simple.
    offers is, between, more than and less than (since v0.14; a rule made from a transaction starts
    on "is" with its amount). All four save as the same inclusive lowest and highest amount: amounts
    are whole cents, so "more than $100" is exactly "at least $100.01". Since v0.33 a rule can
-   also match only money in or only money out (Either, Money in, Money out; older rules are
-   Either), so a refund can be filed apart from the charge. The
+   also match only money in or only money out, so a refund can be filed apart from the charge.
+   Since v0.36 that's a Money field like the others, with In or out, In and Out (older rules are
+   In or out); it was 3 buttons before (decision 0019). The
    merchant cleanup already drops card and account numbers ("Payment to Chase Card Ending in"). The
    engine can also match the bank's description, but the app doesn't offer it or show the
    description for now; it comes back if the merchant misses real cases. There are no default rules

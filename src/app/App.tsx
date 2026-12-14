@@ -11,6 +11,7 @@ import { CategoriesScreen } from './CategoriesScreen';
 import { ImportScreen } from './ImportScreen';
 import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { UsageScreen } from './UsageScreen';
 import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
@@ -43,6 +44,7 @@ type Tab = (typeof TABS)[number][0];
 type Page =
   | { kind: 'import' }
   | { kind: 'categories' }
+  | { kind: 'usage' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
   | { kind: 'transactions'; view: TransactionView }
@@ -51,6 +53,7 @@ type Page =
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
   categories: 'Categories',
+  usage: 'Usage',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
   report: 'Reports',
@@ -236,6 +239,21 @@ export function App() {
                     <CategoriesScreen db={storage.db} household={storage.household} />
                   </>
                 )}
+                {page.kind === 'usage' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <UsageScreen
+                      db={storage.db}
+                      household={storage.household}
+                      dataVersion={dataVersion}
+                    />
+                  </>
+                )}
                 {page.kind === 'transactions' && (
                   <>
                     <BackButton
@@ -346,6 +364,9 @@ export function App() {
                   openAiSetup();
                 }}
                 onStartAi={ai.start}
+                onUsage={() => {
+                  open({ kind: 'usage' });
+                }}
               />
             )}
           </div>

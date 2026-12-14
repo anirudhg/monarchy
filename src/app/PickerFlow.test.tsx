@@ -45,7 +45,7 @@ async function noRule(user: UserEvent, merchant: string, category: string) {
 
 async function usage(user: UserEvent, label: string) {
   await user.click(screen.getByRole('button', { name: 'Settings' }));
-  await user.click(await screen.findByText('Usage counts'));
+  await user.click(await screen.findByRole('button', { name: 'Usage' }));
   const row = screen.getByText(label).closest('div');
   if (!row) throw new Error(`no row ${label}`);
   return within(row).getByRole('definition').textContent;

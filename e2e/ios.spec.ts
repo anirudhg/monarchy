@@ -169,4 +169,13 @@ test.describe('iPhone traps', () => {
     await tab(page, 'Accounts');
     await expect(importButton).toBeVisible();
   });
+
+  test('a row’s › isn’t read out as part of its name', async ({ page }) => {
+    await page.goto('./');
+    await tab(page, 'Settings');
+    // WebKit reads CSS content into a button's name unless it has empty alt text.
+    for (const name of ['Categories and rules', 'Set up AI', 'Usage']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+  });
 });

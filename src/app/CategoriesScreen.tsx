@@ -50,7 +50,6 @@ export function CategoriesScreen({ db, household }: { db: MonarchyDb; household:
   return (
     <section aria-labelledby="categories-title">
       <h1 id="categories-title">Categories</h1>
-      <p className="muted">Tap a category to open it, and a name to change it.</p>
       <button
         type="button"
         className="secondary"
@@ -128,9 +127,6 @@ export function CategoriesScreen({ db, household }: { db: MonarchyDb; household:
       {archived.length > 0 && (
         <>
           <h2 className="section-title">Archived</h2>
-          <p className="muted small">
-            Hidden from pickers. Their transactions keep them, and reports still count them.
-          </p>
           <ul className="plain-list archived-list">
             {archived.map((item) => (
               <li key={item.id}>

@@ -57,29 +57,24 @@ export function RulesScreen({
           {data.value.rules.length === 0 ? (
             <p className="muted">No rules yet. Categorize a transaction to make one from it.</p>
           ) : (
-            <>
-              <p className="muted small">Newest first. When 2 rules match, the newer one wins.</p>
-              <ul className="plain-list rule-list">
-                {data.value.rules.map((rule) => (
-                  <li key={rule.id}>
-                    <button
-                      type="button"
-                      className="row-button"
-                      onClick={() => {
-                        setTask({ kind: 'edit', rule });
-                      }}
-                    >
-                      <span className="rule-match">
-                        {describeCriteria(rule, household.currency)}
-                      </span>
-                      <span className="muted small">
-                        → {subName.get(rule.subcategoryId) ?? 'a deleted category'}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul className="plain-list rule-list">
+              {data.value.rules.map((rule) => (
+                <li key={rule.id}>
+                  <button
+                    type="button"
+                    className="row-button"
+                    onClick={() => {
+                      setTask({ kind: 'edit', rule });
+                    }}
+                  >
+                    <span className="rule-match">{describeCriteria(rule, household.currency)}</span>
+                    <span className="muted small">
+                      → {subName.get(rule.subcategoryId) ?? 'a deleted category'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
           <button
             type="button"

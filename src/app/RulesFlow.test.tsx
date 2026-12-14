@@ -80,7 +80,7 @@ describe('rules', () => {
 
     // Usage counts, in Settings.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByText('Usage counts'));
+    await user.click(await screen.findByRole('button', { name: 'Usage' }));
     const count = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
     expect(count('Rules created')).toBe('1');
     expect(count('“Make a rule?” asked')).toBe('2');
@@ -188,15 +188,18 @@ describe('rules', () => {
 
     await fileFirst(user, /^Netflix/, 'Entertainment & Recreation');
     await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
-    const direction = () => within(sheet()).getByRole('group', { name: 'Money in or out' });
-    const pressed = () =>
-      within(direction())
-        .getAllByRole('button')
-        .filter((b) => b.getAttribute('aria-pressed') === 'true')
-        .map((b) => b.textContent);
-    expect(pressed()).toEqual(['Either']);
-    await user.click(within(direction()).getByRole('button', { name: 'Money out' }));
-    expect(pressed()).toEqual(['Money out']);
+    // A field like the others, not buttons.
+    const money = () => within(sheet()).getByRole('combobox', { name: 'Money' });
+    const picked = () => (money() as HTMLSelectElement).selectedOptions[0]?.textContent; // a select
+    expect(
+      within(money())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['In or out', 'In', 'Out']);
+    expect(picked()).toBe('In or out');
+    expect(within(sheet()).queryByRole('group', { name: /Money/ })).toBeNull();
+    await user.selectOptions(money(), 'Out');
+    expect(picked()).toBe('Out');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(
       await within(sheet()).findByText(/“Netflix”, money out → Entertainment & Recreation/),
@@ -207,6 +210,6 @@ describe('rules', () => {
     await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
     await user.click(await screen.findByRole('button', { name: 'Rules' }));
     await user.click(await screen.findByRole('button', { name: /money out/ }));
-    expect(pressed()).toEqual(['Money out']);
+    expect(picked()).toBe('Out');
   });
 });

@@ -78,7 +78,7 @@ describe('Set up AI', () => {
     expect(await navigator.clipboard.readText().catch(() => '')).toBe('');
     expect(document.body.textContent).not.toContain('sk-ant-api');
 
-    await user.click(screen.getByRole('button', { name: 'Remove key' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
   });
 
@@ -115,11 +115,35 @@ describe('Set up AI', () => {
 });
 
 describe('Settings', () => {
-  it('shows the on-device usage counts', async () => {
+  it('is grouped rows like iOS Settings, with no notes', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByText('Usage counts'));
-    expect(screen.getByText('Rules created').nextElementSibling?.textContent).toBe('0');
+    const page = within(await screen.findByRole('region', { name: 'Settings' }));
+    expect(page.getByRole('button', { name: 'Categories and rules' })).toBeVisible();
+    expect(page.getByRole('heading', { name: 'AI' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Set up AI' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Usage' })).toBeVisible();
+    expect(page.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(page.queryByRole('group')).toBeNull();
+    for (const p of page.queryAllByRole('paragraph')) expect(p).not.toHaveClass('muted');
+  });
+
+  it('opens Usage as its own page, with the on-device counts in groups', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('button', { name: 'Usage' }));
+    const page = within(await screen.findByRole('region', { name: 'Usage' }));
+    const rules = within(page.getByRole('region', { name: 'Rules' }));
+    expect(rules.getByText('Rules created').nextElementSibling?.textContent).toBe('0');
+    const picking = within(page.getByRole('region', { name: 'Picking a category' }));
+    expect(picking.getByText('Picked a guess')).toBeVisible();
+    // No AI picks yet, so no AI section.
+    expect(page.queryByRole('region', { name: 'AI picks you changed' })).toBeNull();
+    expect(page.queryByText(/never sent anywhere/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
   });
 });

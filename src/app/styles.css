@@ -524,7 +524,7 @@ select {
 }
 
 .rule-ranges summary::after {
-  content: '›';
+  content: '›' / '';
   transition: transform 0.2s;
 }
 
@@ -585,41 +585,47 @@ select {
   margin-top: 0.5rem;
 }
 
-.usage {
-  margin-top: 1.5rem;
+/*
+ * Grouped rows, like iOS Settings (docs/design-guide.md): rows on a rounded surface, a hairline
+ * between them.
+ */
+.group {
+  margin: 0 0 1rem;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  list-style: none;
 }
 
-.usage summary {
-  min-height: 44px;
+.group > * + * {
+  border-top: 1px solid var(--bg);
+}
+
+.value-row,
+.group > .switch-row {
   display: flex;
   align-items: center;
-  color: var(--accent);
-}
-
-.usage dl {
-  margin: 0;
-}
-
-.usage-row {
-  display: flex;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--surface);
+  min-height: 44px;
+  margin: 0;
+  padding: 0.35rem 1rem;
 }
 
-.usage-row dd {
+.value-row dt,
+.value-row dd,
+.value-row button {
   margin: 0;
+}
+
+.value-row dd {
+  flex: none;
   font-variant-numeric: tabular-nums;
 }
 
-/* Settings */
-.key-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+.value-row .link-button {
   min-height: 44px;
+  margin: 0;
 }
 
 /* Set up AI */
@@ -885,7 +891,7 @@ select {
 }
 
 .picker-option[aria-current='true']::after {
-  content: '✓';
+  content: '✓' / '';
   color: var(--accent);
 }
 
@@ -909,17 +915,6 @@ section + .picker-list {
 
 .picker-all + section .section-title {
   margin-top: 0.75rem;
-}
-
-/* AI log (Settings): AI picks you changed, by month */
-.ai-log-title {
-  margin: 1rem 0 0.25rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.ai-log {
-  margin: 0;
 }
 
 /* The bank's text on a transaction can be one long word ("AMAZON.COM*XY9ZW8VU7"). */
@@ -1032,7 +1027,7 @@ section + .picker-list {
 
 .filter-section-toggle::after,
 .filter-expand::after {
-  content: '›';
+  content: '›' / '';
   display: inline-block;
   color: var(--muted);
   font-size: 1.4rem;
@@ -1076,24 +1071,24 @@ section + .picker-list {
   background: none;
 }
 
-/* A row that opens a page, like "Categories and rules" in Settings. */
+/* A row in a .group that opens a page, like "Categories and rules" in Settings. */
 .nav-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 52px;
-  margin: 0.5rem 0 0;
-  padding: 0 1rem;
-  border-radius: 12px;
-  background: var(--surface);
+  min-height: 44px;
+  margin: 0;
+  padding: 0.35rem 1rem;
+  border-radius: 0;
+  background: none;
   color: var(--fg);
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
 }
 
 .nav-row::after {
-  content: '›';
+  content: '›' / '';
   color: var(--muted);
   font-size: 1.4rem;
   line-height: 1;
@@ -1238,7 +1233,7 @@ section + .picker-list {
 }
 
 .account-card::after {
-  content: '›';
+  content: '›' / '';
   position: absolute;
   top: 50%;
   right: 1rem;
@@ -1475,8 +1470,4 @@ section + .picker-list {
   padding-left: 0.5rem;
   border-radius: 8px;
   background: var(--surface);
-}
-
-.rule-direction {
-  margin: 0.75rem 0;
 }

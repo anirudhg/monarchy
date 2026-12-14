@@ -156,8 +156,9 @@ describe('AI after an import', () => {
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
 
     expect(await aiSwitch(user)).not.toBeChecked();
-    // Logged by month: AI's picks, and how many you changed.
-    const log = within(screen.getByRole('region', { name: 'AI picks you changed' }));
+    // Logged by month on the Usage page: AI's picks, and how many you changed.
+    await user.click(screen.getByRole('button', { name: 'Usage' }));
+    const log = within(await screen.findByRole('region', { name: 'AI picks you changed' }));
     expect(log.getByText('1 of 5 (20%)')).toBeVisible();
   });
 

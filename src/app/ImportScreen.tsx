@@ -344,10 +344,6 @@ function Preview({
       {plans?.some((p) => p.plan.review.length > 0) && (
         <div className="card">
           <h2 className="section-title">Possible duplicates</h2>
-          <p className="muted small">
-            These look like transactions you’ve already imported, with a slightly different date or
-            description. They’re skipped unless you say they’re separate.
-          </p>
           <ul className="plain-list">
             {plans.flatMap(({ plan }, fileIndex) =>
               plan.review.map((pair) => {

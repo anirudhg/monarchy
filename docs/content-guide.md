@@ -15,7 +15,9 @@ plus what this project's user has asked for.
 ## Before writing
 
 - **Change the screen, don't explain it.** If text is needed to say how a screen works, the
-  screen is wrong. No notes, hints or footnotes (user feedback, Dec 2026).
+  screen is wrong. No notes, hints or footnotes (user feedback, Dec 2026). A muted sentence is
+  allowed only for the reasons in `docs/design-guide.md` rule 7, and only from `HELPER_TEXT` in
+  `build/copy.ts`.
 - **Don't repeat what the screen shows.** A switch that's off doesn't need "Off until you turn
   it on"; an empty list doesn't need to say it's a list.
 - **Use the user's words.** A name the user chose is used exactly (Home Maintenance, Deficit,

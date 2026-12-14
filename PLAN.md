@@ -218,6 +218,13 @@ Spec: see `docs/requirements.md`.
       going to a Transactions page, under month headings (user feedback, Dec 2026; decision
       0017). Split and Combine sit on the card's title line. If it works well, Spending's
       category rows do the same.
+- [x] A design language (user feedback, Dec 2026; decision 0019): docs/design-guide.md, from
+      Apple's guidelines, and a design check that fails the build on a style that isn't a part
+      in the guide. Muted helper lines only for errors, empty states, privacy, how-to steps and
+      results; the others are gone. Settings is grouped rows like iOS Settings: Categories and
+      rules, AI (the key with Remove, and the switch), and Usage, a page with AI picks you
+      changed and the usage counts. The rule sheet's money choice is a Money field: In or out,
+      In, Out.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

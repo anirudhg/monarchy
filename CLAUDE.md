@@ -29,9 +29,10 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
    short summary: what changed and test results, in a few bullets. No ask goes anywhere else.
 5. **Push only after the user says "ship it".** Push to `main`, which deploys to GitHub Pages.
 6. Update `PLAN.md` (and a decision record if a decision was made) in the same change.
-7. **Before any UI change, read `docs/ios-traps.md`** and handle the traps it touches. A fix for a
-   new iPhone problem adds a row there and a test in `e2e/ios.spec.ts` where a browser can show it.
-   Take screenshots for checks in WebKit.
+7. **Before any UI change, read `docs/ios-traps.md` and `docs/design-guide.md`.** Build screens
+   from the guide's parts (the design check in `npm run test` enforces it) and handle the iPhone
+   traps the change touches. A fix for a new iPhone problem adds a row to `docs/ios-traps.md` and
+   a test in `e2e/ios.spec.ts` where a browser can show it. Take screenshots for checks in WebKit.
 8. **Before writing any on-screen text, follow `docs/content-guide.md`.** The copy check in
    `npm run test` enforces it. When the user names or renames something, use their word exactly
    and add the old one to `RETIRED` in `build/copy.ts`.

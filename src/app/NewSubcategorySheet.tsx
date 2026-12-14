@@ -87,7 +87,6 @@ export function NewSubcategorySheet({
             ))}
           </select>
         </label>
-        <p className="muted small">This transaction moves into it.</p>
         {error && (
           <p className="form-error" role="alert">
             {error}

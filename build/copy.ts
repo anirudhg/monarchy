@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
+import { classTokens } from './design';
 
 /**
  * The copy check: finds the text the app shows and holds it to docs/content-guide.md.
@@ -15,6 +16,8 @@ export interface Copy {
   kind: 'button' | 'heading' | 'label' | 'text';
   file: string;
   line: number;
+  /** A muted sentence: helper text, allowed only from `HELPER_TEXT`. */
+  helper?: boolean;
 }
 
 export interface Problem {
@@ -33,6 +36,8 @@ export const RETIRED: readonly (readonly [RegExp, string])[] = [
   [/\bhome services\b/i, 'say Home Maintenance'],
   [/\bclick/i, 'say tap'],
   [/\bsubmit\b/i, 'say what it does'],
+  // The rule sheet's Money field: In or out, In, Out.
+  [/\bEither\b/, 'say In or out'],
 ];
 
 /** Filler, hedges and phrases that sound like a chatbot, not a product. */
@@ -81,6 +86,46 @@ export const PROPER_NOUNS = new Set([
   'Safari',
 ]);
 
+/**
+ * The only muted sentences the app may show (docs/design-guide.md, rule 7), each with why.
+ * `{…}` stands for what's filled in at run time.
+ */
+export const HELPER_TEXT: ReadonlyMap<
+  string,
+  'error' | 'warning' | 'empty' | 'privacy' | 'how-to' | 'result'
+> = new Map([
+  ['Know what your year costs, calmly.', 'empty'],
+  ['Only merchant names and categories are sent to Claude, using your own key.', 'privacy'],
+  [
+    'Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and categories.',
+    'privacy',
+  ],
+  ['Your key stays on this phone.', 'privacy'],
+  ['$3 covers hundreds of imports. Turn off auto-reload.', 'how-to'],
+  ['Make a workspace called Monarchy and give it a limit.', 'how-to'],
+  [
+    'Call it Monarchy, and put it in the Monarchy workspace if you made one. If you see a screen about identity federation, choose Continue with an API key.',
+    'how-to',
+  ],
+  [
+    'Choose CSV exports from Chase or Amex, as many as you like. Overlapping files are fine: nothing is counted twice.',
+    'how-to',
+  ],
+  ['You categorized {…} of them by hand.', 'warning'],
+  ['Keep Monarchy open until it’s done. Other tabs are fine.', 'warning'],
+  ['{…} left uncategorized: AI wasn’t sure.', 'result'],
+  ['Its category is archived too; restore that to see it.', 'warning'],
+  ['No matches. Pick from the list below.', 'empty'],
+  ['No transactions here yet.', 'empty'],
+  ['Skipped {…} already imported.', 'result'],
+  ['Nothing here yet. Import statements to see where your money goes.', 'empty'],
+  ['Nothing spent in {…}.', 'empty'],
+  ['Nothing came in or went out in {…}.', 'empty'],
+  ['No rules yet. Categorize a transaction to make one from it.', 'empty'],
+  ['Nothing here yet. Imported transactions will show up here.', 'empty'],
+  ['No transactions match.', 'empty'],
+]);
+
 const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten)\b/i;
 const GENERIC_BUTTONS = new Set(['yes', 'no', 'submit', 'click here', 'okay']);
 const MAX_BUTTON_WORDS = 4;
@@ -118,6 +163,9 @@ export function problems(copy: Copy): string[] {
   if (/[\p{L}]'[\p{L}]/u.test(text)) found.push('use ’ in contractions');
   if (text.includes('"')) found.push('use “ ” for quotes');
   if (NUMBER_WORDS.test(text)) found.push('use numerals');
+  if (copy.helper && !HELPER_TEXT.has(text)) {
+    found.push('helper text: only for errors, empty states, privacy, how-to steps and results');
+  }
 
   const all = sentences(text);
   if (all.length > MAX_SENTENCES) found.push(`${String(all.length)} sentences: say less`);
@@ -213,6 +261,27 @@ function isCodeString(node: ts.Node): boolean {
   return false;
 }
 
+function hasTappable(node: ts.Node): boolean {
+  return node
+    .getChildren()
+    .some(
+      (child) =>
+        (ts.isJsxElement(child) &&
+          /^(?:button|a|input|select)$/.test(child.openingElement.tagName.getText())) ||
+        hasTappable(child),
+    );
+}
+
+/** A muted element holding a sentence, and nothing tappable: helper text. */
+function isHelper(node: ts.JsxElement): boolean {
+  const className = node.openingElement.attributes.properties.find(
+    (p) => ts.isJsxAttribute(p) && p.name.getText() === 'className',
+  );
+  if (!className || !ts.isJsxAttribute(className) || !className.initializer) return false;
+  if (!classTokens(className.initializer).includes('muted')) return false;
+  return !hasTappable(node) && /[.?]$/.test(squash(staticText(node)));
+}
+
 export function extractCopy(source: string, file: string): Copy[] {
   const sf = ts.createSourceFile(
     file,
@@ -222,11 +291,11 @@ export function extractCopy(source: string, file: string): Copy[] {
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const found: Copy[] = [];
-  const add = (text: string, kind: Copy['kind'], node: ts.Node) => {
+  const add = (text: string, kind: Copy['kind'], node: ts.Node, helper = false) => {
     const clean = squash(text);
     if (!/\p{L}{2,}/u.test(clean.replace(/\{…\}/g, ''))) return;
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart());
-    found.push({ text: clean, kind, file, line: line + 1 });
+    found.push({ text: clean, kind, file, line: line + 1, ...(helper && { helper }) });
   };
   const taken = new Set<ts.Node>();
   const take = (node: ts.Node) => {
@@ -239,6 +308,11 @@ export function extractCopy(source: string, file: string): Copy[] {
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     if (markedNotShown(node, source)) return;
+    if (ts.isJsxElement(node) && isHelper(node)) {
+      add(staticText(node), 'text', node, true);
+      take(node);
+      return;
+    }
     if (ts.isJsxElement(node)) {
       const tag = node.openingElement.tagName.getText();
       if (tag === 'button' || tag === 'a' || HEADINGS.has(tag)) {

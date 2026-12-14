@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Household } from '../domain/model';
-import { USAGE_LABELS } from '../domain/usage';
 import type { MonarchyDb } from '../storage/schema';
 import { countAskable } from '../storage/ai';
 import {
@@ -9,15 +8,13 @@ import {
   removeApiKey,
   setAiEnabled,
 } from '../storage/settings';
-import { listUsage } from '../storage/usage';
-import { formatMonth } from './format';
 import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
 
 /**
- * Settings shows state, not setup: the Claude key (added on the "Set up AI" page,
- * then only ever shown by its last 4 characters, decision 0008), the switch that
- * categorizes new imports with AI, and on-device usage counts.
+ * Settings, as grouped rows like iOS Settings (docs/design-guide.md): Categories and rules;
+ * AI, with the Claude key (added on the "Set up AI" page, then only ever shown by its last 4
+ * characters, decision 0008) and the switch that categorizes new imports; and Usage.
  */
 export function SettingsScreen({
   db,
@@ -26,6 +23,7 @@ export function SettingsScreen({
   onCategories,
   onSetUpAi,
   onStartAi,
+  onUsage,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -35,6 +33,8 @@ export function SettingsScreen({
   onCategories: () => void;
   onSetUpAi: () => void;
   onStartAi: () => void;
+  /** Opens Usage as its own page. */
+  onUsage: () => void;
 }) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -48,11 +48,8 @@ export function SettingsScreen({
   const [aiOn, setAiOn] = useState<boolean | null>(null);
   const data = useAsync(
     async () => {
-      const [settings, usage] = await Promise.all([
-        getSettingsSummary(db, household.id),
-        listUsage(db, household.id),
-      ]);
-      return { settings, usage };
+      const settings = await getSettingsSummary(db, household.id);
+      return { settings };
     },
     [db, household.id, version, dataVersion],
     { keepPrevious: true },
@@ -98,20 +95,22 @@ export function SettingsScreen({
       {data.status === 'error' && (
         <p role="alert">Couldn’t load settings. Try reopening the app.</p>
       )}
-      <button type="button" className="nav-row" onClick={onCategories}>
-        Categories and rules
-      </button>
+      <div className="group">
+        <button type="button" className="nav-row" onClick={onCategories}>
+          Categories and rules
+        </button>
+      </div>
       {data.status === 'ready' && (
         <>
           {(cleanup.updated.length > 0 || cleanup.check.length > 0) && (
-            <section aria-labelledby="cleanup-rules-title">
+            <section className="card" aria-labelledby="cleanup-rules-title">
               <h2 id="cleanup-rules-title" className="section-title">
                 Cleaner merchant names
               </h2>
               {cleanup.updated.length > 0 && (
                 <>
-                  <p className="muted small">These rules now use the new names:</p>
-                  <ul className="cleanup-rules">
+                  <p>These rules now use the new names:</p>
+                  <ul>
                     {cleanup.updated.map((rule) => (
                       <li key={rule.id}>{describeCriteria(rule, household.currency)}</li>
                     ))}
@@ -120,11 +119,11 @@ export function SettingsScreen({
               )}
               {cleanup.check.length > 0 && (
                 <>
-                  <p className="muted small">
+                  <p>
                     These rules match fewer transactions now. Check them in Categories and rules,
                     under Rules:
                   </p>
-                  <ul className="cleanup-rules">
+                  <ul>
                     {cleanup.check.map((rule) => (
                       <li key={rule.id}>{describeCriteria(rule, household.currency)}</li>
                     ))}
@@ -148,106 +147,78 @@ export function SettingsScreen({
               </button>
             </section>
           )}
-          <h2 className="section-title">AI categories</h2>
-          {data.value.settings.keyHint === null ? (
-            <>
-              <p className="muted small">Claude suggests a category for each new merchant.</p>
-              <button type="button" onClick={onSetUpAi}>
-                Set up AI
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="key-row">
-                <span>Claude key {data.value.settings.keyHint}</span>
+          <section aria-labelledby="ai-title">
+            <h2 id="ai-title" className="section-title">
+              AI
+            </h2>
+            <div className="group">
+              {data.value.settings.keyHint === null ? (
+                <button type="button" className="nav-row" onClick={onSetUpAi}>
+                  Set up AI
+                </button>
+              ) : (
+                <>
+                  <div className="value-row">
+                    <span>Claude key {data.value.settings.keyHint}</span>
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={removing}
+                      onClick={() => void removeKey()}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <label className="switch-row">
+                    Categorize new imports with AI
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={aiOn ?? data.value.settings.aiEnabled}
+                      disabled={switching}
+                      onChange={(event) => void switchAi(event.target.checked)}
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+            {askNow > 0 && (
+              <div className="card">
+                <p>
+                  Also categorize the {askNow.toLocaleString()} uncategorized transaction
+                  {askNow === 1 ? '' : 's'} now?
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskNow(0);
+                    onStartAi();
+                  }}
+                >
+                  Categorize now
+                </button>
                 <button
                   type="button"
                   className="secondary"
-                  disabled={removing}
-                  onClick={() => void removeKey()}
+                  onClick={() => {
+                    setAskNow(0);
+                  }}
                 >
-                  Remove key
+                  Not now
                 </button>
               </div>
-              <label className="switch-row">
-                Categorize new imports with AI
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={aiOn ?? data.value.settings.aiEnabled}
-                  disabled={switching}
-                  onChange={(event) => void switchAi(event.target.checked)}
-                />
-              </label>
-              {askNow > 0 && (
-                <div className="card">
-                  <p>
-                    Also categorize the {askNow.toLocaleString()} uncategorized transaction
-                    {askNow === 1 ? '' : 's'} now?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAskNow(0);
-                      onStartAi();
-                    }}
-                  >
-                    Categorize now
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      setAskNow(0);
-                    }}
-                  >
-                    Not now
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          {data.value.settings.aiLog.length > 0 && (
-            <section aria-labelledby="ai-log-title">
-              <h3 id="ai-log-title" className="ai-log-title">
-                AI picks you changed
-              </h3>
-              <dl className="ai-log">
-                {data.value.settings.aiLog.map((row) => (
-                  <div key={row.month} className="usage-row">
-                    <dt>{formatMonth(row.month)}</dt>
-                    <dd>
-                      {row.percent === null
-                        ? row.changed.toLocaleString()
-                        : `${row.changed.toLocaleString()} of ${row.categorized.toLocaleString()} (${String(row.percent)}%)`}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="muted small">This should go down as AI learns from your picks.</p>
-            </section>
-          )}
+            )}
+          </section>
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
-
-          <details className="usage">
-            <summary>Usage counts</summary>
-            <p className="muted small">
-              Counted on this phone only and never sent anywhere. They show which rule options get
-              used.
-            </p>
-            <dl>
-              {USAGE_LABELS.map(([event, label]) => (
-                <div key={event} className="usage-row">
-                  <dt>{label}</dt>
-                  <dd>{data.value.usage[event] ?? 0}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
+          <div className="group">
+            <button type="button" className="nav-row" onClick={onUsage}>
+              Usage
+            </button>
+          </div>
         </>
       )}
     </section>
