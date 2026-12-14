@@ -1,8 +1,14 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
+// Sheets open at once (one can open over another); the page behind holds still while any is.
+let openSheets = 0;
+
 /**
  * A bottom sheet: a modal panel for a short task. Escape or tapping outside
  * closes it; focus moves into it on open and back to where it was on close.
+ * The page behind doesn't scroll while it's open, and it fits the part of the screen you
+ * can see: iOS shrinks only that when the keyboard opens, leaving the page's layout (and a
+ * sheet pinned to its bottom) under the keyboard.
  */
 export function Sheet({
   title,
@@ -15,6 +21,29 @@ export function Sheet({
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    openSheets += 1;
+    root.classList.add('sheet-open');
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const element = backdrop.current;
+      if (!element || !viewport) return;
+      element.style.top = `${String(viewport.offsetTop)}px`;
+      element.style.height = `${String(viewport.height)}px`;
+    };
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      openSheets -= 1;
+      if (openSheets === 0) root.classList.remove('sheet-open');
+    };
+  }, []);
 
   useEffect(() => {
     // On the document, not the sheet: focus can leave the sheet (a button disables itself while saving).
@@ -38,6 +67,7 @@ export function Sheet({
 
   return (
     <div
+      ref={backdrop}
       className="sheet-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();

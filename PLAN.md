@@ -193,6 +193,13 @@ Spec: see `docs/requirements.md`.
       coming back finds it where it was. Reading files shows "Reading 3 of 8 files…" with a
       progress bar, and a file iOS can't hand over is listed as failed instead of stopping
       the import.
+- [x] Two new built-in sub-categories (user feedback, Dec 2026): Savings › Cash & Cash
+      Equivalents and Housing › Home Maintenance; schema v10 adds them to existing households
+      (decision 0013).
+- [x] Rules can match money in, money out, or either (user feedback, Dec 2026; decision 0011).
+- [x] Sheets on iOS (user feedback, Dec 2026): a sheet fits above the keyboard, so the end of a
+      list can be scrolled to while typing, and the page behind it no longer scrolls. Check on
+      the phone.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

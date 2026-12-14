@@ -25,7 +25,7 @@ interface Gesture {
 }
 
 /** Touches that start on these are theirs, not a swipe. */
-const OWN_GESTURES = 'input, textarea, select, [role="dialog"]';
+const OWN_GESTURES = 'input, textarea, select, .sheet-backdrop';
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
