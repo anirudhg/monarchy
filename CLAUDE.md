@@ -23,7 +23,10 @@ Read `PLAN.md` first: it says what's done and what's next. Requirements live in
    look up common mobile UX patterns for it, and say in the plan which ones it follows, with sources.
 2. **Tests first** for logic: write failing tests, then implement.
 3. Run `npm run check` until green.
-4. **Review happens in chat.** Summarize what changed, key excerpts, test results and open questions.
+4. **Review happens in chat.** A message that needs anything from the user starts with
+   **Needs you**: a numbered list of at most 3 asks (a decision, a check on the phone, "ship it?"),
+   each answerable in a word. Phone checks are listed one per line, to answer ✓ or ✗. Then a
+   short summary: what changed and test results, in a few bullets. No ask goes anywhere else.
 5. **Push only after the user says "ship it".** Push to `main`, which deploys to GitHub Pages.
 6. Update `PLAN.md` (and a decision record if a decision was made) in the same change.
 7. **Before any UI change, read `docs/ios-traps.md`** and handle the traps it touches. A fix for a
