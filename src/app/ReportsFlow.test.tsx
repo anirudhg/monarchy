@@ -236,17 +236,29 @@ describe('cash flow', () => {
     await user.click(within(detail).getByRole('button', { name: 'Split into sub-categories' }));
     expect(boxes()).toContain('Food & Dining: Groceries, $168, 4%');
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
-    await user.click(
-      within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
-        name: 'See transactions',
-      }),
-    );
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Groceries · Jan 1, 2026 – Dec 31, 2026',
-    );
 
-    // Scrolling down the page stays on it; swiping right goes back, to the report with the
-    // split and the tapped box as they were.
+    // Its transactions are listed right under the chart, newest first, and open in place.
+    const groceries = within(screen.getByRole('region', { name: 'Selected' })).getByRole('list', {
+      name: 'Transactions',
+    });
+    const rows = within(groceries).getAllByRole('button');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.textContent.includes('Groceries'))).toBe(true);
+    expect(screen.queryByRole('button', { name: 'See transactions' })).toBeNull();
+    const [first] = rows;
+    if (first) await user.click(first);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Reports' })).toBeVisible();
+
+    // Spending still opens a category's transactions as a page. Scrolling down the page stays
+    // on it; swiping right goes back to the report.
+    await user.click(screen.getByRole('button', { name: 'Spending' }));
+    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
+    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
+      /^Groceries, Restaurants & Bars/,
+    );
     const page = screen.getByRole('heading', { name: 'Transactions' });
     expect(
       swipe(page, [
@@ -264,9 +276,12 @@ describe('cash flow', () => {
         [700, 340],
       ]),
     ).toEqual([false, false]);
+    // Back on Cash flow, the split is as it was.
+    await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
     expect(
       await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
     await user.click(screen.getByRole('button', { name: 'Put Food & Dining back together' }));
     expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });

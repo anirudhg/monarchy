@@ -287,6 +287,7 @@ export function App() {
                       onOpenReport={(view) => {
                         open({ kind: 'report', view });
                       }}
+                      onEdited={reload}
                     />
                   </>
                 )}
@@ -330,6 +331,7 @@ export function App() {
                 onOpenReport={(view) => {
                   open({ kind: 'report', view });
                 }}
+                onEdited={reload}
               />
             )}
             {tab === 'settings' && (

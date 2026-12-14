@@ -135,6 +135,28 @@ test.describe('iPhone traps', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  test('cash flow lists a box’s transactions under the chart and opens one in place', async ({
+    page,
+  }) => {
+    await importAll(page);
+    await tab(page, 'Reports');
+    await page.getByRole('button', { name: 'Cash flow' }).click();
+    await page.getByRole('button', { name: /^Expenses, / }).click();
+    const list = page.getByRole('region', { name: 'Selected' }).getByRole('list', {
+      name: 'Transactions',
+    });
+    await expect(list.getByRole('button').first()).toBeVisible();
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+    expect(await tabBarGap(page)).toBe(0);
+
+    await list.getByRole('button').first().click();
+    await expect(page.getByRole('dialog')).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Reports' })).toBeAttached();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(
+      'hidden',
+    );
+  });
+
   test('an import keeps its place when you switch tabs', async ({ page }) => {
     await page.goto('./');
     await page.getByRole('button', { name: 'Import statements' }).click();

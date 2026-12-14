@@ -214,6 +214,9 @@ Spec: see `docs/requirements.md`.
 - [x] Checks against repeat mistakes (retro, Dec 2026): on-screen text follows
       docs/content-guide.md and a copy check fails the build when it doesn't; e2e runs in WebKit
       too, with a test for each iPhone trap in docs/ios-traps.md.
+- [x] Cash flow lists a box's transactions under the chart, opening one in place instead of
+      going to a Transactions page (user feedback, Dec 2026; decision 0017). If it works well,
+      Spending's category rows do the same.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

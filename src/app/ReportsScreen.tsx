@@ -15,16 +15,19 @@ import {
   applyFilter,
   isFiltered,
   NO_FILTER,
+  sortTransactions,
   type TransactionFilter,
 } from '../domain/transactionFilter';
 import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
+import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
 import { formatMonth, todayIso } from './format';
+import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
 import { useAsync } from './useAsync';
 
@@ -84,6 +87,7 @@ export function ReportsScreen({
   onViewChange,
   onShowTransactions,
   onOpenReport,
+  onEdited,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -94,25 +98,28 @@ export function ReportsScreen({
   onShowTransactions: (filter: TransactionFilter) => void;
   /** Opens another report, as a page over this one. */
   onOpenReport: (view: ReportView) => void;
+  /** After a transaction is changed from a list in a report. */
+  onEdited: () => void;
 }) {
   const [filtering, setFiltering] = useState(false);
   // The Trends month tapped, "YYYY-MM".
   const [month, setMonth] = useState<string | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree] = await Promise.all([
+      const [transactions, accounts, tree, rules] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
+        listRules(db, household.id),
       ]);
-      return { transactions, accounts, tree };
+      return { transactions, accounts, tree, rules };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
   );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accounts, tree } = data.value;
+  const { transactions, accounts, tree, rules } = data.value;
   if (transactions.length === 0) {
     return (
       <section>
@@ -363,7 +370,21 @@ export function ReportsScreen({
             <CashFlowChart
               flow={flow}
               currency={household.currency}
-              onShowTransactions={showTransactions}
+              transactions={(ids) => (
+                <TransactionList
+                  db={db}
+                  household={household}
+                  tree={tree}
+                  rules={rules}
+                  transactions={sortTransactions(
+                    shown.filter((t) => ids.includes(t.subcategoryId)),
+                    'newest',
+                  )}
+                  accountName={accountName}
+                  subcategoryName={subcategoryName}
+                  onEdited={onEdited}
+                />
+              )}
               onSplit={(key, open) => {
                 change({
                   flowExpanded: open

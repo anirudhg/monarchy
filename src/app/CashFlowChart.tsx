@@ -19,17 +19,19 @@ const GAP = 6;
 /**
  * Where the money came from and went, as a Sankey sized for a phone: money in on the left,
  * money out in the middle, and Expenses flowing on into its categories on the right. Tap a box
- * to highlight its flow and see its transactions, or to split it into sub-categories.
+ * to highlight its flow and list its transactions under the chart, or to split it into
+ * sub-categories.
  */
 export function CashFlowChart({
   flow,
   currency,
-  onShowTransactions,
+  transactions,
   onSplit,
 }: {
   flow: CashFlow;
   currency: CurrencyCode;
-  onShowTransactions: (subcategoryIds: readonly (Id | null)[]) => void;
+  /** The transactions in a box's sub-categories, listed in its details. */
+  transactions: (subcategoryIds: readonly (Id | null)[]) => ReactNode;
   /** Splits a box into its sub-categories (true), or puts it back together (false), by key. */
   onSplit: (key: string, open: boolean) => void;
 }) {
@@ -76,7 +78,9 @@ export function CashFlowChart({
     const card = detail.current;
     if (selectedKey === null || card === null) return;
     const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect().height ?? 0;
-    const hidden = card.getBoundingClientRect().bottom - (window.innerHeight - bar);
+    const box = card.getBoundingClientRect();
+    // The details and their first few transactions, not the whole list.
+    const hidden = Math.min(box.bottom, box.top + 240) - (window.innerHeight - bar);
     if (hidden > 0) window.scrollBy({ top: hidden + 8, behavior: 'smooth' });
   }, [selectedKey]);
 
@@ -243,16 +247,6 @@ export function CashFlowChart({
               {flow.left.includes(selected) ? 'in' : 'out'}
             </span>
           </p>
-          {selected.subcategoryIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                onShowTransactions(selected.subcategoryIds);
-              }}
-            >
-              See transactions
-            </button>
-          )}
           {selected.opens !== null && (
             <button
               type="button"
@@ -275,6 +269,10 @@ export function CashFlowChart({
             >
               Put {selected.parent.name} back together
             </button>
+          )}
+          {selected.subcategoryIds.length > 0 && (
+            // A fresh list for each box, starting from its first page.
+            <div key={selected.key}>{transactions(selected.subcategoryIds)}</div>
           )}
         </div>
       )}

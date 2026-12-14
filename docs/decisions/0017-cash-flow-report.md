@@ -34,7 +34,9 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
 - **Every expense category has its own box** (until 2026-12-14, past 7 the smallest folded
   into "Other"; the user wanted to see them all).
 - **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows its
-  amount and share, with See transactions and, where it has more inside, "Split into
+  amount and share, its transactions under that (newest first, 10 at a time; a row opens the
+  transaction sheet over the report, so you never leave it: user feedback, Dec 2026) and, where
+  it has more inside, "Split into
   sub-categories": a category or Savings shows its sub-categories in place until put back
   together (tap, then a button in the details card, as Power BI's and Birst's phone apps drill
   down, rather than small "+" targets). The card is scrolled into view with a plain page

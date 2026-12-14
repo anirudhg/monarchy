@@ -20,7 +20,8 @@ import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { FilterSheet } from './FilterSheet';
 import { describeFilter } from './filterText';
-import { formatDate, formatMonth, todayIso } from './format';
+import { formatMonth, todayIso } from './format';
+import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
 import { useAsync } from './useAsync';
 
@@ -123,26 +124,17 @@ export function TransactionsScreen({
   };
 
   const row = (t: Transaction) => (
-    <li key={t.id}>
-      <button
-        type="button"
-        className="tx-row"
-        onClick={() => {
-          setEditing(t);
-        }}
-      >
-        <span className="tx-main">
-          <span className="tx-merchant">{t.merchant}</span>
-          <span className={t.amount > 0 ? 'tx-amount incoming' : 'tx-amount'}>
-            {formatMoney(t.amount, t.currency, { signed: t.amount > 0 })}
-          </span>
-        </span>
-        <span className="tx-meta muted small">
-          {formatDate(t.date)} · {accountName.get(t.accountId) ?? 'Account'} ·{' '}
-          {t.subcategoryId ? (subcategoryName.get(t.subcategoryId) ?? 'Category') : 'Uncategorized'}
-        </span>
-      </button>
-    </li>
+    <TransactionRow
+      key={t.id}
+      transaction={t}
+      accountName={accountName.get(t.accountId) ?? 'Account'}
+      categoryName={
+        t.subcategoryId ? (subcategoryName.get(t.subcategoryId) ?? 'Category') : 'Uncategorized'
+      }
+      onOpen={() => {
+        setEditing(t);
+      }}
+    />
   );
 
   return (
