@@ -277,6 +277,8 @@ Future improvements, not scheduled.
 - Partner and friends' households
 - Encrypted backups
 - Per-child tags
+- Year-over-year change for each category on the cash flow chart (user feedback, Dec 2026).
+- Tags on expenses (user feedback, Dec 2026). Per-child tags could be one use of them.
 - Reports: family costs, what matters, quarterly notes
 - More flags
 - Custom domain (decision 0009)
