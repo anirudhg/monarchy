@@ -23,8 +23,10 @@ an average as a line over the chart.
   progress, so neither pulls it down; this is how Monarch fixed its own average. A month
   with only money in counts as nothing spent.
 - **Following a category:** the year's categories are listed under the chart, largest first,
-  after "All spending". Tapping one switches the bars, totals and average to it, and the
-  header names it. The Filter sheet still applies, as in the other reports.
+  after "All spending". Tapping one switches the bars, totals and average to it, the
+  header names it, and its transactions are listed under it (for the month tapped, or the year),
+  as in Cash flow and Spending. Tapping it again closes the list and follows everything. The
+  Filter sheet still applies, as in the other reports.
 - **A month:** tap a bar and the page shows that month: its amount above the bar, the first
   total named for it ("Spent · Dec 2026", or the followed category), and the category list below
   for that month alone. A followed category with nothing in that month stays in the list at $0.

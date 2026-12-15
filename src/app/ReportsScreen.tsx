@@ -85,7 +85,6 @@ export function ReportsScreen({
   dataVersion,
   view,
   onViewChange,
-  onShowTransactions,
   onEdited,
 }: {
   db: MonarchyDb;
@@ -93,14 +92,15 @@ export function ReportsScreen({
   dataVersion: number;
   view: ReportView;
   onViewChange: (view: ReportView) => void;
-  /** Opens Transactions with this filter. */
-  onShowTransactions: (filter: TransactionFilter) => void;
   /** After a transaction is changed from a list in a report. */
   onEdited: () => void;
 }) {
   const [filtering, setFiltering] = useState(false);
   // The Trends month tapped, "YYYY-MM".
   const [month, setMonth] = useState<string | null>(null);
+  // The Spending row whose transactions are listed under it: a category's id, a
+  // sub-category's as "sub:<id>", or "uncategorized".
+  const [listed, setListed] = useState<string | null>(null);
   const data = useAsync(
     async () => {
       const [transactions, accounts, tree, rules] = await Promise.all([
@@ -145,12 +145,8 @@ export function ReportsScreen({
   const trend = spendingTrend(shown, tree, { year: Number(anchor.slice(0, 4)), today, focus });
   // A Trends month tapped: the totals and the list show it.
   const picked = trend.months.find((m) => m.month === month) ?? null;
-  const pickedBreakdown = picked
-    ? categoryBreakdown(
-        shown.filter((t) => t.date.startsWith(picked.month)),
-        tree,
-      )
-    : breakdown;
+  const pickedShown = picked ? shown.filter((t) => t.date.startsWith(picked.month)) : shown;
+  const pickedBreakdown = picked ? categoryBreakdown(pickedShown, tree) : breakdown;
   const followed = breakdown.rows.find((row) => focus !== null && row.id === focus.category);
   // The followed category stays in the list for a month it had nothing in.
   const trendRows =
@@ -165,22 +161,37 @@ export function ReportsScreen({
     setMonth(null);
     change({ anchor: shiftPeriod(period, anchor, steps) });
   };
-  const showTransactions = (subcategories: readonly (Id | null)[]) => {
-    const picked = view.filter.subcategories;
-    onShowTransactions({
-      ...view.filter,
-      subcategories:
-        picked === null ? subcategories : subcategories.filter((id) => picked.includes(id)),
-      from,
-      to,
-    });
-  };
   const subcategoriesOf = (categoryId: Id) =>
     tree.find(({ category }) => category.id === categoryId)?.subcategories.map((s) => s.id) ?? [];
   const subcategoryName = new Map(
     tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
   );
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  /** These sub-categories' transactions (null: uncategorized), newest first, opening in place. */
+  const transactionsOf = (ids: readonly (Id | null)[], from = shown) => (
+    <TransactionList
+      db={db}
+      household={household}
+      tree={tree}
+      rules={rules}
+      transactions={sortTransactions(
+        from.filter((t) => ids.includes(t.subcategoryId)),
+        'newest',
+      )}
+      accountName={accountName}
+      subcategoryName={subcategoryName}
+      onEdited={onEdited}
+    />
+  );
+  /** A row's transactions, listed right under it. */
+  const listUnder = (name: string, ids: readonly (Id | null)[], from = shown) => (
+    <div role="region" aria-label={`${name} transactions`}>
+      {transactionsOf(ids, from)}
+    </div>
+  );
+  const toggleList = (key: string) => {
+    setListed(listed === key ? null : key);
+  };
 
   return (
     <section>
@@ -346,24 +357,31 @@ export function ReportsScreen({
                       <span>{formatMoney(pickedBreakdown.total, household.currency)}</span>
                     </span>
                   </button>
-                  <span className="breakdown-spacer" aria-hidden="true" />
                 </div>
               </li>
-              {trendRows.map((row) => (
-                <li key={row.id ?? 'uncategorized'}>
-                  <div className="breakdown-item">
-                    <BreakdownBar
-                      row={row}
-                      currency={household.currency}
-                      pressed={focus !== null && focus.category === row.id}
-                      onOpen={() => {
-                        change({ trendFocus: { category: row.id } });
-                      }}
-                    />
-                    <span className="breakdown-spacer" aria-hidden="true" />
-                  </div>
-                </li>
-              ))}
+              {trendRows.map((row) => {
+                const followed = focus !== null && focus.category === row.id;
+                return (
+                  <li key={row.id ?? 'uncategorized'}>
+                    <div className="breakdown-item">
+                      <BreakdownBar
+                        row={row}
+                        currency={household.currency}
+                        pressed={followed}
+                        onOpen={() => {
+                          change({ trendFocus: followed ? null : { category: row.id } });
+                        }}
+                      />
+                    </div>
+                    {followed &&
+                      listUnder(
+                        row.name,
+                        row.id === null ? [null] : subcategoriesOf(row.id),
+                        pickedShown,
+                      )}
+                  </li>
+                );
+              })}
             </ul>
           </>
         )
@@ -375,21 +393,7 @@ export function ReportsScreen({
             <CashFlowChart
               flow={flow}
               currency={household.currency}
-              transactions={(ids) => (
-                <TransactionList
-                  db={db}
-                  household={household}
-                  tree={tree}
-                  rules={rules}
-                  transactions={sortTransactions(
-                    shown.filter((t) => ids.includes(t.subcategoryId)),
-                    'newest',
-                  )}
-                  accountName={accountName}
-                  subcategoryName={subcategoryName}
-                  onEdited={onEdited}
-                />
-              )}
+              transactions={(ids) => transactionsOf(ids)}
               onSplit={(key, open) => {
                 change({
                   flowExpanded: open
@@ -415,12 +419,14 @@ export function ReportsScreen({
                         <BreakdownBar
                           row={row}
                           currency={household.currency}
+                          pressed={listed === 'uncategorized'}
                           onOpen={() => {
-                            showTransactions([null]);
+                            toggleList('uncategorized');
                           }}
                         />
                         <span className="breakdown-spacer" aria-hidden="true" />
                       </div>
+                      {listed === 'uncategorized' && listUnder(row.name, [null])}
                     </li>
                   );
                 }
@@ -431,8 +437,9 @@ export function ReportsScreen({
                       <BreakdownBar
                         row={row}
                         currency={household.currency}
+                        pressed={listed === id}
                         onOpen={() => {
-                          showTransactions(subcategoriesOf(id));
+                          toggleList(id);
                         }}
                       />
                       <button
@@ -449,6 +456,7 @@ export function ReportsScreen({
                         }}
                       />
                     </div>
+                    {listed === id && listUnder(row.name, subcategoriesOf(id))}
                     {isOpen && (
                       <ul className="plain-list breakdown-subs" aria-label={row.name}>
                         {subcategoryBreakdown(shown, tree, id).rows.map((sub) => (
@@ -457,12 +465,14 @@ export function ReportsScreen({
                               <BreakdownBar
                                 row={sub}
                                 currency={household.currency}
+                                pressed={listed === `sub:${String(sub.id)}`}
                                 onOpen={() => {
-                                  showTransactions([sub.id]);
+                                  toggleList(`sub:${String(sub.id)}`);
                                 }}
                               />
                               <span className="breakdown-spacer" aria-hidden="true" />
                             </div>
+                            {listed === `sub:${String(sub.id)}` && listUnder(sub.name, [sub.id])}
                           </li>
                         ))}
                       </ul>

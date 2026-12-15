@@ -43,8 +43,10 @@ The first report is spending by category. It has to decide what counts as spendi
   their own choice, starting on Month and Year, and show the same time when you switch
   between them. The report's filter has accounts
   and categories but no dates. Tapping any row (a category, a sub-category or
-  Uncategorized) opens its transactions for that period as a page in Reports; the arrow on a
-  category opens its sub-categories under it.
+  Uncategorized) lists its transactions for that period right under it, one list at a time, and
+  tapping it again closes it; the arrow on a category opens its sub-categories under it. Since
+  2026-12-15, as in Cash flow and Trends; before, a row opened its transactions as a page, and
+  the user didn't want to leave the report.
 - **Tapping an account** on the Accounts tab opens its transactions as a page in Accounts.
 - **A page of transactions** is the Transactions list with its own filter and sort, starting
   from what was tapped; the Transactions tab's filter is left alone. Edits there reload the

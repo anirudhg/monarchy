@@ -315,7 +315,6 @@ export function App() {
                 dataVersion={dataVersion}
                 view={reportView}
                 onViewChange={setReportView}
-                onShowTransactions={showTransactions}
                 onEdited={reload}
               />
             )}

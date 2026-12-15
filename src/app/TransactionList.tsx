@@ -45,7 +45,8 @@ export function TransactionList({
     <>
       {[...byMonth].map(([month, rows]) => (
         <div key={month}>
-          <h2 className="section-title">{formatMonth(month)}</h2>
+          {/* Under the report's own heading. */}
+          <h3 className="section-title">{formatMonth(month)}</h3>
           <ul className="plain-list transactions" aria-label="Transactions">
             {rows.map((t) => (
               <TransactionRow

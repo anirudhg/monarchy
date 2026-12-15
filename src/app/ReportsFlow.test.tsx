@@ -77,27 +77,36 @@ describe('category breakdown', () => {
       ['Restaurants & Bars', '$6.25', '4%'],
     ]);
 
-    // A sub-category opens its transactions for the month, without leaving Reports.
-    await user.click(screen.getByRole('button', { name: /^Groceries/ }));
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Groceries · Dec 1, 2026 – Dec 31, 2026',
-    );
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('2 transactions');
-    expect(screen.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
-
-    // Back: the report is as it was left. A category opens all its transactions.
-    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
+    // A sub-category shows its transactions for the month right under it, on this page.
+    const groceries = screen.getByRole('button', { name: /^Groceries/ });
+    await user.click(groceries);
+    expect(groceries).toHaveAttribute('aria-pressed', 'true');
+    const listed = (name: string) => screen.getByRole('region', { name: `${name} transactions` });
     expect(
-      await screen.findByRole('button', { name: 'Sub-categories of Food & Dining' }),
-    ).toHaveAttribute('aria-expanded', 'true');
+      within(listed('Groceries'))
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['December 2026']);
+    expect(
+      within(listed('Groceries')).getAllByRole('button', { name: /· Groceries$/ }),
+    ).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Back to Reports' })).toBeNull();
+    // Tapping it again closes it.
+    await user.click(groceries);
+    expect(groceries).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('region', { name: 'Groceries transactions' })).toBeNull();
+
+    // A category shows all of its transactions, one list at a time, and a row opens in place.
+    await user.click(groceries);
     await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Groceries, Restaurants & Bars and 1 more · Dec 1, 2026 – Dec 31, 2026',
-    );
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('3 transactions');
-    // Tapping the tab you're on goes back to its top.
-    await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await screen.findByRole('heading', { name: 'December 2026' });
+    expect(screen.queryByRole('region', { name: 'Groceries transactions' })).toBeNull();
+    const food = within(listed('Food & Dining')).getAllByRole('button');
+    expect(food).toHaveLength(3);
+    await user.click(food[0] ?? document.body);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('heading', { name: 'December 2026', level: 2 })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
     // The Transactions tab keeps its own filter.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await screen.findByRole('heading', { name: 'Transactions' });
@@ -135,16 +144,18 @@ describe('category breakdown', () => {
       'Uncategorized',
     ]);
 
-    // Uncategorized goes straight to its transactions.
+    // Uncategorized lists its transactions for the year.
     const before = rows('Categories').find(([name]) => name === 'Uncategorized')?.[1];
     await user.click(screen.getByRole('button', { name: /^Uncategorized/ }));
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Uncategorized · Jan 1, 2026 – Dec 31, 2026',
-    );
+    const uncategorized = within(listed('Uncategorized'));
+    expect(uncategorized.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'December 2026',
+      'November 2026',
+    ]);
 
-    // Filing one there shows in the report on the way back.
+    // Categorizing one there shows in the report at once.
     await user.click(
-      screen.getAllByRole('button', { name: /· Uncategorized$/ })[0] ?? document.body,
+      uncategorized.getAllByRole('button', { name: /· Uncategorized$/ })[0] ?? document.body,
     );
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Category: Uncategorized' }),
@@ -157,9 +168,10 @@ describe('category breakdown', () => {
     await user.click(within(results).getAllByRole('button')[0] ?? results);
     const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
-    await user.click(screen.getByRole('button', { name: 'Back to Reports' }));
-    await screen.findByRole('heading', { name: '2026' });
-    expect(rows('Categories').find(([name]) => name === 'Uncategorized')?.[1]).not.toBe(before);
+    await vi.waitFor(() => {
+      expect(rows('Categories').find(([name]) => name === 'Uncategorized')?.[1]).not.toBe(before);
+    });
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
   });
 });
 
@@ -242,7 +254,7 @@ describe('cash flow', () => {
     // and open in place.
     const selectedBox = screen.getByRole('region', { name: 'Selected' });
     const months = within(selectedBox)
-      .getAllByRole('heading', { level: 2 })
+      .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent);
     expect(months.length).toBeGreaterThan(0);
     expect(months.every((m) => /^[A-Z][a-z]+ 2026$/.test(m))).toBe(true);
@@ -259,14 +271,13 @@ describe('cash flow', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Reports' })).toBeVisible();
 
-    // Spending still opens a category's transactions as a page. Scrolling down the page stays
-    // on it; swiping right goes back to the report.
-    await user.click(screen.getByRole('button', { name: 'Spending' }));
-    await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      /^Groceries, Restaurants & Bars/,
-    );
-    const page = screen.getByRole('heading', { name: 'Transactions' });
+    // An account opens its transactions as a page. Scrolling down the page stays on it;
+    // swiping right goes back.
+    // (Tapping the tab again closes the import page still open on it.)
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(await screen.findByRole('button', { name: /^Chase card/ }));
+    const page = await screen.findByRole('heading', { name: 'Transactions' });
     expect(
       swipe(page, [
         [100, 300],
@@ -274,7 +285,7 @@ describe('cash flow', () => {
         [110, 100],
       ]),
     ).toEqual([true, true]);
-    expect(screen.getByRole('button', { name: 'Back to Reports' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back to Accounts' })).toBeVisible();
     // A sideways swipe doesn't scroll the page up or down as it goes.
     expect(
       swipe(page, [
@@ -284,6 +295,7 @@ describe('cash flow', () => {
       ]),
     ).toEqual([false, false]);
     // Back on Cash flow, the split is as it was.
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
     await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
     expect(
       await screen.findByRole('button', { name: /^Food & Dining: Groceries, / }),
@@ -366,6 +378,24 @@ describe('trends', () => {
     expect(labels()).toEqual(['Spent', 'Per month']);
     expect(rows('Follow')[0]).toEqual(['All spending', '-$1,336.21']);
     expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
+
+    // A followed category lists its transactions under it: the year, or the month tapped.
+    const headings = () =>
+      within(screen.getByRole('region', { name: 'Uncategorized transactions' }))
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent);
+    await user.click(screen.getByRole('button', { name: /^Uncategorized/ }));
+    expect(headings()).toEqual(['December 2026', 'November 2026']);
+    await user.click(within(chart).getByRole('button', { name: /^December 2026/ }));
+    expect(headings()).toEqual(['December 2026']);
+    // Tapping it again closes it and follows everything.
+    await user.click(screen.getByRole('button', { name: /^Uncategorized/ }));
+    expect(screen.queryByRole('region', { name: 'Uncategorized transactions' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^All spending/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(chart).getByRole('button', { name: /^December 2026/ }));
 
     // A followed category with nothing in the month stays in its list, at $0.
     await user.click(screen.getByRole('button', { name: /^Travel & Lifestyle/ }));
