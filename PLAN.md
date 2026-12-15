@@ -251,6 +251,10 @@ Spec: see `docs/requirements.md`.
       totals, a How often filter (All, Monthly, Yearly, Other), Next 30 days as an agenda,
       collapsible sections, the account on each row, missed or late charges allowed, each amount
       at a merchant found apart, and Missing one? to see on the phone why one isn't listed.
+- [x] Recurring v3 (user feedback, Dec 2026; decision 0021): a new price joins the old one (a
+      mortgage going up isn't stopped), several subscriptions at one merchant each found and
+      nameable ("Apple · iCloud"), yearly ones at a busy merchant asked about, and Missing one?
+      checks each amount.
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

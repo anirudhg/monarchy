@@ -132,4 +132,81 @@ describe('recurring', () => {
       expect(section()).toHaveTextContent('Streamflix');
     });
   });
+
+  it('follows a price change, tells apart subscriptions at one merchant, and names them', async () => {
+    const monthlyOn = (dayOf: number, from: number, to: number, what: string, amount: string) =>
+      Array.from({ length: to - from + 1 }, (_, i) => [day(from + i, dayOf), what, amount]);
+    const rows = [
+      ...monthlyOn(5, 1, 12, 'APPLE', '-2.99'),
+      ...monthlyOn(20, 1, 11, 'APPLE', '-10.99'),
+      [day(9, 20), 'APPLE', '-0.99'],
+      [day(11, 1), 'APPLE', '-0.99'],
+      ...monthlyOn(1, 2, 11, 'HOME LOAN', '-3600.00'),
+      [day(6, 15), 'HOME LOAN', '-500.00'],
+      [day(12, 1), 'HOME LOAN', '-3678.00'],
+    ];
+    const file = [
+      'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #',
+      ...rows
+        .sort((a, b) => (b[0] ?? '').localeCompare(a[0] ?? ''))
+        .map(
+          ([date, what, amount]) =>
+            `DEBIT,${String(date)},"${String(what)}",${String(amount)},DEBIT_CARD,100.00,,`,
+        ),
+    ].join('\n');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([file], 'Chase0001_Activity20260101_20261231_20261212.CSV'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }));
+    await screen.findByText(/^Added \d+ transactions\.$/);
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Recurring' }));
+
+    const card = 'Chase checking ••0001';
+    const section = () => screen.getByRole('region', { name: 'Uncategorized' });
+    await user.click(within(section()).getByRole('button', { name: 'Uncategorized' }));
+    const listed = () =>
+      within(section())
+        .getAllByRole('button', { pressed: false })
+        .map((b) => b.textContent);
+    expect(listed()).toEqual([
+      `Home Loan$3,678.00Monthly · ${card} · $44,136 a year · was $3,600 until Nov`,
+      `Apple$10.99Monthly · ${card} · $132 a year`,
+      `Apple$2.99Monthly · ${card} · $36 a year`,
+    ]);
+
+    // One of several at a merchant can be named.
+    await user.click(within(section()).getByRole('button', { name: /^Apple\$2\.99/ }));
+    const details = screen.getByRole('region', { name: 'Apple details' });
+    await user.type(within(details).getByRole('textbox', { name: 'Name' }), 'iCloud');
+    await user.tab();
+    await waitFor(() => {
+      expect(
+        within(section()).getByRole('button', { pressed: true, name: /^Apple · iCloud/ }),
+      ).toHaveTextContent(`Apple · iCloud$2.99Monthly · ${card} · $36 a year`);
+    });
+
+    // Missing one? checks each amount on its own, and makes one recurring.
+    await user.click(screen.getByRole('button', { name: 'Missing one?' }));
+    const sheet = screen.getByRole('dialog', { name: 'Missing one?' });
+    await user.type(within(sheet).getByRole('searchbox', { name: 'Merchant' }), 'apple');
+    await user.click(within(sheet).getByRole('button', { name: /^Apple/ }));
+    const amounts = within(sheet).getByRole('list', { name: 'Amounts' });
+    expect(
+      within(amounts)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      '$2.99 · iCloudIn RecurringMonthly · 12 charges',
+      '$10.99In RecurringMonthly · 11 charges',
+      '$0.99Not found2 chargesMake recurring',
+    ]);
+    await user.click(within(amounts).getByRole('button', { name: 'Make recurring' }));
+    await waitFor(() => {
+      expect(listed()).toContain(`Apple$0.99Monthly · ${card} · $12 a year`);
+    });
+  });
 });

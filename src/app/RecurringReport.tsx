@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, IsoDate, Rule, Transaction } from '../domain/model';
+import { merchantKey } from '../domain/merchantKey';
 import { abs, formatMoney, minor, type Minor } from '../domain/money';
 import {
   dueBetween,
   explainRecurring,
   type Every,
   type Recurring,
+  type RecurringPart,
   type Why,
 } from '../domain/recurring';
 import { sortTransactions } from '../domain/transactionFilter';
-import { saveRecurringAnswer } from '../storage/recurring';
+import { saveRecurringAnswer, saveRecurringName } from '../storage/recurring';
 import type { MonarchyDb } from '../storage/schema';
 import { formatDate, formatDay, formatMonthName, formatShortMonth, formatWeekday } from './format';
 import { Sheet } from './Sheet';
@@ -58,6 +60,16 @@ const listed = (parts: readonly string[]) =>
     ? (parts[0] ?? '')
     : `${parts.slice(0, -1).join(', ')} and ${String(parts.at(-1))}`;
 
+const charges = (count: number) => (count === 1 ? '1 charge' : `${String(count)} charges`);
+
+const PART_STATUS: Record<RecurringPart['status'], string> = {
+  listed: 'In Recurring',
+  asked: 'Waiting for you',
+  stopped: 'Stopped',
+  notRecurring: 'Not recurring',
+  notFound: 'Not found',
+};
+
 const times = (count: number) =>
   count === 1 ? 'once' : count === 2 ? 'twice' : `${String(count)} times`;
 
@@ -78,6 +90,7 @@ export function RecurringReport({
   items,
   ask,
   answers,
+  names,
   today,
   accountName,
   subcategoryName,
@@ -94,6 +107,8 @@ export function RecurringReport({
   items: readonly Recurring[];
   ask: readonly Recurring[];
   answers: ReadonlyMap<string, boolean>;
+  /** Names you gave to one of several amounts at a merchant. */
+  names: ReadonlyMap<string, string>;
   today: IsoDate;
   accountName: ReadonlyMap<Id, string>;
   subcategoryName: ReadonlyMap<Id, string>;
@@ -114,6 +129,10 @@ export function RecurringReport({
     month.slice(0, 4) === today.slice(0, 4) ? formatMonthName(month) : formatShortMonth(month);
   const account = (item: Recurring) =>
     accountName.get(item.accountIds[0] ?? '') ?? 'Unknown account';
+  const title = (item: Recurring) => {
+    const name = names.get(item.key);
+    return name ? `${item.merchant} · ${name}` : item.merchant;
+  };
   const yearly = (list: readonly Recurring[]) =>
     whole(minor(list.reduce((sum, i) => sum + i.perYear, 0)));
   const answer = async (key: string, recurring: boolean) => {
@@ -211,6 +230,24 @@ export function RecurringReport({
               </dd>
             </div>
           </dl>
+          {item.key.includes('#') && (
+            <label className="field">
+              <span className="muted small">Name</span>
+              <input
+                defaultValue={names.get(item.key) ?? ''}
+                autoComplete="off"
+                enterKeyHint="done"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur();
+                }}
+                onBlur={(event) => {
+                  const name = event.currentTarget.value.trim();
+                  if (name === (names.get(item.key) ?? '')) return;
+                  void saveRecurringName(db, household.id, item.key, name).then(onEdited);
+                }}
+              />
+            </label>
+          )}
           <button
             type="button"
             className="link-button"
@@ -274,11 +311,12 @@ export function RecurringReport({
     <MissingSheet
       transactions={transactions}
       answers={answers}
+      names={names}
       today={today}
       currency={household.currency}
       accountName={accountName}
-      onMake={async (merchant) => {
-        await saveRecurringAnswer(db, household.id, merchant, true);
+      onMake={async (key) => {
+        await saveRecurringAnswer(db, household.id, key, true);
         setChecking(false);
         onEdited();
       }}
@@ -312,7 +350,7 @@ export function RecurringReport({
             <div key={item.key} role="group" aria-label={item.merchant}>
               <div className="tx-row">
                 <span className="tx-main">
-                  <span className="tx-merchant">{item.merchant}</span>
+                  <span className="tx-merchant">{title(item)}</span>
                   <span className="tx-amount">{money(item.amount, item.steady)}</span>
                 </span>
                 <span className="tx-meta muted small">
@@ -370,7 +408,7 @@ export function RecurringReport({
                       </span>
                       <span className="agenda-main">
                         <span className="tx-main">
-                          <span className="tx-merchant">{item.merchant}</span>
+                          <span className="tx-merchant">{title(item)}</span>
                           <span className="tx-amount">{money(item.amount, item.steady)}</span>
                         </span>
                         <span className="tx-meta muted small">
@@ -420,7 +458,7 @@ export function RecurringReport({
                       }}
                     >
                       <span className="tx-main">
-                        <span className="tx-merchant">{item.merchant}</span>
+                        <span className="tx-merchant">{title(item)}</span>
                         <span className="tx-amount">{money(item.amount, item.steady)}</span>
                       </span>
                       <span className="tx-meta muted small">{meta(item)}</span>
@@ -444,6 +482,7 @@ export function RecurringReport({
 function MissingSheet({
   transactions,
   answers,
+  names,
   today,
   currency,
   accountName,
@@ -452,10 +491,12 @@ function MissingSheet({
 }: {
   transactions: readonly Transaction[];
   answers: ReadonlyMap<string, boolean>;
+  names: ReadonlyMap<string, string>;
   today: IsoDate;
   currency: Household['currency'];
   accountName: ReadonlyMap<Id, string>;
-  onMake: (merchant: string) => Promise<void>;
+  /** Says a merchant, or one of its amounts, is recurring. */
+  onMake: (key: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -478,6 +519,8 @@ function MissingSheet({
         return 'It’s in Recurring.';
       case 'asked':
         return 'It’s at the top of Recurring, waiting for your answer.';
+      case 'stopped':
+        return `It stopped: last charged ${formatDay(why.last)}.`;
       case 'notRecurring':
         return 'You said it’s not recurring.';
       case 'tooFew':
@@ -486,6 +529,8 @@ function MissingSheet({
         return `Charges aren’t evenly spaced: ${listed(why.gaps.slice(-8).map(String))} days apart.`;
       case 'amounts':
         return `Several amounts: ${listed(why.counts.slice(0, 5).map(([amount, count]) => `${money(amount)} ${times(count)}`))}.`;
+      case 'parts':
+        return 'Several amounts, each checked on its own.';
     }
   };
 
@@ -535,11 +580,52 @@ function MissingSheet({
             <strong>{merchant}</strong>
           </p>
           <p>{reason(checked.why)}</p>
+          {checked.why.reason === 'parts' && (
+            <ul className="plain-list transactions" aria-label="Amounts">
+              {checked.why.parts.map((part) => (
+                <li key={part.key}>
+                  <div className="tx-row">
+                    <span className="tx-main">
+                      <span className="tx-merchant">
+                        {[money(part.amount), names.get(part.key)].filter(Boolean).join(' · ')}
+                      </span>
+                      <span className="tx-amount">{PART_STATUS[part.status]}</span>
+                    </span>
+                    <span className="tx-meta muted small">
+                      {[part.every && EVERY[part.every], charges(part.count)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                  {part.canMake && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void onMake(part.key);
+                      }}
+                    >
+                      Make recurring
+                    </button>
+                  )}
+                </li>
+              ))}
+              {checked.why.others > 0 && (
+                <li>
+                  <div className="tx-row">
+                    <span className="tx-main">
+                      <span className="tx-merchant">Other amounts</span>
+                    </span>
+                    <span className="tx-meta muted small">{charges(checked.why.others)}</span>
+                  </div>
+                </li>
+              )}
+            </ul>
+          )}
           {canAdd && (
             <button
               type="button"
               onClick={() => {
-                void onMake(merchant);
+                void onMake(merchantKey(merchant));
               }}
             >
               Make recurring

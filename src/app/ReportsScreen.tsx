@@ -21,7 +21,7 @@ import {
 } from '../domain/transactionFilter';
 import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
-import { listRecurringAnswers } from '../storage/recurring';
+import { listRecurringAnswers, listRecurringNames } from '../storage/recurring';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
@@ -116,21 +116,22 @@ export function ReportsScreen({
   const [listed, setListed] = useState<string | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules, answers] = await Promise.all([
+      const [transactions, accounts, tree, rules, answers, names] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
         listRecurringAnswers(db, household.id),
+        listRecurringNames(db, household.id),
       ]);
-      return { transactions, accounts, tree, rules, answers };
+      return { transactions, accounts, tree, rules, answers, names };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
   );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accounts, tree, rules, answers } = data.value;
+  const { transactions, accounts, tree, rules, answers, names } = data.value;
   if (transactions.length === 0) {
     return (
       <section>
@@ -392,6 +393,7 @@ export function ReportsScreen({
           items={recurring.items}
           ask={recurring.ask}
           answers={answers}
+          names={names}
           today={today}
           accountName={accountName}
           subcategoryName={subcategoryName}

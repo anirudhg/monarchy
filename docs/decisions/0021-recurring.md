@@ -70,3 +70,26 @@ This reverses parts of the decision above:
   said not recurring), with its charges, and **Make recurring** where it has 3 or more charges.
   A merchant you make recurring is listed with a looser schedule. This lets you debug without
   sharing any transaction.
+
+## Revision (v3, 2026-12-15)
+
+The user found a mortgage shown as stopped after its payment went from $3,600 to $3,678, and
+Amazon and Apple each billing several subscriptions shown as one. This adds to v2:
+
+- **A new price joins the old one.** At a merchant whose charges don't all keep one schedule
+  (a mortgage with an extra payment, say), an amount that stops and another that starts about one
+  charge later, on the same schedule, are one recurring charge with a new price ("was $3,600
+  until Nov"). The price may change more than once (rent or a mortgage going up each year), as
+  long as each price held for three charges or more before the next; one change is always allowed.
+- **Amounts within 1% are the same amount** when a merchant's charges are split by amount, so a
+  cent of tax rounding doesn't split one subscription in two.
+- **Two or more subscriptions at one merchant are each their own**, even when their charges
+  together look like another schedule (two monthly ones half a month apart aren't every 2 weeks).
+- **A yearly one at a busy merchant** (Prime among other Amazon purchases): two charges of about
+  the same amount a year apart are asked about, as two yearly charges anywhere are.
+- **A name for each** of several at one merchant, in its details ("iCloud"), shown as
+  "Apple · iCloud". Naming one says it's recurring. Kept with the answer
+  (`recurringAnswers.name`, no schema change).
+- **Missing one? checks each amount** at such a merchant: In Recurring, Waiting for you,
+  Stopped, Not recurring or Not found, with how often and how many charges, and Make recurring on
+  any it can find a schedule for. It says when one stopped, and when.
