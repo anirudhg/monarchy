@@ -1,6 +1,7 @@
 # 0021. Recurring: subscriptions and bills, found in your transactions
 
-**Status:** Accepted (2026-12-15), approved by the user in chat after seeing mocks.
+**Status:** Accepted (2026-12-15), approved by the user in chat after seeing mocks. Revised the
+same day (v2, below) after the user used it: subscriptions and bills became categories.
 
 ## Context
 
@@ -42,3 +43,30 @@ from imported statements, not a live feed.
 - Detection is pure (`src/domain/recurring.ts`); `merchantKey` moved to `src/domain` so the
   domain can use it, and `src/ai` re-exports it.
 - No reminders or alerts; a price change is a quiet line on the row.
+
+## Revision (v2, 2026-12-15)
+
+The user's feedback on v1: some subscriptions they expected were missing, some bills and
+subscriptions looked switched, Bills had no total, Yearly read as a third kind when it's really
+how often, and Next 30 days should look different from the rest, with everything collapsible.
+This reverses parts of the decision above:
+
+- **Categories, not subscriptions and bills.** Each recurring charge goes under the category of
+  its latest charge (a credit card fee, charity or cloud storage lands where you filed it), in the
+  categories' order, then Uncategorized, then Stopped. The bill/subscription split is gone.
+- **No Yearly group.** How often is a filter instead: **All, Monthly, Yearly, Other** (weekly and
+  every 2 weeks), under Next 30 days, narrowing the category sections only.
+- **Every section has a total**: its count and its yearly total. Next 30 days shows what's due.
+- **Next 30 days is an agenda card**: each charge due, by date, with the date on the left; a
+  weekly one shows each week.
+- **Every section collapses** from its heading. Next 30 days starts open, the rest closed; which
+  are open is kept while you move around the app.
+- **Rows show the account** a charge comes from; details list every account it used.
+- **Finding more:** an occasional missed or late charge is allowed (a gap twice or three times
+  as long, up to one in four), and at a merchant that bills several amounts, each amount with 3
+  or more charges is found on its own, answered on its own (key `merchant#cents`).
+- **Missing one?** under the sections: pick a merchant and the phone says why it isn't listed
+  (too few charges, uneven gaps with the days between, several amounts with how often each, or you
+  said not recurring), with its charges, and **Make recurring** where it has 3 or more charges.
+  A merchant you make recurring is listed with a looser schedule. This lets you debug without
+  sharing any transaction.

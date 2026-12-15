@@ -1481,3 +1481,101 @@ section + .picker-list {
   border-radius: 8px;
   background: var(--surface);
 }
+
+/* Recurring: a section heading that opens and closes it, with its count and total. The button
+   covers the whole row, so its label stays short and the row is one tap target. */
+.recurring-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.35rem 0;
+}
+
+.recurring-heading button {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.recurring-heading button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.recurring-heading > .muted {
+  font-variant-numeric: tabular-nums;
+}
+
+.recurring-heading::after {
+  content: '›' / '';
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.recurring-heading:has(button[aria-expanded='true'])::after {
+  transform: rotate(90deg);
+}
+
+.recurring-section {
+  margin-top: 0.5rem;
+  border-bottom: 1px solid var(--surface);
+}
+
+/* Next 30 days: an agenda, the date first. */
+.agenda .recurring-heading {
+  padding-top: 0;
+}
+
+.agenda-list li + li {
+  border-top: 1px solid var(--bg);
+}
+
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.5rem 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.agenda-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 2.75rem;
+  padding: 0.3rem 0;
+  border-radius: 8px;
+  background: var(--bg);
+  line-height: 1.15;
+}
+
+.agenda-date strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-main {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recurring-heading::after {
+    transition: none;
+  }
+}

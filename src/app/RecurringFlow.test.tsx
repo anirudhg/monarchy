@@ -41,7 +41,7 @@ const csv = [
 ].join('\n');
 
 describe('recurring', () => {
-  it('lists what charges on a schedule, asks about unclear ones, and forgets one you reject', async () => {
+  it('lists what charges on a schedule by category, asks about unclear ones, and says why one is missing', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Import statements' }));
@@ -59,40 +59,77 @@ describe('recurring', () => {
     // Two charges aren't enough to be sure: asked once.
     const asked = screen.getByRole('region', { name: 'Look recurring' });
     expect(asked).toHaveTextContent('1 more looks recurring');
-    expect(asked).toHaveTextContent('Park Garage$40.00Monthly · 2 charges since Oct');
+    expect(asked).toHaveTextContent(
+      'Park Garage$40.00Monthly · Chase checking ••0001 · 2 charges since Oct',
+    );
     await user.click(within(asked).getByRole('button', { name: 'Recurring' }));
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Look recurring' })).toBeNull();
     });
 
-    const subscriptions = screen.getByRole('list', { name: 'Subscriptions' });
+    // Next 30 days is open, with each charge due; the category sections open from their headings.
+    const card = 'Chase checking ••0001';
+    const next = screen.getByRole('region', { name: 'Next 30 days' });
+    expect(next).toHaveTextContent('Next 30 days6 · $855');
     expect(
-      within(subscriptions)
-        .getAllByRole('button')
+      within(next)
+        .getAllByRole('button', { pressed: false })
         .map((b) => b.textContent),
     ).toEqual([
-      'Home Cook$200.00Weekly · $10,400 a year',
-      'Park Garage$40.00Monthly · $480 a year',
-      'Streamflix$15.49Monthly · $186 a year',
+      `15DecHome Cook$200.00Weekly · ${card}`,
+      `22DecHome Cook$200.00Weekly · ${card}`,
+      `29DecHome Cook$200.00Weekly · ${card}`,
+      `3JanStreamflix$15.49Monthly · ${card}`,
+      `5JanHome Cook$200.00Weekly · ${card}`,
+      `5JanPark Garage$40.00Monthly · ${card}`,
     ]);
-    expect(screen.getByRole('list', { name: 'Next 30 days' })).toHaveTextContent(
-      'Home Cook$200.00Dec 15 · Weekly',
-    );
+    const section = () => screen.getByRole('region', { name: 'Uncategorized' });
+    expect(section()).toHaveTextContent('Uncategorized3 · $11,066 a year');
+    expect(within(section()).queryByRole('list')).toBeNull();
+    await user.click(within(section()).getByRole('button', { name: 'Uncategorized' }));
+    const rows = () =>
+      within(section())
+        .getAllByRole('button', { pressed: false })
+        .map((b) => b.textContent);
+    expect(rows()).toEqual([
+      `Home Cook$200.00Weekly · ${card} · $10,400 a year`,
+      `Park Garage$40.00Monthly · ${card} · $480 a year`,
+      `Streamflix$15.49Monthly · ${card} · $186 a year`,
+    ]);
+
+    // How often narrows the sections, not Next 30 days.
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    expect(rows()).toEqual([`Home Cook$200.00Weekly · ${card} · $10,400 a year`]);
+    expect(within(next).getAllByRole('listitem')).toHaveLength(6);
+    await user.click(screen.getByRole('button', { name: 'Monthly' }));
+    expect(rows()).toHaveLength(2);
 
     // A row opens its details and charges in place; Not recurring takes it off.
-    await user.click(within(subscriptions).getByRole('button', { name: /^Streamflix/ }));
+    await user.click(within(section()).getByRole('button', { name: /^Streamflix/ }));
     const details = screen.getByRole('region', { name: 'Streamflix details' });
     expect(details).toHaveTextContent('EveryMonth, around the 3rd');
     expect(details).toHaveTextContent('SinceJan 2026');
     expect(details).toHaveTextContent('This year$186');
+    expect(details).toHaveTextContent(`Account${card}`);
     expect(within(details).getAllByRole('list', { name: 'Transactions' }).length).toBeGreaterThan(
       0,
     );
     await user.click(within(details).getByRole('button', { name: 'Not recurring' }));
     await waitFor(() => {
-      expect(screen.getByRole('list', { name: 'Subscriptions' })).not.toHaveTextContent(
-        'Streamflix',
-      );
+      expect(section()).not.toHaveTextContent('Streamflix');
+    });
+
+    // Missing one? says why on the phone, and can add it back.
+    await user.click(screen.getByRole('button', { name: 'Missing one?' }));
+    const sheet = screen.getByRole('dialog', { name: 'Missing one?' });
+    await user.type(within(sheet).getByRole('searchbox', { name: 'Merchant' }), 'stream');
+    await user.click(within(sheet).getByRole('button', { name: /^Streamflix/ }));
+    const why = within(sheet).getByRole('region', { name: 'Streamflix' });
+    expect(why).toHaveTextContent('You said it’s not recurring.');
+    expect(within(why).getAllByRole('listitem')).toHaveLength(12);
+    await user.click(within(why).getByRole('button', { name: 'Make recurring' }));
+    await waitFor(() => {
+      expect(section()).toHaveTextContent('Streamflix');
     });
   });
 });

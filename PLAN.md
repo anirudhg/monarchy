@@ -247,6 +247,10 @@ Spec: see `docs/requirements.md`.
       cost, price changes, and ones that stopped. Your answers kept per merchant (schema v11).
 - [x] Settings has a Categories row and a Rules row, each opening its own list; Categories no
       longer has a Rules button above it (user feedback, Dec 2026; decision 0016).
+- [x] Recurring v2 (user feedback, Dec 2026; decision 0021 revision): grouped by category with
+      totals, a How often filter (All, Monthly, Yearly, Other), Next 30 days as an agenda,
+      collapsible sections, the account on each row, missed or late charges allowed, each amount
+      at a merchant found apart, and Missing one? to see on the phone why one isn't listed.
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

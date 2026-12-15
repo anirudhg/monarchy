@@ -10,7 +10,7 @@ import {
 import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
-import { billSubcategories, findRecurring } from '../domain/recurring';
+import { findRecurring } from '../domain/recurring';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
@@ -28,7 +28,7 @@ import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
-import { RecurringReport } from './RecurringReport';
+import { RecurringReport, type RecurringEvery } from './RecurringReport';
 import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
@@ -51,6 +51,10 @@ export interface ReportView {
   trendFocus: TrendFocus;
   /** Categories opened to show their sub-categories, in Trends. */
   trendExpanded: readonly Id[];
+  /** Recurring: how often, for the groups under Next 30 days. */
+  recurringEvery: RecurringEvery;
+  /** Recurring sections open: "next", "stopped", a category's id or "uncategorized". */
+  recurringOpen: readonly string[];
 }
 
 export type Report = 'spending' | 'cashFlow' | 'trends' | 'recurring';
@@ -65,6 +69,8 @@ export const DEFAULT_REPORT: ReportView = {
   flowExpanded: [],
   trendFocus: null,
   trendExpanded: [],
+  recurringEvery: 'all',
+  recurringOpen: ['next'],
 };
 
 const REPORTS: readonly (readonly [Report, string])[] = [
@@ -173,9 +179,7 @@ export function ReportsScreen({
   const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
   const everything = applyFilter(transactions, { ...view.filter, from: null, to: null });
   const recurring =
-    view.report === 'recurring'
-      ? findRecurring(everything, { today, answers, bills: billSubcategories(tree) })
-      : null;
+    view.report === 'recurring' ? findRecurring(everything, { today, answers }) : null;
   const going = recurring?.items.filter((i) => !i.stopped) ?? [];
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
@@ -387,9 +391,15 @@ export function ReportsScreen({
           transactions={everything}
           items={recurring.items}
           ask={recurring.ask}
+          answers={answers}
           today={today}
           accountName={accountName}
           subcategoryName={subcategoryName}
+          every={view.recurringEvery}
+          open={view.recurringOpen}
+          onChange={(next) => {
+            change(next);
+          }}
           onEdited={onEdited}
         />
       ) : view.report === 'trends' ? (

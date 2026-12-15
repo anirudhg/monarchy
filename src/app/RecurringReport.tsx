@@ -1,13 +1,30 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, IsoDate, Rule, Transaction } from '../domain/model';
-import { formatMoney, minor, type Minor } from '../domain/money';
-import type { Every, Recurring } from '../domain/recurring';
+import { abs, formatMoney, minor, type Minor } from '../domain/money';
+import {
+  dueBetween,
+  explainRecurring,
+  type Every,
+  type Recurring,
+  type Why,
+} from '../domain/recurring';
 import { sortTransactions } from '../domain/transactionFilter';
 import { saveRecurringAnswer } from '../storage/recurring';
 import type { MonarchyDb } from '../storage/schema';
-import { formatDay, formatMonthName, formatShortMonth, formatWeekday } from './format';
+import { formatDate, formatDay, formatMonthName, formatShortMonth, formatWeekday } from './format';
+import { Sheet } from './Sheet';
 import { TransactionList } from './TransactionList';
+
+/** The filter under Next 30 days. Other: weekly and every two weeks. */
+export type RecurringEvery = 'all' | 'month' | 'year' | 'other';
+
+const EVERY_FILTER: readonly (readonly [RecurringEvery, string])[] = [
+  ['all', 'All'],
+  ['month', 'Monthly'],
+  ['year', 'Yearly'],
+  ['other', 'Other'],
+];
 
 const EVERY: Record<Every, string> = {
   week: 'Weekly',
@@ -15,6 +32,10 @@ const EVERY: Record<Every, string> = {
   month: 'Monthly',
   year: 'Yearly',
 };
+
+const matches = (every: RecurringEvery, item: Recurring) =>
+  every === 'all' ||
+  (every === 'other' ? item.every === 'week' || item.every === 'twoWeeks' : item.every === every);
 
 /** "3rd" for 3. */
 function ordinal(day: number): string {
@@ -31,13 +52,22 @@ function when(item: Recurring): string {
   return `Month, around the ${ordinal(Number(item.last.slice(8, 10)))}`;
 }
 
-type Group = 'next' | 'subscriptions' | 'bills' | 'yearly' | 'stopped';
+/** "19, 74 and 7". */
+const listed = (parts: readonly string[]) =>
+  parts.length <= 1
+    ? (parts[0] ?? '')
+    : `${parts.slice(0, -1).join(', ')} and ${String(parts.at(-1))}`;
+
+const times = (count: number) =>
+  count === 1 ? 'once' : count === 2 ? 'twice' : `${String(count)} times`;
 
 /**
  * Recurring (decision 0021): what charges on a schedule, found in your transactions. New ones
  * that aren't clear are asked about once, in a card at the top. Then what's due in the next
- * 30 days, subscriptions, bills, yearly charges, and ones that stopped. Tapping a row shows
- * its details and charges right under it, as the other reports do.
+ * 30 days, as an agenda; then, filtered by how often, each category's recurring charges and
+ * ones that stopped, each section collapsible with its count and yearly total. Tapping a row
+ * shows its details and charges right under it, as the other reports do. "Missing one?"
+ * checks on the phone why a merchant isn't listed.
  */
 export function RecurringReport({
   db,
@@ -47,9 +77,13 @@ export function RecurringReport({
   transactions,
   items,
   ask,
+  answers,
   today,
   accountName,
   subcategoryName,
+  every,
+  open,
+  onChange,
   onEdited,
 }: {
   db: MonarchyDb;
@@ -59,13 +93,18 @@ export function RecurringReport({
   transactions: readonly Transaction[];
   items: readonly Recurring[];
   ask: readonly Recurring[];
+  answers: ReadonlyMap<string, boolean>;
   today: IsoDate;
   accountName: ReadonlyMap<Id, string>;
   subcategoryName: ReadonlyMap<Id, string>;
+  every: RecurringEvery;
+  open: readonly string[];
+  onChange: (next: { recurringEvery?: RecurringEvery; recurringOpen?: string[] }) => void;
   onEdited: () => void;
 }) {
-  // The row opened, as "<group>:<merchant key>": a merchant can be in two groups.
-  const [open, setOpen] = useState<string | null>(null);
+  // The row showing its details, as "<section>:<key>": a charge can be in two sections.
+  const [shown, setShown] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const money = (amount: Minor, steady = true) =>
     steady
       ? formatMoney(amount, household.currency)
@@ -73,62 +112,64 @@ export function RecurringReport({
   const whole = (amount: Minor) => formatMoney(amount, household.currency, { whole: true });
   const monthName = (month: string) =>
     month.slice(0, 4) === today.slice(0, 4) ? formatMonthName(month) : formatShortMonth(month);
-  const answer = async (item: Recurring, recurring: boolean) => {
-    await saveRecurringAnswer(db, household.id, item.merchant, recurring);
-    setOpen(null);
+  const account = (item: Recurring) =>
+    accountName.get(item.accountIds[0] ?? '') ?? 'Unknown account';
+  const yearly = (list: readonly Recurring[]) =>
+    whole(minor(list.reduce((sum, i) => sum + i.perYear, 0)));
+  const answer = async (key: string, recurring: boolean) => {
+    await saveRecurringAnswer(db, household.id, key, recurring);
+    setShown(null);
     onEdited();
   };
+  const toggleOpen = (section: string) => {
+    onChange({
+      recurringOpen: open.includes(section)
+        ? open.filter((s) => s !== section)
+        : [...open, section],
+    });
+  };
 
+  const categoryOf = new Map(
+    tree.flatMap(({ category, subcategories }) =>
+      subcategories.map((s) => [s.id, category.id] as const),
+    ),
+  );
   const inAMonth = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86_400_000)
     .toISOString()
     .slice(0, 10);
-  const going = items.filter((i) => !i.stopped);
-  const groups: [Group, string, Recurring[], (i: Recurring) => string][] = [
-    [
-      'next',
-      'Next 30 days',
-      going
-        .filter((i) => i.next >= today && i.next <= inAMonth)
-        .sort((a, b) => a.next.localeCompare(b.next)),
-      (i) => `${formatDay(i.next)} · ${EVERY[i.every]}`,
-    ],
-    [
-      'subscriptions',
-      'Subscriptions',
-      going.filter((i) => i.kind === 'subscription' && i.every !== 'year'),
-      (i) =>
-        [
-          EVERY[i.every],
-          `${whole(i.perYear)} a year`,
-          i.previous && `was ${whole(i.previous.amount)} until ${monthName(i.previous.until)}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-    ],
-    [
-      'bills',
-      'Bills',
-      going.filter((i) => i.kind === 'bill' && i.every !== 'year'),
-      (i) =>
-        [EVERY[i.every], i.range && `${whole(i.range[0])} to ${whole(i.range[1])}`]
-          .filter(Boolean)
-          .join(' · '),
-    ],
-    [
-      'yearly',
-      'Yearly',
-      going.filter((i) => i.every === 'year'),
-      (i) => `Yearly · next ${formatDay(i.next)}`,
-    ],
-    [
-      'stopped',
-      'Stopped',
-      items.filter((i) => i.stopped),
-      (i) => `Last charged ${formatDay(i.last)}`,
-    ],
-  ];
-  const yearTotal = (list: readonly Recurring[]) =>
-    whole(minor(list.reduce((sum, i) => sum + i.perYear, 0)));
+  const next = dueBetween(items, today, inAMonth);
+  const filtered = items.filter((i) => matches(every, i));
+  // Each category's, in the categories' order, then uncategorized; then what stopped.
+  const sections: { id: string; name: string; list: Recurring[] }[] = [
+    ...tree.map(({ category }) => ({
+      id: category.id,
+      name: category.name,
+      list: filtered.filter(
+        (i) =>
+          !i.stopped && i.subcategoryId !== null && categoryOf.get(i.subcategoryId) === category.id,
+      ),
+    })),
+    {
+      id: 'uncategorized',
+      name: 'Uncategorized',
+      list: filtered.filter(
+        (i) => !i.stopped && (i.subcategoryId === null || !categoryOf.has(i.subcategoryId)),
+      ),
+    },
+    { id: 'stopped', name: 'Stopped', list: filtered.filter((i) => i.stopped) },
+  ].filter((section) => section.list.length > 0);
+
+  const meta = (item: Recurring) => {
+    if (item.stopped) return `Last charged ${formatDay(item.last)} · ${account(item)}`;
+    const extra = !item.steady
+      ? item.range && `${whole(item.range[0])} to ${whole(item.range[1])}`
+      : item.every === 'year'
+        ? `next ${formatDay(item.next)}`
+        : `${whole(item.perYear)} a year`;
+    const was =
+      item.previous && `was ${whole(item.previous.amount)} until ${monthName(item.previous.until)}`;
+    return [EVERY[item.every], account(item), extra, was].filter(Boolean).join(' · ');
+  };
 
   const details = (item: Recurring) => {
     const ids = new Set(item.transactionIds);
@@ -139,11 +180,10 @@ export function RecurringReport({
     const thisYear = charges
       .filter((t) => t.date.startsWith(today.slice(0, 4)))
       .reduce((sum, t) => sum - t.amount, 0);
-    const latest = charges[0];
     const category =
-      !latest || latest.subcategoryId === null
+      item.subcategoryId === null
         ? 'Uncategorized'
-        : (subcategoryName.get(latest.subcategoryId) ?? 'Uncategorized');
+        : (subcategoryName.get(item.subcategoryId) ?? 'Uncategorized');
     return (
       <div role="region" aria-label={`${item.merchant} details`}>
         <div className="card">
@@ -164,12 +204,18 @@ export function RecurringReport({
               <dt>Category</dt>
               <dd>{category}</dd>
             </div>
+            <div className="value-row">
+              <dt>{item.accountIds.length > 1 ? 'Accounts' : 'Account'}</dt>
+              <dd>
+                {item.accountIds.map((id) => accountName.get(id) ?? 'Unknown account').join(', ')}
+              </dd>
+            </div>
           </dl>
           <button
             type="button"
             className="link-button"
             onClick={() => {
-              void answer(item, false);
+              void answer(item.key, false);
             }}
           >
             Not recurring
@@ -189,27 +235,67 @@ export function RecurringReport({
     );
   };
 
-  const row = (item: Recurring, meta: string, onOpen?: () => void, pressed?: boolean) => {
-    const inner = (
-      <>
-        <span className="tx-main">
-          <span className="tx-merchant">{item.merchant}</span>
-          <span className="tx-amount">{money(item.amount, item.steady)}</span>
-        </span>
-        <span className="tx-meta muted small">{meta}</span>
-      </>
-    );
-    return onOpen ? (
-      <button type="button" className="tx-row" aria-pressed={pressed} onClick={onOpen}>
-        {inner}
-      </button>
-    ) : (
-      <div className="tx-row">{inner}</div>
-    );
+  const toggleShown = (id: string) => {
+    setShown(shown === id ? null : id);
   };
 
+  /** A section's heading: tap to open or close it; its count and total on the right. */
+  const heading = (id: string, name: string, count: number, total: string) => (
+    <div className="recurring-heading">
+      <button
+        type="button"
+        aria-expanded={open.includes(id)}
+        onClick={() => {
+          toggleOpen(id);
+        }}
+      >
+        {name}
+      </button>
+      <span className="muted">
+        {String(count)} · {total}
+      </span>
+    </div>
+  );
+
+  const missing = (
+    <div className="group">
+      <button
+        type="button"
+        className="nav-row"
+        onClick={() => {
+          setChecking(true);
+        }}
+      >
+        Missing one?
+      </button>
+    </div>
+  );
+  const sheet = checking && (
+    <MissingSheet
+      transactions={transactions}
+      answers={answers}
+      today={today}
+      currency={household.currency}
+      accountName={accountName}
+      onMake={async (merchant) => {
+        await saveRecurringAnswer(db, household.id, merchant, true);
+        setChecking(false);
+        onEdited();
+      }}
+      onClose={() => {
+        setChecking(false);
+      }}
+    />
+  );
+
   if (items.length === 0 && ask.length === 0) {
-    return <p className="muted">Nothing recurring yet.</p>;
+    return (
+      <>
+        <p className="muted">Nothing recurring yet.</p>
+        {missing}
+        {sheet}
+      </>
+    );
   }
 
   return (
@@ -224,14 +310,20 @@ export function RecurringReport({
           </p>
           {ask.map((item) => (
             <div key={item.key} role="group" aria-label={item.merchant}>
-              {row(
-                item,
-                `${EVERY[item.every]} · ${String(item.transactionIds.length)} charges since ${monthName(item.first.slice(0, 7))}`,
-              )}
+              <div className="tx-row">
+                <span className="tx-main">
+                  <span className="tx-merchant">{item.merchant}</span>
+                  <span className="tx-amount">{money(item.amount, item.steady)}</span>
+                </span>
+                <span className="tx-meta muted small">
+                  {EVERY[item.every]} · {account(item)} · {String(item.transactionIds.length)}{' '}
+                  charges since {monthName(item.first.slice(0, 7))}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => {
-                  void answer(item, true);
+                  void answer(item.key, true);
                 }}
               >
                 Recurring
@@ -240,7 +332,7 @@ export function RecurringReport({
                 type="button"
                 className="secondary"
                 onClick={() => {
-                  void answer(item, false);
+                  void answer(item.key, false);
                 }}
               >
                 Not recurring
@@ -249,33 +341,236 @@ export function RecurringReport({
           ))}
         </div>
       )}
-      {groups.map(([group, title, list, meta]) =>
-        list.length === 0 ? null : (
-          <div key={group}>
-            <h2 className="section-title">
-              {group === 'subscriptions' ? `${title} · ${yearTotal(list)} a year` : title}
-            </h2>
-            <ul className="plain-list transactions" aria-label={title}>
-              {list.map((item) => {
-                const id = `${group}:${item.key}`;
+
+      {next.length > 0 && (
+        <section className="card agenda" aria-label="Next 30 days">
+          {heading(
+            'next',
+            'Next 30 days',
+            next.length,
+            whole(minor(next.reduce((sum, d) => sum + d.item.amount, 0))),
+          )}
+          {open.includes('next') && (
+            <ul className="plain-list agenda-list">
+              {next.map(({ date, item }) => {
+                const id = `next:${item.key}@${date}`;
                 return (
-                  <li key={item.key}>
-                    {row(
-                      item,
-                      meta(item),
-                      () => {
-                        setOpen(open === id ? null : id);
-                      },
-                      open === id,
-                    )}
-                    {open === id && details(item)}
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className="agenda-row"
+                      aria-pressed={shown === id}
+                      onClick={() => {
+                        toggleShown(id);
+                      }}
+                    >
+                      <span className="agenda-date" aria-label={formatDate(date)}>
+                        <strong>{Number(date.slice(8, 10))}</strong>
+                        <span className="small">{formatMonthName(date.slice(0, 7))}</span>
+                      </span>
+                      <span className="agenda-main">
+                        <span className="tx-main">
+                          <span className="tx-merchant">{item.merchant}</span>
+                          <span className="tx-amount">{money(item.amount, item.steady)}</span>
+                        </span>
+                        <span className="tx-meta muted small">
+                          {EVERY[item.every]} · {account(item)}
+                        </span>
+                      </span>
+                    </button>
+                    {shown === id && details(item)}
                   </li>
                 );
               })}
             </ul>
-          </div>
-        ),
+          )}
+        </section>
       )}
+
+      <div className="segmented" role="group" aria-label="How often">
+        {EVERY_FILTER.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={every === value}
+            onClick={() => {
+              onChange({ recurringEvery: value });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {sections.map(({ id, name, list }) => (
+        <section key={id} className="recurring-section" aria-label={name}>
+          {heading(id, name, list.length, `${yearly(list)} a year`)}
+          {open.includes(id) && (
+            <ul className="plain-list transactions">
+              {list.map((item) => {
+                const rowId = `${id}:${item.key}`;
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      className="tx-row"
+                      aria-pressed={shown === rowId}
+                      onClick={() => {
+                        toggleShown(rowId);
+                      }}
+                    >
+                      <span className="tx-main">
+                        <span className="tx-merchant">{item.merchant}</span>
+                        <span className="tx-amount">{money(item.amount, item.steady)}</span>
+                      </span>
+                      <span className="tx-meta muted small">{meta(item)}</span>
+                    </button>
+                    {shown === rowId && details(item)}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ))}
+
+      {missing}
+      {sheet}
     </>
+  );
+}
+
+/** Says, on the phone, why a merchant isn't in Recurring, and lets you add it. */
+function MissingSheet({
+  transactions,
+  answers,
+  today,
+  currency,
+  accountName,
+  onMake,
+  onClose,
+}: {
+  transactions: readonly Transaction[];
+  answers: ReadonlyMap<string, boolean>;
+  today: IsoDate;
+  currency: Household['currency'];
+  accountName: ReadonlyMap<Id, string>;
+  onMake: (merchant: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [merchant, setMerchant] = useState<string | null>(null);
+  const money = (amount: Minor) => formatMoney(amount, currency);
+
+  // Merchants with money out, most charges first.
+  const counts = new Map<string, number>();
+  for (const t of transactions)
+    if (t.amount < 0) counts.set(t.merchant, (counts.get(t.merchant) ?? 0) + 1);
+  const needle = query.trim().toLowerCase();
+  const merchants = [...counts]
+    .filter(([name]) => needle === '' || name.toLowerCase().includes(needle))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+
+  const reason = (why: Why): string => {
+    switch (why.reason) {
+      case 'listed':
+        return 'It’s in Recurring.';
+      case 'asked':
+        return 'It’s at the top of Recurring, waiting for your answer.';
+      case 'notRecurring':
+        return 'You said it’s not recurring.';
+      case 'tooFew':
+        return why.count === 1 ? 'Only 1 charge.' : 'Only 2 charges.';
+      case 'uneven':
+        return `Charges aren’t evenly spaced: ${listed(why.gaps.slice(-8).map(String))} days apart.`;
+      case 'amounts':
+        return `Several amounts: ${listed(why.counts.slice(0, 5).map(([amount, count]) => `${money(amount)} ${times(count)}`))}.`;
+    }
+  };
+
+  const checked =
+    merchant === null ? null : explainRecurring(transactions, merchant, { today, answers });
+  const canAdd =
+    checked !== null &&
+    checked.canMake &&
+    (checked.why.reason === 'notRecurring' ||
+      checked.why.reason === 'uneven' ||
+      checked.why.reason === 'amounts' ||
+      checked.why.reason === 'tooFew');
+
+  return (
+    <Sheet title="Missing one?" onClose={onClose}>
+      {merchant === null || checked === null ? (
+        <>
+          <label className="field">
+            <span className="muted small">Merchant</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+            />
+          </label>
+          <ul className="plain-list" aria-label="Merchants">
+            {merchants.map(([name, count]) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  className="row-button"
+                  onClick={() => {
+                    setMerchant(name);
+                  }}
+                >
+                  {name} <span className="muted small">{String(count)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div role="region" aria-label={merchant}>
+          <p>
+            <strong>{merchant}</strong>
+          </p>
+          <p>{reason(checked.why)}</p>
+          {canAdd && (
+            <button
+              type="button"
+              onClick={() => {
+                void onMake(merchant);
+              }}
+            >
+              Make recurring
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setMerchant(null);
+            }}
+          >
+            Another merchant
+          </button>
+          <ul className="plain-list transactions" aria-label="Charges">
+            {checked.charges.slice(0, 24).map((c) => (
+              <li key={c.id}>
+                <div className="tx-row">
+                  <span className="tx-main">
+                    <span className="tx-merchant">{formatDate(c.date)}</span>
+                    <span className="tx-amount">{money(abs(c.amount))}</span>
+                  </span>
+                  <span className="tx-meta muted small">
+                    {accountName.get(c.accountId) ?? 'Unknown account'}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Sheet>
   );
 }
