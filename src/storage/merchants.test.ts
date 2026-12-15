@@ -102,6 +102,12 @@ describe('cleanUpMerchants', () => {
       recurring: false,
       answeredAt: '2026-12-01T00:00:00Z',
     });
+    await db.put('recurringAnswers', {
+      householdId: household.id,
+      merchantKey: 'amzn mktp us#1499',
+      recurring: true,
+      answeredAt: '2026-12-01T00:00:00Z',
+    });
 
     await cleanUpMerchants(db, household.id);
 
@@ -118,6 +124,9 @@ describe('cleanUpMerchants', () => {
     // So does whether it's recurring.
     expect(await db.get('recurringAnswers', [household.id, 'whole foods'])).toMatchObject({
       recurring: false,
+    });
+    expect(await db.get('recurringAnswers', [household.id, 'amazon#1499'])).toMatchObject({
+      recurring: true,
     });
     // "Whole Foods" matches the same transaction; "Amazon" would also match Amazon Prime.
     const updated = { ...wholeFoods, text: 'Whole Foods' };

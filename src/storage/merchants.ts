@@ -31,6 +31,8 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
     const recurring = tx.objectStore('recurringAnswers');
     const range = IDBKeyRange.bound([householdId, ''], [householdId, '￿']);
     const before = await store.index('householdId_date').getAll(range);
+    // Old merchant key to new, for answers about whether it's recurring.
+    const renamed = new Map<string, string>();
     const after: Transaction[] = [];
     for (const t of before) {
       const merchant = normalizeMerchant(t.description);
@@ -40,13 +42,21 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
       const oldKey = merchantKey(t.merchant);
       const newKey = merchantKey(merchant);
       if (oldKey === newKey) continue;
-      if (!(await recurring.get([householdId, newKey]))) {
-        const said = await recurring.get([householdId, oldKey]);
-        if (said) await recurring.put({ ...said, merchantKey: newKey });
-      }
+      renamed.set(oldKey, newKey);
       if (await answers.get([householdId, newKey])) continue;
       const answer = await answers.get([householdId, oldKey]);
       if (answer) await answers.put({ ...answer, merchantKey: newKey });
+    }
+
+    // Whether it's recurring, for the merchant or one of its amounts ("<key>#<cents>").
+    for (const said of await recurring.getAll(range)) {
+      const [base = '', amount] = said.merchantKey.split('#');
+      const to = renamed.get(base);
+      if (to === undefined) continue;
+      const moved = amount === undefined ? to : `${to}#${amount}`;
+      if (!(await recurring.get([householdId, moved]))) {
+        await recurring.put({ ...said, merchantKey: moved });
+      }
     }
 
     const rulesStore = tx.objectStore('rules');
