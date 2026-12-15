@@ -194,6 +194,87 @@ describe('findRecurring', () => {
     expect(items).toEqual([]);
     expect(ask.map((i) => i.merchant)).toEqual(['Parking garage', 'Corner shop']);
   });
+
+  it('counts amounts a cent or so apart as the same, at a merchant that bills several', () => {
+    // Tax rounding: $10.99 one month, $11.00 the next. Two monthly ones half a month apart
+    // aren't one every 2 weeks.
+    const music = monthly('Apple', '2026-01', 12, 10.99, 20).map((c, i) =>
+      i % 2 ? { ...c, amount: minor(-1100) } : c,
+    );
+    const { items } = find([...monthly('Apple', '2026-01', 12, 2.99, 5), ...music]);
+    expect(items.map((i) => [i.key, i.transactionIds.length, i.steady])).toEqual([
+      ['apple#1099', 12, true],
+      ['apple#299', 12, true],
+    ]);
+  });
+
+  it('follows a price change at a merchant with other charges too', () => {
+    const loan = [
+      ...monthly('Home Loan', '2026-02', 10, 3600, 1),
+      charge('Home Loan', '2026-06-15', 500), // an extra payment
+      charge('Home Loan', '2026-12-01', 3678),
+    ];
+    const { items, ask } = find(loan);
+    expect(ask).toEqual([]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      key: 'home loan#360000',
+      amount: minor(367800),
+      steady: true,
+      previous: { amount: minor(360000), until: '2026-11' },
+      stopped: false,
+      next: '2027-01-01',
+    });
+    expect(items[0]?.transactionIds).toHaveLength(11);
+  });
+
+  it('allows a price change each year, as long as each price holds', () => {
+    const rent = monthly('Landlord', '2024-07', 30, [
+      ...Array<number>(12).fill(2000),
+      ...Array<number>(12).fill(2100),
+      ...Array<number>(6).fill(2200),
+    ]);
+    expect(find(rent).items[0]).toMatchObject({
+      steady: true,
+      amount: minor(220000),
+      previous: { amount: minor(210000), until: '2026-06' },
+    });
+    // Not when a price doesn't hold.
+    const back = monthly('Back', '2026-01', 9, [40, 40, 40, 55, 55, 40, 40, 40, 40]);
+    expect(find(back).items[0]?.steady).toBe(false);
+  });
+
+  it('asks about a yearly one at a merchant with other purchases', () => {
+    const amazon = [
+      ...monthly('Amazon', '2026-01', 12, 8.99, 10),
+      charge('Amazon', '2025-03-12', 139),
+      charge('Amazon', '2026-03-12', 139),
+      charge('Amazon', '2026-02-02', 23.5),
+      charge('Amazon', '2026-05-17', 61.2),
+      charge('Amazon', '2026-11-28', 12.75),
+    ];
+    const { items, ask } = find(amazon);
+    expect(items.map((i) => [i.key, i.every])).toEqual([['amazon#899', 'month']]);
+    expect(ask.map((i) => [i.key, i.every, i.next])).toEqual([
+      ['amazon#13900', 'year', '2027-03-12'],
+    ]);
+  });
+
+  it('lists one amount you said is recurring on a looser fit', () => {
+    const amazon = [
+      ...monthly('Amazon', '2026-01', 12, 8.99, 10),
+      charge('Amazon', '2026-08-01', 25),
+      charge('Amazon', '2026-09-15', 25),
+      charge('Amazon', '2026-10-14', 25),
+    ];
+    expect(find(amazon).items.map((i) => i.key)).toEqual(['amazon#899']);
+    expect(
+      find(amazon, new Map([['amazon#2500', true]])).items.map((i) => [i.key, i.every]),
+    ).toEqual([
+      ['amazon#2500', 'month'],
+      ['amazon#899', 'month'],
+    ]);
+  });
 });
 
 describe('explainRecurring', () => {
@@ -227,15 +308,16 @@ describe('explainRecurring', () => {
     const amounts = [
       charge('Shop', '2026-09-01', 12),
       charge('Shop', '2026-09-20', 30),
-      charge('Shop', '2026-11-01', 12),
+      charge('Shop', '2026-11-01', 18),
       charge('Shop', '2026-12-01', 7),
     ];
     const shop = explain(amounts, 'Shop');
     expect(shop.why).toEqual({
       reason: 'amounts',
       counts: [
-        [minor(1200), 2],
         [minor(3000), 1],
+        [minor(1800), 1],
+        [minor(1200), 1],
         [minor(700), 1],
       ],
     });
@@ -247,6 +329,74 @@ describe('explainRecurring', () => {
       '2026-09-20',
       '2026-09-01',
     ]);
+  });
+});
+
+describe('explainRecurring at a merchant with several amounts', () => {
+  const explain = (charges: Charge[], merchant: string, answers = new Map<string, boolean>()) =>
+    explainRecurring(charges, merchant, { today: TODAY, answers });
+  const amazon = [
+    ...monthly('Amazon', '2026-01', 12, 8.99, 10),
+    charge('Amazon', '2025-03-12', 139),
+    charge('Amazon', '2026-03-12', 139),
+    charge('Amazon', '2026-09-01', 5),
+    charge('Amazon', '2026-10-20', 5),
+    charge('Amazon', '2026-02-02', 23.5),
+    charge('Amazon', '2026-05-17', 61.2),
+  ];
+
+  it('says which of its amounts are found, and which can be made recurring', () => {
+    expect(explain(amazon, 'Amazon').why).toEqual({
+      reason: 'parts',
+      parts: [
+        {
+          key: 'amazon#899',
+          amount: minor(899),
+          count: 12,
+          every: 'month',
+          status: 'listed',
+          canMake: false,
+        },
+        {
+          key: 'amazon#13900',
+          amount: minor(13900),
+          count: 2,
+          every: 'year',
+          status: 'asked',
+          canMake: false,
+        },
+        {
+          key: 'amazon#500',
+          amount: minor(500),
+          count: 2,
+          every: null,
+          status: 'notFound',
+          canMake: true,
+        },
+      ],
+      others: 2,
+    });
+    const said = explain(amazon, 'Amazon', new Map([['amazon#899', false]])).why;
+    expect(said.reason === 'parts' && said.parts[0]).toMatchObject({
+      key: 'amazon#899',
+      status: 'notRecurring',
+      canMake: true,
+    });
+  });
+
+  it('says when one stopped, going by everything imported', () => {
+    const data = [...monthly('Hulu', '2026-01', 8, 17.99), charge('Grocer', '2026-12-10', 20)];
+    expect(explain(data, 'Hulu').why).toEqual({ reason: 'stopped', last: '2026-08-03' });
+    const loan = [...monthly('Home Loan', '2026-01', 6, 3600, 1), ...data];
+    const why = explain(
+      [
+        ...loan,
+        ...monthly('Home Loan', '2026-07', 2, 3678, 1),
+        charge('Home Loan', '2026-03-15', 500),
+      ],
+      'Home Loan',
+    ).why;
+    expect(why.reason === 'parts' && why.parts[0]).toMatchObject({ status: 'stopped' });
   });
 });
 

@@ -66,12 +66,14 @@ const SCHEDULES: readonly Schedule[] = [
 /** A changed price counts within 1%; amounts that swing to more than double are asked about. */
 const SAME = 0.01;
 const SWING = 2;
+/** Charges each price must hold for, when it changes more than once. */
+const HELD = 3;
 /** For one you said is recurring: how loosely its gaps may fit. */
 const LOOSE = 0.3;
 
 const time = (date: IsoDate) => Date.parse(`${date}T00:00:00Z`);
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const cents = (c: Charge): number => abs(c.amount);
+const cents = (c: Charge | undefined): number => (c ? abs(c.amount) : 0);
 const same = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * SAME;
 
 function nextDate(last: IsoDate, every: Every): IsoDate {
@@ -120,15 +122,20 @@ function looseScheduleOf(charges: readonly Charge[]): Schedule | undefined {
   return best?.schedule;
 }
 
-/** Where one price changed to another for good, if the amounts are otherwise the same. */
+/**
+ * Where the price last changed for good, if the amounts are otherwise the same. One change is
+ * always allowed; more (rent or a mortgage going up each year) if each price held for at least
+ * three charges before the next.
+ */
 function priceChange(amounts: readonly number[]): { at: number } | null | 'varies' {
-  let at: number | null = null;
-  for (let i = 1; i < amounts.length; i += 1) {
-    if (same(amounts[i] ?? 0, amounts[i - 1] ?? 0)) continue;
-    if (at !== null) return 'varies';
-    at = i;
-  }
-  return at === null ? null : { at };
+  const starts: number[] = [];
+  for (let i = 1; i < amounts.length; i += 1)
+    if (!same(amounts[i] ?? 0, amounts[i - 1] ?? 0)) starts.push(i);
+  const at = starts.at(-1);
+  if (at === undefined) return null;
+  if (starts.length === 1) return { at };
+  const held = [0, ...starts].every((start, i) => (starts[i] ?? amounts.length) - start >= HELD);
+  return held ? { at } : 'varies';
 }
 
 function describe(
@@ -189,12 +196,87 @@ function byMerchant(transactions: readonly Charge[]): Map<string, Charge[]> {
   return groups;
 }
 
-/** Each amount at a merchant, with its charges, in the order first charged. */
-function byAmount(charges: readonly Charge[]): Map<number, Charge[]> {
-  const groups = new Map<number, Charge[]>();
-  for (const c of charges) groups.set(cents(c), [...(groups.get(cents(c)) ?? []), c]);
+/** Each amount at a merchant (within 1%), with its charges, in the order first charged. */
+function byAmount(charges: readonly Charge[]): Charge[][] {
+  const groups: Charge[][] = [];
+  for (const c of charges) {
+    const group = groups.find((g) => same(cents(g[0]), cents(c)));
+    if (group) group.push(c);
+    else groups.push([c]);
+  }
   return groups;
 }
+
+/**
+ * A merchant's charges split into what each subscription charged: each amount, joined to an
+ * amount that stopped just before it on the same schedule, as the same one with a new price.
+ */
+function streamsOf(charges: readonly Charge[]): Charge[][] {
+  const streams: Charge[][] = [];
+  for (const group of byAmount(charges)) {
+    const start = group[0]?.date ?? '';
+    const into = streams.find((stream) => {
+      const schedule = stream.length >= 2 ? scheduleOf(stream) : undefined;
+      return (
+        schedule !== undefined &&
+        (stream.at(-1)?.date ?? '') < start &&
+        scheduleOf([...stream, ...group])?.every === schedule.every
+      );
+    });
+    if (into) into.push(...group);
+    else streams.push([...group]);
+  }
+  return streams;
+}
+
+/** Enough charges to list or ask about: three, or two a year apart. */
+function strictScheduleOf(charges: readonly Charge[]): Schedule | undefined {
+  const schedule = charges.length >= 2 ? scheduleOf(charges) : undefined;
+  return charges.length >= 3 || schedule?.every === 'year' ? schedule : undefined;
+}
+
+/** What's been imported up to: statements not imported yet don't stop anything. */
+const asOfIn = (transactions: readonly Charge[], today: IsoDate) => {
+  const latest = transactions.reduce((max, t) => (t.date > max ? t.date : max), '');
+  return latest < today ? latest : today;
+};
+
+/** Each recurring charge found, listed or not. */
+function foundIn(
+  transactions: readonly Charge[],
+  answers: ReadonlyMap<string, boolean>,
+  asOf: IsoDate,
+): Recurring[] {
+  const found: Recurring[] = [];
+  for (const [key, charges] of byMerchant(transactions)) {
+    if (answers.get(key) === false || charges.length < 2) continue;
+    // Each amount on its own, as what each subscription charged.
+    const parts: Recurring[] = [];
+    for (const stream of streamsOf(charges)) {
+      const partKey = partKeyOf(key, stream);
+      if (answers.get(partKey) === false) continue;
+      const fits =
+        strictScheduleOf(stream) ??
+        (answers.get(partKey) === true && stream.length >= 2 ? looseScheduleOf(stream) : undefined);
+      if (fits) parts.push(describe(partKey, stream, fits, asOf));
+    }
+    // All its charges as one, unless they're two or more subscriptions: two monthly ones half a
+    // month apart aren't one every two weeks.
+    const schedule = parts.length < 2 ? scheduleOf(charges) : undefined;
+    const loose =
+      parts.length === 0 && answers.get(key) === true ? looseScheduleOf(charges) : undefined;
+    const whole = schedule ?? loose;
+    if (whole) found.push(describe(key, charges, whole, asOf));
+    else found.push(...parts);
+  }
+  return found.sort((a, b) => b.perYear - a.perYear);
+}
+
+/** "<merchant key>#<cents>", by the amount it was first charged. */
+const partKeyOf = (key: string, stream: readonly Charge[]) => `${key}#${String(cents(stream[0]))}`;
+
+const listed = (r: Recurring, answers: ReadonlyMap<string, boolean>) =>
+  r.clear || answers.get(r.key) === true;
 
 /**
  * Merchants that charge on a schedule: weekly, every two weeks, monthly or yearly, a few days
@@ -209,55 +291,49 @@ export function findRecurring(
   transactions: readonly Charge[],
   { today, answers }: Options,
 ): { items: Recurring[]; ask: Recurring[] } {
-  const latest = transactions.reduce((max, t) => (t.date > max ? t.date : max), '');
-  const asOf = latest < today ? latest : today;
-
-  const found: Recurring[] = [];
-  for (const [key, charges] of byMerchant(transactions)) {
-    if (answers.get(key) === false || charges.length < 2) continue;
-    const schedule = scheduleOf(charges);
-    if (schedule) {
-      found.push(describe(key, charges, schedule, asOf));
-      continue;
-    }
-    let parts = 0;
-    for (const [amount, atAmount] of byAmount(charges)) {
-      const partKey = `${key}#${String(amount)}`;
-      const fits = atAmount.length >= 3 ? scheduleOf(atAmount) : undefined;
-      if (!fits || answers.get(partKey) === false) continue;
-      found.push(describe(partKey, atAmount, fits, asOf));
-      parts += 1;
-    }
-    const loose = parts === 0 && answers.get(key) === true ? looseScheduleOf(charges) : undefined;
-    if (loose) found.push(describe(key, charges, loose, asOf));
-  }
-
-  found.sort((a, b) => b.perYear - a.perYear);
+  const found = foundIn(transactions, answers, asOfIn(transactions, today));
   return {
-    items: found.filter((r) => r.clear || answers.get(r.key) === true),
-    ask: found.filter((r) => !r.clear && !answers.has(r.key) && !r.stopped),
+    items: found.filter((r) => listed(r, answers)),
+    ask: found.filter((r) => !listed(r, answers) && !answers.has(r.key) && !r.stopped),
   };
+}
+
+/** One of several amounts at a merchant, and whether it's in Recurring. */
+export interface RecurringPart {
+  key: string;
+  /** Positive: its latest charge. */
+  amount: Minor;
+  count: number;
+  /** Its schedule, if found. */
+  every: Every | null;
+  status: 'listed' | 'asked' | 'stopped' | 'notRecurring' | 'notFound';
+  /** Make recurring would find a schedule for it. */
+  canMake: boolean;
 }
 
 /** Why a merchant is or isn't in Recurring. */
 export type Why =
   | { reason: 'listed' }
   | { reason: 'asked' }
+  | { reason: 'stopped'; last: IsoDate }
   | { reason: 'notRecurring' }
   | { reason: 'tooFew'; count: number }
   /** Days between charges, oldest first. */
   | { reason: 'uneven'; gaps: number[] }
-  /** Each amount and how many times it was charged, most first. */
-  | { reason: 'amounts'; counts: [Minor, number][] };
+  /** Each amount and how many times it was charged, most first; none charged twice. */
+  | { reason: 'amounts'; counts: [Minor, number][] }
+  /** Amounts charged more than once, most charges first; `others`: charges at other amounts. */
+  | { reason: 'parts'; parts: RecurringPart[]; others: number };
 
 /**
  * For checking on the phone why a merchant isn't listed, without sharing its charges: the
  * reason, its charges (newest first), and whether "Make recurring" would find a schedule.
+ * At a merchant with several amounts, each amount charged more than once is checked on its own.
  */
 export function explainRecurring(
   transactions: readonly Charge[],
   merchant: string,
-  options: Options,
+  { today, answers }: Options,
 ): { why: Why; charges: Charge[]; canMake: boolean } {
   const key = merchantKey(merchant);
   const charges = byMerchant(transactions).get(key) ?? [];
@@ -265,19 +341,43 @@ export function explainRecurring(
   const canMake = charges.length >= 2 && looseScheduleOf(charges) !== undefined;
   const result = (why: Why) => ({ why, charges: newestFirst, canMake });
 
-  if (options.answers.get(key) === false) return result({ reason: 'notRecurring' });
-  const { items, ask } = findRecurring(charges, options);
-  if (items.length > 0) return result({ reason: 'listed' });
-  if (ask.length > 0) return result({ reason: 'asked' });
+  if (answers.get(key) === false) return result({ reason: 'notRecurring' });
+  const found = foundIn(charges, answers, asOfIn(transactions, today));
+  const status = (r: Recurring) =>
+    r.stopped ? 'stopped' : listed(r, answers) ? 'listed' : 'asked';
+  const whole = found.find((r) => r.key === key);
+  if (whole) {
+    const s = status(whole);
+    return result(s === 'stopped' ? { reason: s, last: whole.last } : { reason: s });
+  }
   if (charges.length < 2) return result({ reason: 'tooFew', count: charges.length });
-  const amounts = byAmount(charges);
-  if (priceChange(charges.map(cents)) === 'varies' && amounts.size > 1) {
-    const counts = [...amounts]
-      .map(([amount, list]): [Minor, number] => [minor(amount), list.length])
-      .sort((a, b) => b[1] - a[1]);
+
+  const streams = streamsOf(charges);
+  if (streams.length === 1) return result({ reason: 'uneven', gaps: gapsOf(charges) });
+  const repeated = streams.filter((stream) => stream.length >= 2);
+  if (repeated.length === 0) {
+    const counts = streams
+      .map((stream): [Minor, number] => [minor(cents(stream[0])), 1])
+      .sort((a, b) => b[0] - a[0]);
     return result({ reason: 'amounts', counts });
   }
-  return result({ reason: 'uneven', gaps: gapsOf(charges) });
+  const parts = repeated
+    .map((stream): RecurringPart => {
+      const partKey = partKeyOf(key, stream);
+      const r = found.find((f) => f.key === partKey);
+      const said = answers.get(partKey) === false;
+      return {
+        key: partKey,
+        amount: minor(cents(stream.at(-1))),
+        count: stream.length,
+        every: r?.every ?? null,
+        status: said ? 'notRecurring' : r ? status(r) : 'notFound',
+        canMake: (said || !r) && looseScheduleOf(stream) !== undefined,
+      };
+    })
+    .sort((a, b) => b.count - a.count || b.amount - a.amount);
+  const others = charges.length - repeated.reduce((sum, stream) => sum + stream.length, 0);
+  return result({ reason: 'parts', parts, others });
 }
 
 /**
