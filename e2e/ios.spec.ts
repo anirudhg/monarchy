@@ -157,6 +157,19 @@ test.describe('iPhone traps', () => {
     );
   });
 
+  test('Reports opens on Your year, and its switchers fit the screen', async ({ page }) => {
+    await importAll(page);
+    await tab(page, 'Reports');
+    await expect(page.getByRole('button', { name: 'Your year' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.locator('dl[aria-label="At a glance"]')).toBeVisible();
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+    await page.getByRole('button', { name: 'Last 12 months' }).click();
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+  });
+
   test('an import keeps its place when you switch tabs', async ({ page }) => {
     await page.goto('./');
     await page.getByRole('button', { name: 'Import statements' }).click();

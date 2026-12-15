@@ -238,7 +238,9 @@ Spec: see `docs/requirements.md`.
 - [x] Trends opens a category's sub-categories with the same arrow as Spending, and follows one
       the same way as a category (user feedback, Dec 2026; decision 0018). Confirmed on a
       phone, v0.39.0.
-- [ ] Your year
+- [x] Your year (decision 0020): first in Reports and where it opens. In, Taxes, Spent and Kept
+      for a year or the last 12 months, then spent per month, compared with the year before,
+      and the months not imported yet.
 - [ ] Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
 
