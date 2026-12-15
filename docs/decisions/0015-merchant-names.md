@@ -25,7 +25,9 @@ one merchant into several for rules, AI answers and picker guesses.
   left as it is and listed in Settings to check ("Amzn Mktp" → "Amazon" would also catch
   Amazon Prime). Settings lists both until dismissed.
 - **AI answers follow the new name**, so a merchant isn't asked again.
-- **No renaming by hand yet.** Deferred by the user.
+- **No renaming by hand yet.** Deferred by the user. Lifted on 2026-12-15 (user, to tell Uber One
+  from Uber rides): a rule can rename what it matches (decision 0011 addendum).
+- **Uber One** is its own brand (2026-12-15, cleanup version 2), before Uber, like Uber Eats.
 
 ## Consequences
 

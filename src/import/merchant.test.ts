@@ -48,6 +48,8 @@ const BRAND_EXAMPLES: [string, string][] = [
   ['WHOLE FOODS MKT #123', 'Whole Foods'],
   ['COSTCO WHSE #0123 SAN FRANCISCO CA', 'Costco'],
   ['COSTCO GAS #0123', 'Costco Gas'],
+  ['UBER *ONE MEMBERSHIP', 'Uber One'],
+  ['UBER ONE HELP.UBER.COM', 'Uber One'],
   ['UBER *EATS PENDING', 'Uber Eats'],
   ['UBER EATS HELP.UBER.COM', 'Uber Eats'],
   ['UBER *TRIP', 'Uber'],

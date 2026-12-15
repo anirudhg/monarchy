@@ -27,6 +27,7 @@ export const BRANDS: readonly Brand[] = [
   { name: 'Whole Foods', pattern: /^(WHOLEFDS|WHOLE FOODS)\b/ },
   { name: 'Costco Gas', pattern: /^COSTCO GAS\b/ },
   { name: 'Costco', pattern: /^COSTCO\b/ },
+  { name: 'Uber One', pattern: /^UBER ?\*? ?ONE\b/ },
   { name: 'Uber Eats', pattern: /^UBER ?\*? ?EATS\b/ },
   { name: 'Uber', pattern: /^UBER\b/ },
   { name: 'Lyft', pattern: /^LYFT\b/ },
