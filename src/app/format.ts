@@ -39,10 +39,3 @@ export function todayIso(now: Date = new Date()): IsoDate {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
-
-const monthNameFormat = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
-
-/** "Dec" for "2026-12". */
-export function formatMonthName(month: string): string {
-  return monthNameFormat.format(new Date(`${month}-01T00:00:00Z`));
-}

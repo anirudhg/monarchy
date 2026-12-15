@@ -11,7 +11,6 @@ import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
-import { last12Months, yearSummary } from '../domain/yearSummary';
 import {
   applyFilter,
   isFiltered,
@@ -27,7 +26,7 @@ import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
-import { formatMonth, formatMonthName, formatShortMonth, todayIso } from './format';
+import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
 import { useAsync } from './useAsync';
@@ -36,7 +35,7 @@ import { useAsync } from './useAsync';
 export interface ReportView {
   report: Report;
   /** Month or year, for each report that has the choice. */
-  periods: Readonly<Record<'spending' | 'cashFlow', Period> & { year: YearPeriod }>;
+  periods: Readonly<Record<'spending' | 'cashFlow', Period>>;
   /** A day in the period shown; null for the current one. */
   anchor: IsoDate | null;
   /** Accounts and categories; the period sets the dates. */
@@ -51,16 +50,12 @@ export interface ReportView {
   trendExpanded: readonly Id[];
 }
 
-export type Report = 'year' | 'spending' | 'cashFlow' | 'trends';
-
-/** Your year: a calendar year, or the 12 months up to this one. */
-export type YearPeriod = 'year' | 'last12';
+export type Report = 'spending' | 'cashFlow' | 'trends';
 
 export const DEFAULT_REPORT: ReportView = {
-  // Your year first (decision 0020). A month's spending is what's usually checked when
-  // spending; cash flow evens out over a year.
-  report: 'year',
-  periods: { year: 'year', spending: 'month', cashFlow: 'year' },
+  report: 'spending',
+  // A month's spending is what's usually checked; cash flow evens out over a year.
+  periods: { spending: 'month', cashFlow: 'year' },
   anchor: null,
   filter: NO_FILTER,
   expanded: [],
@@ -70,7 +65,6 @@ export const DEFAULT_REPORT: ReportView = {
 };
 
 const REPORTS: readonly (readonly [Report, string])[] = [
-  ['year', 'Your year'],
   ['spending', 'Spending'],
   ['cashFlow', 'Cash flow'],
   ['trends', 'Trends'],
@@ -81,23 +75,8 @@ const PERIODS: readonly (readonly [Period, string])[] = [
   ['year', 'Year'],
 ];
 
-const YEAR_PERIODS: readonly (readonly [YearPeriod, string])[] = [
-  ['year', 'Year'],
-  ['last12', 'Last 12 months'],
-];
-
-/** "Jan–Mar", or with the year when the period can span two: "Jan–Mar 2026", "Dec 2025–Feb 2026". */
-function monthRun([first, last]: readonly [string, string], withYear: boolean): string {
-  const end = withYear ? formatShortMonth(last) : formatMonthName(last);
-  if (first === last) return end;
-  const sameYear = first.slice(0, 4) === last.slice(0, 4);
-  const start = withYear && !sameYear ? formatShortMonth(first) : formatMonthName(first);
-  return `${start}–${end}`;
-}
-
 /**
- * Reports for a month or a year. Your year: what came in, went out and was kept, at a glance
- * (decision 0020). Spending: a ranked list with a bar per category, since
+ * Reports for a month or a year. Spending: a ranked list with a bar per category, since
  * spending is usually dominated by a few categories; tap a row for its transactions, and the
  * arrow on a category opens its sub-categories in place. Cash flow: where the money came from
  * and went, as a Sankey sized for a phone (decision 0017). Trends: a year's spending month by
@@ -152,17 +131,11 @@ export function ReportsScreen({
 
   const today = todayIso();
   const anchor = view.anchor ?? today;
-  // Trends always shows a year; Your year shows one or the last 12 months.
-  const last12 = view.report === 'year' && view.periods.year === 'last12';
-  const period =
-    view.report === 'trends' || view.report === 'year' ? 'year' : view.periods[view.report];
-  const { from, to } = last12 ? last12Months(today) : periodRange(period, anchor);
+  // Trends always shows a year.
+  const period = view.report === 'trends' ? 'year' : view.periods[view.report];
+  const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
-  const periodName = last12
-    ? 'the last 12 months'
-    : period === 'month'
-      ? formatMonth(anchor.slice(0, 7))
-      : anchor.slice(0, 4);
+  const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
   const inPeriod = applyFilter(transactions, { ...NO_FILTER, from, to });
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
@@ -191,11 +164,6 @@ export function ReportsScreen({
       ? [...rows, { ...kept, amount: minor(0), share: null }]
       : rows;
   const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
-  const summary = yearSummary(
-    applyFilter(transactions, { ...view.filter, from: null, to: null }),
-    tree,
-    { from, to, today },
-  );
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -253,23 +221,7 @@ export function ReportsScreen({
           </button>
         ))}
       </div>
-      {view.report === 'year' && (
-        <div className="segmented" role="group" aria-label="Period">
-          {YEAR_PERIODS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view.periods.year === value}
-              onClick={() => {
-                change({ periods: { ...view.periods, year: value } });
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {(view.report === 'spending' || view.report === 'cashFlow') && (
+      {view.report !== 'trends' && (
         <div className="segmented" role="group" aria-label="Period">
           {PERIODS.map(([value, label]) => (
             <button
@@ -277,7 +229,7 @@ export function ReportsScreen({
               type="button"
               aria-pressed={period === value}
               onClick={() => {
-                if (view.report === 'spending' || view.report === 'cashFlow')
+                if (view.report !== 'trends')
                   change({ periods: { ...view.periods, [view.report]: value } });
               }}
             >
@@ -286,32 +238,30 @@ export function ReportsScreen({
           ))}
         </div>
       )}
-      {!last12 && (
-        <div className="period-stepper">
-          <button
-            type="button"
-            className="secondary"
-            aria-label={`Previous ${period}`}
-            onClick={() => {
-              step(-1);
-            }}
-          >
-            ‹
-          </button>
-          <h2>{periodName}</h2>
-          <button
-            type="button"
-            className="secondary"
-            aria-label={`Next ${period}`}
-            disabled={isCurrent}
-            onClick={() => {
-              step(1);
-            }}
-          >
-            ›
-          </button>
-        </div>
-      )}
+      <div className="period-stepper">
+        <button
+          type="button"
+          className="secondary"
+          aria-label={`Previous ${period}`}
+          onClick={() => {
+            step(-1);
+          }}
+        >
+          ‹
+        </button>
+        <h2>{periodName}</h2>
+        <button
+          type="button"
+          className="secondary"
+          aria-label={`Next ${period}`}
+          disabled={isCurrent}
+          onClick={() => {
+            step(1);
+          }}
+        >
+          ›
+        </button>
+      </div>
 
       <div className="report-head">
         {view.report === 'spending' ? (
@@ -390,42 +340,7 @@ export function ReportsScreen({
         </div>
       )}
 
-      {view.report === 'year' ? (
-        shown.length === 0 ? (
-          <p className="muted">Nothing came in or went out in {periodName}.</p>
-        ) : (
-          <dl className="group" aria-label="At a glance">
-            <div className="value-row">
-              <dt>Spent per month</dt>
-              <dd>
-                {summary.perMonth === null
-                  ? '–'
-                  : formatMoney(summary.perMonth, household.currency, { whole: true })}
-              </dd>
-            </div>
-            {summary.change && (
-              <div className="value-row">
-                <dt>
-                  {last12
-                    ? 'Compared with a year ago'
-                    : `Compared with ${String(Number(anchor.slice(0, 4)) - 1)}`}
-                </dt>
-                <dd>
-                  {summary.change.direction === 'same'
-                    ? 'About the same'
-                    : `${String(summary.change.percent)}% ${summary.change.direction}`}
-                </dd>
-              </div>
-            )}
-            {summary.missing.length > 0 && (
-              <div className="value-row">
-                <dt>Not imported yet</dt>
-                <dd>{summary.missing.map((run) => monthRun(run, last12)).join(', ')}</dd>
-              </div>
-            )}
-          </dl>
-        )
-      ) : view.report === 'trends' ? (
+      {view.report === 'trends' ? (
         breakdown.rows.length === 0 ? (
           <p className="muted">Nothing spent in {periodName}.</p>
         ) : (

@@ -57,10 +57,8 @@ describe('category breakdown', () => {
     await user.click(await screen.findByRole('button', { name: 'Import 11 transactions' }));
     await screen.findByText('Added 11 transactions.');
 
-    // Spending starts on this month; there's no next month yet. (AI is off, so the bank filed
-    // the Chase rows.)
+    // This month to start; there's no next month yet. (AI is off, so the bank filed the Chase rows.)
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await user.click(await screen.findByRole('button', { name: 'Spending' }));
     expect(await screen.findByRole('heading', { name: 'December 2026' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
     expect(screen.getByText('$310.70')).toBeVisible();
@@ -206,8 +204,10 @@ describe('cash flow', () => {
     // November: the paycheck, what was spent, and what was left.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     // Spending starts on the month and cash flow on the year, each keeping its own choice.
-    await user.click(await screen.findByRole('button', { name: 'Spending' }));
-    expect(screen.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Month' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await user.click(screen.getByRole('button', { name: 'Cash flow' }));
     expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true');
@@ -444,58 +444,5 @@ describe('trends', () => {
     expect(rows('Follow').at(-1)).toEqual(['Travel & Lifestyle', '$0.00']);
     await user.click(screen.getByRole('button', { name: 'Previous year' }));
     expect(screen.getByText('Nothing spent in 2025.')).toBeVisible();
-  });
-});
-
-// Scrambled checking rows: November a year ago, then November and December this year.
-const twoYears = [
-  'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #',
-  'DEBIT,12/05/2026,"CORNER CAFE",-50.00,DEBIT_CARD,830.00,,',
-  'DEBIT,11/15/2026,"CORNER CAFE",-120.00,DEBIT_CARD,880.00,,',
-  'DEBIT,11/15/2025,"CORNER CAFE",-100.00,DEBIT_CARD,1000.00,,',
-].join('\n');
-
-describe('your year', () => {
-  it('opens Reports with the year at a glance, against the year before', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
-    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
-      new File([twoYears], 'Chase0001_Activity20251101_20261231_20261209.CSV'),
-    ]);
-    await user.click(await screen.findByRole('button', { name: 'Import 3 transactions' }));
-    await screen.findByText('Added 3 transactions.');
-
-    await user.click(screen.getByRole('button', { name: 'Reports' }));
-    expect(await screen.findByRole('button', { name: 'Your year' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
-    expect(document.querySelector('.flow-stats')).toHaveTextContent('In$0Spent$170Kept–');
-    const glance = () =>
-      [...document.querySelectorAll('dl[aria-label="At a glance"] > div')].map(
-        (row) => row.textContent,
-      );
-    // December isn't over, so a month's spending is November's.
-    expect(glance()).toEqual([
-      'Spent per month$120',
-      'Compared with 202520% more',
-      'Not imported yetJan–Oct',
-    ]);
-
-    // The 12 months up to this one, with no ‹ ›.
-    await user.click(screen.getByRole('button', { name: 'Last 12 months' }));
-    expect(screen.queryByRole('button', { name: 'Previous year' })).toBeNull();
-    expect(glance()).toEqual([
-      'Spent per month$120',
-      'Compared with a year ago20% more',
-      'Not imported yetJan–Oct 2026',
-    ]);
-
-    // The year before has nothing to compare with.
-    await user.click(screen.getByRole('button', { name: 'Year' }));
-    await user.click(screen.getByRole('button', { name: 'Previous year' }));
-    expect(glance()).toEqual(['Spent per month$100', 'Not imported yetJan–Oct, Dec']);
   });
 });

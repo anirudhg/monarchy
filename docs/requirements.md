@@ -69,7 +69,7 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 - R6. Every report is interactive: time range, include/exclude categories, accounts, months and
   one-offs, and drill down to transactions. Filters carry across reports.
 - R7. One-off purchases can be tagged and excluded from trends.
-- MVP reports: **Your year**, **Inflow and outflow** (flow diagram), **Category breakdown**,
+- MVP reports: ~~Your year~~ (dropped by the user, Dec 2026; decision 0020), **Inflow and outflow** (flow diagram), **Category breakdown**,
   **Recurring and subscriptions**, **Trends** (smoothed line plus a "your normal" band).
 - MVP gentle flags (calm notes on open, each toggleable in Settings): double charges, free trials
   turned paid, upcoming annual charges, category drift, untagged large one-offs.

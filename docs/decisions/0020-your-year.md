@@ -1,7 +1,9 @@
 # 0020. Your year: the year at a glance, first in Reports
 
-**Status:** Accepted (2026-12-15), approved by the user in chat. Changes the report Reports
-opens on, from decision 0016.
+**Status:** Withdrawn (2026-12-15). Shipped in v0.40.0 and removed in v0.42.0: on using it, the
+user found it of little value as a page. Reports opens on Spending again (decision 0016).
+
+Was: accepted (2026-12-15), approved by the user in chat, changing the report Reports opens on.
 
 ## Context
 

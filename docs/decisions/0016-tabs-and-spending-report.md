@@ -53,8 +53,8 @@ The first report is spending by category. It has to decide what counts as spendi
   screen underneath, so going back shows them (Baymard: back returns to the list as it was
   left).
 
-**Update (2026-12-15):** Reports now opens on Your year, not on this month's Spending
-(decision 0020). Spending still starts on Month.
+**Update (2026-12-15):** for one release Reports opened on Your year (decision 0020); the user
+then had it removed, and Reports opens on this month's Spending again.
 
 **Updates (2026-12-12, user feedback):** at first, tapping a category opened a separate view of
 its sub-categories. Rows now open their transactions, and sub-categories open in place. At
