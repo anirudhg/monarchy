@@ -242,7 +242,9 @@ Spec: see `docs/requirements.md`.
       little value as a page). Reports opens on Spending again.
 - [x] Cash flow: after Split, the boxes it split into stay highlighted and the rest darkens
       (user feedback, Dec 2026; decision 0017).
-- [ ] Recurring and subscriptions
+- [x] Recurring and subscriptions (decision 0021): a fourth report. Subscriptions and bills found
+      from your transactions (weekly to yearly), unclear ones asked once, Next 30 days, yearly
+      cost, price changes, and ones that stopped. Your answers kept per merchant (schema v11).
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

@@ -121,6 +121,7 @@ export const HELPER_TEXT: ReadonlyMap<
   ['Nothing here yet. Import statements to see where your money goes.', 'empty'],
   ['Nothing spent in {…}.', 'empty'],
   ['Nothing came in or went out in {…}.', 'empty'],
+  ['Nothing recurring yet.', 'empty'],
   ['No rules yet. Categorize a transaction to make one from it.', 'empty'],
   ['Nothing here yet. Imported transactions will show up here.', 'empty'],
   ['No transactions match.', 'empty'],

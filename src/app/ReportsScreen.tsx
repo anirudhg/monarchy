@@ -10,6 +10,7 @@ import {
 import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
+import { billSubcategories, findRecurring } from '../domain/recurring';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
@@ -20,12 +21,14 @@ import {
 } from '../domain/transactionFilter';
 import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
+import { listRecurringAnswers } from '../storage/recurring';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
+import { RecurringReport } from './RecurringReport';
 import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
@@ -50,7 +53,7 @@ export interface ReportView {
   trendExpanded: readonly Id[];
 }
 
-export type Report = 'spending' | 'cashFlow' | 'trends';
+export type Report = 'spending' | 'cashFlow' | 'trends' | 'recurring';
 
 export const DEFAULT_REPORT: ReportView = {
   report: 'spending',
@@ -68,6 +71,7 @@ const REPORTS: readonly (readonly [Report, string])[] = [
   ['spending', 'Spending'],
   ['cashFlow', 'Cash flow'],
   ['trends', 'Trends'],
+  ['recurring', 'Recurring'],
 ];
 
 const PERIODS: readonly (readonly [Period, string])[] = [
@@ -106,20 +110,21 @@ export function ReportsScreen({
   const [listed, setListed] = useState<string | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules] = await Promise.all([
+      const [transactions, accounts, tree, rules, answers] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
+        listRecurringAnswers(db, household.id),
       ]);
-      return { transactions, accounts, tree, rules };
+      return { transactions, accounts, tree, rules, answers };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
   );
 
   if (data.status !== 'ready') return null;
-  const { transactions, accounts, tree, rules } = data.value;
+  const { transactions, accounts, tree, rules, answers } = data.value;
   if (transactions.length === 0) {
     return (
       <section>
@@ -131,8 +136,10 @@ export function ReportsScreen({
 
   const today = todayIso();
   const anchor = view.anchor ?? today;
-  // Trends always shows a year.
-  const period = view.report === 'trends' ? 'year' : view.periods[view.report];
+  // Trends always shows a year; Recurring has no period.
+  const report = view.report;
+  const timed = report === 'spending' || report === 'cashFlow';
+  const period = timed ? view.periods[report] : 'year';
   const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
   const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
@@ -164,6 +171,12 @@ export function ReportsScreen({
       ? [...rows, { ...kept, amount: minor(0), share: null }]
       : rows;
   const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
+  const everything = applyFilter(transactions, { ...view.filter, from: null, to: null });
+  const recurring =
+    view.report === 'recurring'
+      ? findRecurring(everything, { today, answers, bills: billSubcategories(tree) })
+      : null;
+  const going = recurring?.items.filter((i) => !i.stopped) ?? [];
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -221,7 +234,7 @@ export function ReportsScreen({
           </button>
         ))}
       </div>
-      {view.report !== 'trends' && (
+      {timed && (
         <div className="segmented" role="group" aria-label="Period">
           {PERIODS.map(([value, label]) => (
             <button
@@ -229,7 +242,7 @@ export function ReportsScreen({
               type="button"
               aria-pressed={period === value}
               onClick={() => {
-                if (view.report !== 'trends')
+                if (view.report === 'spending' || view.report === 'cashFlow')
                   change({ periods: { ...view.periods, [view.report]: value } });
               }}
             >
@@ -238,33 +251,58 @@ export function ReportsScreen({
           ))}
         </div>
       )}
-      <div className="period-stepper">
-        <button
-          type="button"
-          className="secondary"
-          aria-label={`Previous ${period}`}
-          onClick={() => {
-            step(-1);
-          }}
-        >
-          ‹
-        </button>
-        <h2>{periodName}</h2>
-        <button
-          type="button"
-          className="secondary"
-          aria-label={`Next ${period}`}
-          disabled={isCurrent}
-          onClick={() => {
-            step(1);
-          }}
-        >
-          ›
-        </button>
-      </div>
+      {view.report !== 'recurring' && (
+        <div className="period-stepper">
+          <button
+            type="button"
+            className="secondary"
+            aria-label={`Previous ${period}`}
+            onClick={() => {
+              step(-1);
+            }}
+          >
+            ‹
+          </button>
+          <h2>{periodName}</h2>
+          <button
+            type="button"
+            className="secondary"
+            aria-label={`Next ${period}`}
+            disabled={isCurrent}
+            onClick={() => {
+              step(1);
+            }}
+          >
+            ›
+          </button>
+        </div>
+      )}
 
       <div className="report-head">
-        {view.report === 'spending' ? (
+        {view.report === 'recurring' ? (
+          <dl className="flow-stats">
+            <div>
+              <dt>Per month</dt>
+              <dd>
+                {formatMoney(
+                  minor(going.reduce((sum, i) => sum + i.perMonth, 0)),
+                  household.currency,
+                  { whole: true },
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Per year</dt>
+              <dd>
+                {formatMoney(
+                  minor(going.reduce((sum, i) => sum + i.perYear, 0)),
+                  household.currency,
+                  { whole: true },
+                )}
+              </dd>
+            </div>
+          </dl>
+        ) : view.report === 'spending' ? (
           <p className="report-total">
             <span className="muted small">Spent</span>
             <strong>{formatMoney(breakdown.total, household.currency)}</strong>
@@ -340,7 +378,21 @@ export function ReportsScreen({
         </div>
       )}
 
-      {view.report === 'trends' ? (
+      {recurring ? (
+        <RecurringReport
+          db={db}
+          household={household}
+          tree={tree}
+          rules={rules}
+          transactions={everything}
+          items={recurring.items}
+          ask={recurring.ask}
+          today={today}
+          accountName={accountName}
+          subcategoryName={subcategoryName}
+          onEdited={onEdited}
+        />
+      ) : view.report === 'trends' ? (
         breakdown.rows.length === 0 ? (
           <p className="muted">Nothing spent in {periodName}.</p>
         ) : (
@@ -563,7 +615,7 @@ export function ReportsScreen({
         <FilterSheet
           tree={tree}
           accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
-          transactions={inPeriod}
+          transactions={view.report === 'recurring' ? transactions : inPeriod}
           filter={view.filter}
           today={today}
           showDates={false}

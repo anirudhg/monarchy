@@ -39,3 +39,26 @@ export function todayIso(now: Date = new Date()): IsoDate {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const monthNameFormat = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' });
+
+/** "Dec 3" for "2026-12-03". */
+export function formatDay(date: IsoDate): string {
+  return dayFormat.format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "Dec" for "2026-12". */
+export function formatMonthName(month: string): string {
+  return monthNameFormat.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+/** "Monday" for a date that was one. */
+export function formatWeekday(date: IsoDate): string {
+  return weekdayFormat.format(new Date(`${date}T00:00:00Z`));
+}

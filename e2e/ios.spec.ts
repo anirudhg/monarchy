@@ -157,6 +157,17 @@ test.describe('iPhone traps', () => {
     );
   });
 
+  test('Recurring fits the screen, with four reports to switch between', async ({ page }) => {
+    await importAll(page);
+    await tab(page, 'Reports');
+    await page.getByRole('button', { name: 'Recurring' }).click();
+    await expect(page.getByRole('button', { name: 'Recurring' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+  });
+
   test('an import keeps its place when you switch tabs', async ({ page }) => {
     await page.goto('./');
     await page.getByRole('button', { name: 'Import statements' }).click();
