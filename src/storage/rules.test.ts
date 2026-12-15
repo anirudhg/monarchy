@@ -159,6 +159,41 @@ describe('saveRule', () => {
   });
 });
 
+describe('rules that rename', () => {
+  it('renames every transaction it matches, and puts the name back when it changes or goes', async () => {
+    const { db, household, deps, sub } = await setup();
+    const uber = (id: string, cents: number) => ({
+      ...transaction(id, household.id, 'Uber'),
+      description: 'UBER *TRIP HELP.UBER.COM',
+      amount: minor(-cents),
+      categorySource: 'user' as const, // filed by hand: renamed all the same
+    });
+    await db.add('transactions', uber('t1', 999));
+    await db.add('transactions', uber('t2', 2340));
+    const names = async () =>
+      (await Promise.all(['t1', 't2'].map((id) => db.get('transactions', id)))).map(
+        (t) => t?.merchant,
+      );
+    const noRename = input('uber', sub('entertainment-recreation'), {
+      minAmount: minor(999),
+      maxAmount: minor(999),
+    });
+    const one = { ...noRename, rename: '  Uber   One ' };
+
+    const rule = await saveRule(db, household.id, one, [], deps);
+    expect(rule.rename).toBe('Uber One');
+    expect(await names()).toEqual(['Uber One', 'Uber']);
+
+    await saveRule(db, household.id, { ...noRename, id: rule.id }, [], deps);
+    expect(await names()).toEqual(['Uber', 'Uber']);
+    expect((await listRules(db, household.id))[0]).not.toHaveProperty('rename');
+
+    await saveRule(db, household.id, { ...one, id: rule.id }, [], deps);
+    await deleteRule(db, household.id, rule.id);
+    expect(await names()).toEqual(['Uber', 'Uber']);
+  });
+});
+
 describe('deleteRule', () => {
   it('deletes the rule and leaves its transactions where they are', async () => {
     const { db, household, deps, sub } = await setup();

@@ -1,7 +1,7 @@
 import type { Id, Import, IsoDate, Rule, StatementSource, Transaction } from '../domain/model';
 import { subcategoryForBank } from '../domain/bankCategories';
 import type { CategoryTree } from '../domain/categories';
-import { newestMatch } from '../domain/rules';
+import { newestMatch, renameFor } from '../domain/rules';
 import type { CurrencyCode } from '../domain/money';
 import { daysBetween } from '../import/dates';
 import { NEAR_MATCH_DAYS, type ExistingTransaction, type PlannedRow } from '../import/plan';
@@ -117,7 +117,7 @@ export async function commitImport(
       amount: row.amount,
       currency: commit.currency,
       description: row.description,
-      merchant: row.merchant,
+      merchant: renameFor(commit.rules, row) ?? row.merchant,
       bankCategory: row.bankCategory,
       subcategoryId: rule?.subcategoryId ?? fromBank,
       categorySource: rule ? 'rule' : fromBank !== null ? 'bank' : null,

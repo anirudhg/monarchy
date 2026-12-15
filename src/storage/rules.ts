@@ -1,5 +1,6 @@
 import type { Id, Rule, RuleCriteria } from '../domain/model';
-import { checkCriteria, type CategoryChange } from '../domain/rules';
+import { checkCriteria, renameFor, type CategoryChange } from '../domain/rules';
+import { normalizeMerchant } from '../import/merchant';
 import { abortQuietly } from './abort';
 import { defaultDeps, type Deps } from './households';
 import type { MonarchyDb } from './schema';
@@ -11,12 +12,32 @@ export class RuleChangeError extends Error {
 
 export interface RuleInput extends RuleCriteria {
   subcategoryId: Id;
+  /** A merchant name to give what it matches. Empty or absent: none. */
+  rename?: string;
 }
 
 function begin(db: MonarchyDb) {
   return db.transaction(['rules', 'categories', 'subcategories', 'transactions'], 'readwrite');
 }
 type Tx = ReturnType<typeof begin>;
+
+/**
+ * Gives every transaction the name its rules say, or its cleaned-up name: after a rule that
+ * renames is saved, changed or deleted.
+ */
+async function applyRenames(
+  tx: { objectStore: Tx['objectStore'] },
+  householdId: Id,
+): Promise<void> {
+  const rules = await tx.objectStore('rules').index('householdId').getAll(householdId);
+  const transactions = tx.objectStore('transactions');
+  const range = IDBKeyRange.bound([householdId, ''], [householdId, '\uffff']);
+  for (const t of await transactions.index('householdId_date').getAll(range)) {
+    const cleaned = normalizeMerchant(t.description);
+    const merchant = renameFor(rules, { ...t, merchant: cleaned }) ?? cleaned;
+    if (merchant !== t.merchant) await transactions.put({ ...t, merchant });
+  }
+}
 
 /** A household's rules, newest first (the order in which they win). */
 export async function listRules(db: MonarchyDb, householdId: Id): Promise<Rule[]> {
@@ -57,6 +78,7 @@ export async function saveRule(
 ): Promise<Rule> {
   const problem = checkCriteria(input);
   if (problem) throw new RuleChangeError(problem);
+  const rename = input.rename?.trim().replace(/\s+/g, ' ') ?? '';
 
   const tx = begin(db);
   try {
@@ -68,6 +90,7 @@ export async function saveRule(
     }
     await checkSubcategory(tx, householdId, input.subcategoryId, { allowArchived: false });
 
+    const before = input.id === undefined ? undefined : await tx.objectStore('rules').get(input.id);
     const rule: Rule = {
       id: input.id ?? deps.ids.newId(),
       householdId,
@@ -80,6 +103,7 @@ export async function saveRule(
       toDate: input.toDate,
       ...(input.direction && { direction: input.direction }),
       subcategoryId: input.subcategoryId,
+      ...(rename && { rename }),
       savedAt: deps.clock.now().toISOString(),
     };
     await tx.objectStore('rules').put(rule);
@@ -100,6 +124,9 @@ export async function saveRule(
         categorySource: change.source,
       });
     }
+    if (rule.rename !== undefined || before?.rename !== undefined) {
+      await applyRenames(tx, householdId);
+    }
     await tx.done;
     return rule;
   } catch (error) {
@@ -108,10 +135,17 @@ export async function saveRule(
   }
 }
 
-/** Delete a rule. Transactions it filed keep their category. */
+/**
+ * Delete a rule. Transactions it filed keep their category; ones it renamed get their
+ * cleaned-up name back, or another rule's.
+ */
 export async function deleteRule(db: MonarchyDb, householdId: Id, id: Id): Promise<void> {
-  const tx = db.transaction('rules', 'readwrite');
-  const rule = await tx.store.get(id);
-  if (rule?.householdId === householdId) await tx.store.delete(id);
+  const tx = db.transaction(['rules', 'transactions'], 'readwrite');
+  const rules = tx.objectStore('rules');
+  const rule = await rules.get(id);
+  if (rule?.householdId === householdId) {
+    await rules.delete(id);
+    if (rule.rename !== undefined) await applyRenames(tx, householdId);
+  }
   await tx.done;
 }

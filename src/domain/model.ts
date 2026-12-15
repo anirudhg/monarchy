@@ -129,6 +129,11 @@ export interface Rule extends RuleCriteria {
   id: Id;
   householdId: Id;
   subcategoryId: Id;
+  /**
+   * The merchant name to give what it matches ("Uber One" for Uber at $9.99), whoever filed
+   * it. Absent: names stay as cleaned up.
+   */
+  rename?: string;
   /** When it was created or last edited. When two rules match, the newest wins. */
   savedAt: IsoDateTime;
 }

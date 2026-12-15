@@ -14,6 +14,7 @@ import {
   suggestRule,
   summarizeNewRule,
   type RuleTarget,
+  renameFor,
 } from './rules';
 
 function criteria(text: string, extra: Partial<RuleCriteria> = {}): RuleCriteria {
@@ -125,6 +126,25 @@ describe('checkCriteria', () => {
     expect(checkCriteria(criteria('a', { fromDate: '2026-12-02', toDate: '2026-12-01' }))).toMatch(
       /date/i,
     );
+  });
+});
+
+describe('renameFor', () => {
+  it('names a transaction as the newest matching rule that renames says', () => {
+    const one = rule('r1', 'uber', 'subscriptions', {
+      minAmount: minor(999),
+      maxAmount: minor(999),
+      rename: 'Uber One',
+      savedAt: '2026-12-01T00:00:00Z',
+    });
+    // A newer rule that only files doesn't stop the rename.
+    const rides = rule('r2', 'uber', 'taxi', { savedAt: '2026-12-05T00:00:00Z' });
+    const membership = txn('t1', 'Uber', null, null, { amount: minor(-999) });
+    expect(renameFor([rides, one], membership)).toBe('Uber One');
+    expect(renameFor([rides, one], txn('t2', 'Uber'))).toBeNull();
+    // It keeps matching what it renamed.
+    expect(matches(one, { ...membership, merchant: 'Uber One' })).toBe(true);
+    expect(newestMatch([one], { ...membership, merchant: 'Uber One' })?.id).toBe('r1');
   });
 });
 

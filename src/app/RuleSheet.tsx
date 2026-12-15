@@ -120,6 +120,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   const [fromDate, setFromDate] = useState(initial.fromDate ?? '');
   const [toDate, setToDate] = useState(initial.toDate ?? '');
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(initial.subcategoryId);
+  const [rename, setRename] = useState(task.kind === 'edit' ? (task.rule.rename ?? '') : '');
   const hasDates = initial.fromDate !== null || initial.toDate !== null;
 
   const [step, setStep] = useState<Step>({ kind: 'form' });
@@ -202,6 +203,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
         id: task.kind === 'edit' ? task.rule.id : 'new-rule',
         householdId: household.id,
         subcategoryId,
+        ...(rename.trim() && { rename: rename.trim() }),
         savedAt: new Date().toISOString(),
       };
       const others = rules.filter((r) => r.id !== rule.id);
@@ -234,6 +236,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
         toDate: rule.toDate,
         ...(rule.direction && { direction: rule.direction }),
         subcategoryId: rule.subcategoryId,
+        ...(rule.rename !== undefined && { rename: rule.rename }),
       };
       await saveRule(
         db,
@@ -534,6 +537,16 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           value={subcategoryId}
           onChange={setSubcategoryId}
         />
+        <label className="field">
+          <span className="muted small">Rename to</span>
+          <input
+            value={rename}
+            autoComplete="off"
+            onChange={(e) => {
+              setRename(e.target.value);
+            }}
+          />
+        </label>
         {errorLine}
         <button type="submit" disabled={busy}>
           Next

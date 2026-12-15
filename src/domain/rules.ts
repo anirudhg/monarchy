@@ -53,18 +53,22 @@ export function checkCriteria(c: RuleCriteria): string | null {
   return null;
 }
 
+/** A rule that renames keeps matching the transactions it renamed. */
 export function matches(
-  c: RuleCriteria,
+  c: RuleCriteria & Pick<Rule, 'rename'>,
   t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
 ): boolean {
   const haystack = normalize(c.field === 'merchant' ? t.merchant : t.description);
   const needle = normalize(c.text);
+  const renamed =
+    c.field === 'merchant' && c.rename !== undefined && normalize(c.rename) === haystack;
   const textOk =
-    c.match === 'contains'
+    renamed ||
+    (c.match === 'contains'
       ? haystack.includes(needle)
       : c.match === 'startsWith'
         ? haystack.startsWith(needle)
-        : haystack.endsWith(needle);
+        : haystack.endsWith(needle));
   if (!textOk) return false;
   if (c.direction === 'in' && t.amount <= 0) return false;
   if (c.direction === 'out' && t.amount >= 0) return false;
@@ -128,6 +132,22 @@ export function newestMatch(
   let best: Rule | undefined;
   for (const r of rules) if (matches(r, t) && (!best || isNewer(r, best))) best = r;
   return best;
+}
+
+/**
+ * The merchant name a rule gives this transaction: the newest matching rule that renames,
+ * whichever rule files it. Null: keep the cleaned-up name.
+ */
+export function renameFor(
+  rules: readonly Rule[],
+  t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
+): string | null {
+  return (
+    newestMatch(
+      rules.filter((r) => r.rename !== undefined),
+      t,
+    )?.rename ?? null
+  );
 }
 
 function clashes(rule: Rule, others: readonly Rule[], candidates: readonly RuleTarget[]): Clash[] {

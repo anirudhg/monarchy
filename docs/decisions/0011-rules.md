@@ -53,3 +53,13 @@ simple.
 - The choices on save and edit add UI; an on-device usage log counts which ones are used, and the
   backlog has an item to drop "all but hand-filed" if it's rarely picked, and to revisit "newest
   wins" after real use.
+
+## Addendum (2026-12-15): rules can rename
+
+A rule can also give what it matches a merchant name (**Rename to**, optional), so one
+merchant's charges can be told apart: Uber at $9.99 becomes Uber One, and Recurring finds it on
+its own. The name goes on every transaction the rule matches, whoever filed it, at import, when
+the rule is saved, and after merchant names are cleaned up again. Editing the name away or
+deleting the rule puts back the cleaned-up name (or another renaming rule's). When two rules
+rename the same transaction, the newest wins; a rule that only files doesn't stop another from
+renaming. A renaming rule keeps matching what it renamed. Rules list shows "· named …".

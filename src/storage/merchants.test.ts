@@ -154,6 +154,27 @@ describe('cleanUpMerchants', () => {
     });
   });
 
+  it('keeps names your rules gave', async () => {
+    const { db, household, add } = await setup();
+    await add('t1', 'UBER *TRIP HELP.UBER.COM', 'Uber Pool');
+    await db.put('rules', {
+      id: 'r1',
+      householdId: household.id,
+      field: 'merchant',
+      match: 'contains',
+      text: 'uber',
+      minAmount: minor(2500),
+      maxAmount: minor(2500),
+      fromDate: null,
+      toDate: null,
+      subcategoryId: 'sub-1',
+      rename: 'Commute',
+      savedAt: '2026-12-01T00:00:00Z',
+    });
+    await cleanUpMerchants(db, household.id);
+    expect((await listTransactions(db, household.id))[0]?.merchant).toBe('Commute');
+  });
+
   it('doesn’t list a rule you deleted since', async () => {
     const { db, household, add, addRule } = await setup();
     await add('t1', 'AMZN Mktp US*AB1CD2EF3', 'Amzn Mktp US');

@@ -173,6 +173,33 @@ describe('rules', () => {
     expect(within(sheet()).getByRole('alert')).toHaveTextContent('Less than 0 matches nothing');
   });
 
+  it('renames what a rule matches', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([chaseCardCsv], 'Chase1234_Activity20261101_20261231_20261209.CSV'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Import 6 transactions' }));
+    await screen.findByText('Added 6 transactions.');
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+
+    await fileFirst(user, /^Netflix/, 'Entertainment & Recreation');
+    await user.click(within(sheet()).getByRole('button', { name: 'Make a rule' }));
+    await user.type(within(sheet()).getByLabelText('Rename to'), 'Movie night');
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await user.click(await within(sheet()).findByRole('button', { name: 'Save rule' }));
+    expect(await screen.findByRole('button', { name: /^Movie night/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Netflix/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    const row = await screen.findByRole('button', { name: /netflix/i });
+    expect(row).toHaveTextContent('→ Entertainment & Recreation · named Movie night');
+    await user.click(row);
+    expect(within(sheet()).getByLabelText('Rename to')).toHaveValue('Movie night');
+  });
+
   it('matches money in, money out, or either', async () => {
     const user = userEvent.setup();
     render(<App />);

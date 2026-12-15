@@ -1,6 +1,6 @@
 import { merchantKey } from '../ai/categorize';
 import type { Id, Transaction } from '../domain/model';
-import { rulesForNewNames } from '../domain/rules';
+import { renameFor, rulesForNewNames } from '../domain/rules';
 import { MERCHANT_CLEANUP_VERSION, normalizeMerchant } from '../import/merchant';
 import { abortQuietly } from './abort';
 import type { MonarchyDb } from './schema';
@@ -26,6 +26,8 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
       return;
     }
 
+    const rulesStore = tx.objectStore('rules');
+    const rules = await rulesStore.index('householdId').getAll(householdId);
     const store = tx.objectStore('transactions');
     const answers = tx.objectStore('aiAnswers');
     const recurring = tx.objectStore('recurringAnswers');
@@ -35,7 +37,9 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
     const renamed = new Map<string, string>();
     const after: Transaction[] = [];
     for (const t of before) {
-      const merchant = normalizeMerchant(t.description);
+      // Cleaned up, then renamed if a rule says so.
+      const cleaned = normalizeMerchant(t.description);
+      const merchant = renameFor(rules, { ...t, merchant: cleaned }) ?? cleaned;
       after.push({ ...t, merchant });
       if (merchant === t.merchant) continue;
       await store.put({ ...t, merchant });
@@ -59,8 +63,6 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
       }
     }
 
-    const rulesStore = tx.objectStore('rules');
-    const rules = await rulesStore.index('householdId').getAll(householdId);
     const { updated, check } = rulesForNewNames(rules, before, after);
     for (const rule of updated) await rulesStore.put(rule);
 

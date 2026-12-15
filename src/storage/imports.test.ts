@@ -191,6 +191,38 @@ describe('commitImport', () => {
     expect(coffee).toMatchObject({ subcategoryId: null, categorySource: null });
   });
 
+  it('names new transactions as a rule that renames says', async () => {
+    const { db, household, account, deps } = await setup();
+    const rows = keyRows([row('2026-11-03', -625, 'SQ *BLUE BOTTLE COFFEE')]);
+    await commitImport(
+      db,
+      {
+        ...commitFor({ householdId: household.id, accountId: account.id }, rows),
+        rules: [
+          {
+            id: 'r1',
+            householdId: household.id,
+            field: 'description',
+            match: 'contains',
+            text: 'blue bottle',
+            minAmount: null,
+            maxAmount: null,
+            fromDate: null,
+            toDate: null,
+            subcategoryId: 'sub-coffee',
+            rename: 'Morning coffee',
+            savedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+      },
+      deps,
+    );
+    expect((await listTransactions(db, household.id))[0]).toMatchObject({
+      merchant: 'Morning coffee',
+      subcategoryId: 'sub-coffee',
+    });
+  });
+
   it('with AI off, files the rest by the bank’s category, after rules', async () => {
     const { db, household, account, deps } = await setup();
     const groceries = (await listCategoryTree(db, household.id))

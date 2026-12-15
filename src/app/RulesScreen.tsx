@@ -65,6 +65,7 @@ export function RulesScreen({ db, household }: { db: MonarchyDb; household: Hous
                     <span className="rule-match">{describeCriteria(rule, household.currency)}</span>
                     <span className="muted small">
                       → {subName.get(rule.subcategoryId) ?? 'a deleted category'}
+                      {rule.rename !== undefined && ` · named ${rule.rename}`}
                     </span>
                   </button>
                 </li>
