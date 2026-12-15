@@ -43,10 +43,7 @@ export class AiError extends Error {
   override name = 'AiError';
 }
 
-/** The same merchant however the bank spaced or capitalized it. */
-export function merchantKey(merchant: string): string {
-  return merchant.trim().replace(/\s+/g, ' ').toLowerCase();
-}
+export { merchantKey } from '../domain/merchantKey';
 
 /** Short codes AI answers with: built-in keys, or custom-N for the user's own. */
 function codesFor(options: readonly SubcategoryOption[]): Map<string, SubcategoryOption> {
