@@ -12,7 +12,7 @@ import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
 
 /**
- * Settings, as grouped rows like iOS Settings (docs/design-guide.md): Categories and rules;
+ * Settings, as grouped rows like iOS Settings (docs/design-guide.md): Categories and Rules;
  * AI, with the Claude key (added on the "Set up AI" page, then only ever shown by its last 4
  * characters, decision 0008) and the switch that categorizes new imports; and Usage.
  */
@@ -21,6 +21,7 @@ export function SettingsScreen({
   household,
   dataVersion,
   onCategories,
+  onRules,
   onSetUpAi,
   onStartAi,
   onUsage,
@@ -29,8 +30,10 @@ export function SettingsScreen({
   household: Household;
   /** Bumped when data changes elsewhere, e.g. a key saved on "Set up AI". */
   dataVersion: number;
-  /** Opens Categories (with Rules) as its own page. */
+  /** Opens Categories as its own page. */
   onCategories: () => void;
+  /** Opens Rules as its own page. */
+  onRules: () => void;
   onSetUpAi: () => void;
   onStartAi: () => void;
   /** Opens Usage as its own page. */
@@ -97,7 +100,10 @@ export function SettingsScreen({
       )}
       <div className="group">
         <button type="button" className="nav-row" onClick={onCategories}>
-          Categories and rules
+          Categories
+        </button>
+        <button type="button" className="nav-row" onClick={onRules}>
+          Rules
         </button>
       </div>
       {data.status === 'ready' && (
@@ -119,10 +125,7 @@ export function SettingsScreen({
               )}
               {cleanup.check.length > 0 && (
                 <>
-                  <p>
-                    These rules match fewer transactions now. Check them in Categories and rules,
-                    under Rules:
-                  </p>
+                  <p>These rules match fewer transactions now. Check them in Rules:</p>
                   <ul>
                     {cleanup.check.map((rule) => (
                       <li key={rule.id}>{describeCriteria(rule, household.currency)}</li>

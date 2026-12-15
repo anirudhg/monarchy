@@ -4,7 +4,7 @@ test.describe('managing categories', () => {
   test('creates and renames categories, and keeps changes across reloads', async ({ page }) => {
     await page.goto('./');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Categories and rules' }).click();
+    await page.getByRole('button', { name: 'Categories' }).click();
 
     await page.getByRole('button', { name: '+ Category' }).click();
     const sheet = page.getByRole('dialog');
@@ -29,7 +29,7 @@ test.describe('managing categories', () => {
 
     await page.reload();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Categories and rules' }).click();
+    await page.getByRole('button', { name: 'Categories' }).click();
     await expect(page.getByText('Date nights', { exact: true })).toBeVisible();
     await page.getByText('Food & Dining', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'Coffee & Tea' })).toBeVisible();

@@ -19,7 +19,7 @@ text was written, not whether it should be there (user feedback, Dec 2026).
   styles.css styles that isn't a listed part.
 - A muted sentence is allowed only for an error or warning, an empty state, privacy, a how-to
   step or a result, and only from `HELPER_TEXT` in `build/copy.ts`, each with its reason.
-- Settings is grouped rows: Categories and rules; AI, with the key row (Remove) and the switch,
+- Settings is grouped rows: Categories and Rules (two rows since 2026-12-15, decision 0016); AI, with the key row (Remove) and the switch,
   or a Set up AI row; and Usage, a page with AI picks you changed by month and the usage counts
   in 2 groups (Rules, Picking a category).
 - A segmented control switches views only. Choosing a value in a form is a field: the rule

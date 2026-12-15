@@ -245,6 +245,8 @@ Spec: see `docs/requirements.md`.
 - [x] Recurring and subscriptions (decision 0021): a fourth report. Subscriptions and bills found
       from your transactions (weekly to yearly), unclear ones asked once, Next 30 days, yearly
       cost, price changes, and ones that stopped. Your answers kept per merchant (schema v11).
+- [x] Settings has a Categories row and a Rules row, each opening its own list; Categories no
+      longer has a Rules button above it (user feedback, Dec 2026; decision 0016).
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

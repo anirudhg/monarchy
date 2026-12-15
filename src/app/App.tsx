@@ -10,6 +10,7 @@ import { BackButton } from './BackButton';
 import { CategoriesScreen } from './CategoriesScreen';
 import { ImportScreen } from './ImportScreen';
 import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
+import { RulesScreen } from './RulesScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { UsageScreen } from './UsageScreen';
 import { TabIcon } from './TabIcon';
@@ -44,6 +45,7 @@ type Tab = (typeof TABS)[number][0];
 type Page =
   | { kind: 'import' }
   | { kind: 'categories' }
+  | { kind: 'rules' }
   | { kind: 'usage' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
@@ -52,6 +54,7 @@ type Page =
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
   categories: 'Categories',
+  rules: 'Rules',
   usage: 'Usage',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
@@ -237,6 +240,17 @@ export function App() {
                     <CategoriesScreen db={storage.db} household={storage.household} />
                   </>
                 )}
+                {page.kind === 'rules' && (
+                  <>
+                    <BackButton
+                      label={backLabel(owner, index)}
+                      onBack={() => {
+                        back(owner);
+                      }}
+                    />
+                    <RulesScreen db={storage.db} household={storage.household} />
+                  </>
+                )}
                 {page.kind === 'usage' && (
                   <>
                     <BackButton
@@ -325,6 +339,9 @@ export function App() {
                 dataVersion={dataVersion}
                 onCategories={() => {
                   open({ kind: 'categories' });
+                }}
+                onRules={() => {
+                  open({ kind: 'rules' });
                 }}
                 onSetUpAi={() => {
                   openAiSetup();

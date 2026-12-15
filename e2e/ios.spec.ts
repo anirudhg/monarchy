@@ -185,7 +185,7 @@ test.describe('iPhone traps', () => {
     await page.goto('./');
     await tab(page, 'Settings');
     // WebKit reads CSS content into a button's name unless it has empty alt text.
-    for (const name of ['Categories and rules', 'Set up AI', 'Usage']) {
+    for (const name of ['Categories', 'Rules', 'Set up AI', 'Usage']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
   });

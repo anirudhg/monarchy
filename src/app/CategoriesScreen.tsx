@@ -4,7 +4,6 @@ import type { CategoryKind, Household, Id } from '../domain/model';
 import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { CategorySheet, type CategoryTask } from './CategorySheet';
-import { RulesScreen } from './RulesScreen';
 import { useAsync } from './useAsync';
 
 const KIND_NOTE: Record<CategoryKind, string | null> = {
@@ -17,7 +16,6 @@ const KIND_NOTE: Record<CategoryKind, string | null> = {
 export function CategoriesScreen({ db, household }: { db: MonarchyDb; household: Household }) {
   const [version, setVersion] = useState(0);
   const [task, setTask] = useState<CategoryTask | null>(null);
-  const [showRules, setShowRules] = useState(false);
   const tree = useAsync(() => listCategoryTree(db, household.id), [db, household.id, version], {
     keepPrevious: true,
   });
@@ -31,18 +29,6 @@ export function CategoriesScreen({ db, household }: { db: MonarchyDb; household:
     );
   }
   if (tree.status !== 'ready') return null;
-  if (showRules) {
-    return (
-      <RulesScreen
-        db={db}
-        household={household}
-        tree={tree.value}
-        onBack={() => {
-          setShowRules(false);
-        }}
-      />
-    );
-  }
 
   const active = tree.value.filter((t) => !t.category.archived);
   const archived = archivedItems(tree.value);
@@ -50,15 +36,6 @@ export function CategoriesScreen({ db, household }: { db: MonarchyDb; household:
   return (
     <section aria-labelledby="categories-title">
       <h1 id="categories-title">Categories</h1>
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => {
-          setShowRules(true);
-        }}
-      >
-        Rules
-      </button>
       <ul className="category-list">
         {active.map(({ category, subcategories }) => {
           const shown = subcategories.filter((s) => !s.archived);

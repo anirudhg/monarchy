@@ -42,8 +42,10 @@ describe('managing categories', () => {
 
     // Create a category and a sub-category in it.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
+    await user.click(screen.getByRole('button', { name: 'Categories' }));
+    // It opens straight onto the categories, with no Rules button above them.
     await user.click(await screen.findByRole('button', { name: '+ Category' }));
+    expect(screen.queryByRole('button', { name: 'Rules' })).toBeNull();
     await fillName(user, 'Date nights');
     await user.click(within(sheet()).getByRole('button', { name: 'Create' }));
     await openCategory(user, 'Date nights');
@@ -95,7 +97,7 @@ describe('managing categories', () => {
     // Categories as it was left; tapping Settings again goes back to its top.)
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: 'Categories and rules' }));
+    await user.click(screen.getByRole('button', { name: 'Categories' }));
     await openCategory(user, 'Food & Dining');
     await user.click(screen.getByRole('button', { name: 'Coffee & Tea' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Delete…' }));

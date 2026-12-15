@@ -26,7 +26,7 @@ describe('App', () => {
         .map((b) => b.textContent),
     ).toEqual(['Accounts', 'Transactions', 'Reports', 'Settings']);
     await userEvent.click(within(tabs).getByRole('button', { name: 'Settings' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Categories and rules' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Categories' }));
     expect(await screen.findByText('Food & Dining')).toBeInTheDocument();
     expect(screen.getByText('College Savings (529)')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));

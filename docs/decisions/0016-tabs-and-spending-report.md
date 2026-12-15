@@ -13,7 +13,9 @@ The first report is spending by category. It has to decide what counts as spendi
 ## Decision
 
 - **Tabs: Accounts, Transactions, Reports, Settings.** Import is a page opened from Accounts;
-  Categories and rules is a row in Settings. Pages open inside a tab with a back link and
+  Categories and Rules are rows in Settings, each opening its own list (since 2026-12-15:
+  before, one "Categories and rules" row opened Categories with a Rules button above the list,
+  and the user wanted the two to work the same way). Pages open inside a tab with a back link and
   stack, keeping their state (and scroll position) underneath. **Each tab keeps its own
   stack,** as iOS tab bars and Android's multiple back stacks do: another tab shows where it
   was left, and tapping the tab you're on goes back to its top. Pages in other tabs stay

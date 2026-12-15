@@ -120,7 +120,9 @@ describe('Settings', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
     const page = within(await screen.findByRole('region', { name: 'Settings' }));
-    expect(page.getByRole('button', { name: 'Categories and rules' })).toBeVisible();
+    // Categories and Rules each open their own list.
+    expect(page.getByRole('button', { name: 'Categories' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Rules' })).toBeVisible();
     expect(page.getByRole('heading', { name: 'AI' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Set up AI' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Usage' })).toBeVisible();

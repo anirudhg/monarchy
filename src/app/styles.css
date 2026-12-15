@@ -1071,7 +1071,7 @@ section + .picker-list {
   background: none;
 }
 
-/* A row in a .group that opens a page, like "Categories and rules" in Settings. */
+/* A row in a .group that opens a page, like "Categories" in Settings. */
 .nav-row {
   display: flex;
   align-items: center;

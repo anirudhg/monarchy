@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household } from '../domain/model';
+import { listCategoryTree } from '../storage/households';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { RuleSheet, type RuleTask } from './RuleSheet';
@@ -22,34 +23,28 @@ const BLANK: RuleTask = {
 };
 
 /** Every rule, newest first (the order they win in). */
-export function RulesScreen({
-  db,
-  household,
-  tree,
-  onBack,
-}: {
-  db: MonarchyDb;
-  household: Household;
-  tree: readonly CategoryTree[];
-  onBack: () => void;
-}) {
+export function RulesScreen({ db, household }: { db: MonarchyDb; household: Household }) {
   const [version, setVersion] = useState(0);
   const [task, setTask] = useState<RuleTask | null>(null);
   const data = useAsync(
-    async () => ({ rules: await listRules(db, household.id) }),
+    async () => {
+      const [rules, tree] = await Promise.all([
+        listRules(db, household.id),
+        listCategoryTree(db, household.id),
+      ]);
+      return { rules, tree };
+    },
     [db, household.id, version],
     { keepPrevious: true },
   );
 
+  const tree: readonly CategoryTree[] = data.status === 'ready' ? data.value.tree : [];
   const subName = new Map(
     tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
   );
 
   return (
     <section aria-labelledby="rules-title">
-      <button type="button" className="link-button" onClick={onBack}>
-        ‹ Categories
-      </button>
       <h1 id="rules-title">Rules</h1>
       {data.status === 'error' && <p role="alert">Couldn’t load rules. Try reopening the app.</p>}
       {data.status === 'ready' && (
