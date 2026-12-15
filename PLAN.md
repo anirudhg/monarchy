@@ -241,6 +241,8 @@ Spec: see `docs/requirements.md`.
 - [x] Your year (decision 0020): first in Reports and where it opens. In, Taxes, Spent and Kept
       for a year or the last 12 months, then spent per month, compared with the year before,
       and the months not imported yet.
+- [x] Cash flow: after Split, the boxes it split into stay highlighted and the rest darkens
+      (user feedback, Dec 2026; decision 0017).
 - [ ] Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
 

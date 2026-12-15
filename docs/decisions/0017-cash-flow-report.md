@@ -37,14 +37,18 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   box's is of all money in or out, and the card says which ("11% of expenses"). Since 2026-12-14;
   before, every box was a share of all money. Sankey charts use either the whole flow or the box
   a flow comes from as the base, and label it.
-- **Tapping a box** highlights its flow (Expenses highlights its categories too) and shows a
+- **Tapping a box** highlights its flow (Expenses highlights its categories too), fades the other
+  boxes and their names (since 2026-12-15, so a thin flow still stands out), and shows a
   card with its amount and share, and its transactions below the card under month headings
   (newest first, 10 at a time; a row opens the transaction sheet over the report, so you never
   leave it: user feedback, Dec 2026). Where it has more inside, "Split" on the right of the
   card's title shows a category's or Savings' sub-categories in place, and "Combine" on a
   sub-category puts them back (tap, then the card's action, as Power BI's and Birst's phone apps
   drill down, rather than small "+" targets; on the title line, as iOS section headers place
-  their actions, so it doesn't read as part of the list). The card is scrolled into view with a plain page
+  their actions, so it doesn't read as part of the list). After Split, the boxes it split into
+  stay highlighted and the rest darkens, and the card keeps the category, with Combine and all
+  its transactions, until one of its boxes is tapped (user feedback, Dec 2026: it was hard to
+  tell which boxes came from the split). The card is scrolled into view with a plain page
   scroll that stops above the tab bar, not scrollIntoView, after a report of the iOS
   home-screen tab bar drifting.
   Accounts and categories are chosen with the same Filter sheet as the other screens.

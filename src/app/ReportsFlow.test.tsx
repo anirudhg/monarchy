@@ -248,7 +248,21 @@ describe('cash flow', () => {
     expect(detail).toHaveTextContent('Food & Dining$174.45 · 11% of expenses');
     await user.click(within(detail).getByRole('button', { name: 'Split' }));
     expect(boxes()).toContain('Food & Dining: Groceries, $168, 11%');
+    // What it split into stays lit, and the rest darkens, until a box is picked.
+    const split = boxes().filter((name) => name?.startsWith('Food & Dining: ')).length;
+    expect(split).toBeGreaterThan(1);
+    expect(document.querySelectorAll('.flow-band.picked')).toHaveLength(split);
+    expect(document.querySelectorAll('.flow-band:not(.picked)')).toHaveLength(
+      document.querySelectorAll('.flow-band.dim').length,
+    );
+    expect(document.querySelectorAll('.flow-band.dim').length).toBeGreaterThan(0);
+    // Their boxes and names stay bright too; the rest fade.
+    expect(document.querySelectorAll('.flow-node:not(.dim)')).toHaveLength(split);
+    const splitCard = screen.getByRole('region', { name: 'Selected' });
+    expect(splitCard).toHaveTextContent('Food & Dining$174.45 · 11% of expenses');
+    expect(within(splitCard).getByRole('button', { name: 'Combine' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
+    expect(document.querySelectorAll('.flow-band.picked')).toHaveLength(1);
 
     // Its transactions are listed right under the chart, newest first under month headings,
     // and open in place.

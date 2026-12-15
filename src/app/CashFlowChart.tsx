@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { sankeyLayout, type CashFlow, type FlowNode, type SankeyBox } from '../domain/cashFlow';
 import type { Id } from '../domain/model';
-import { formatMoney, negate, type CurrencyCode } from '../domain/money';
+import { formatMoney, minor, negate, type CurrencyCode } from '../domain/money';
 
 // Drawn in a 358-wide box that scales to the screen. Money in on the left, labeled to its left;
 // one trunk; money out (Taxes, Savings, Expenses, Left over) in the middle, labeled to its
@@ -54,14 +54,44 @@ export function CashFlowChart({
   const expenses = flow.expenses.reduce((sum, n) => sum + n.amount, 0);
   const base = (n: FlowNode) => (flow.expenses.includes(n) ? expenses : total);
   const all = [...flow.left, ...flow.right, ...flow.expenses];
-  const selected = all.find((n) => n.key === selectedKey) ?? null;
   // Money out shown on the money-in side is negative, and says so.
   const signed = (n: FlowNode) => (n.negative ? negate(n.amount) : n.amount);
   const money = (n: FlowNode) => formatMoney(signed(n), currency, { whole: true });
-  const share = (n: FlowNode) => {
-    const percent = Math.round((n.amount / base(n)) * 100);
+  /** Its share of the money on its side; `at` is where it sits, if not itself. */
+  const share = (n: FlowNode, at = n) => {
+    const percent = Math.round((n.amount / base(at)) * 100);
     return percent < 1 ? '<1%' : `${String(percent)}%`;
   };
+  // A box just split is picked as the boxes it split into, so they stand out.
+  const parts = all.filter((n) => n.parent !== null && n.parent.key === selectedKey);
+  const [firstPart] = parts;
+  const partsTotal = parts.reduce((sum, n) => sum + signed(n), 0);
+  const selected =
+    all.find((n) => n.key === selectedKey) ??
+    (firstPart?.parent
+      ? {
+          ...firstPart,
+          key: firstPart.parent.key,
+          label: firstPart.parent.name,
+          amount: minor(Math.abs(partsTotal)),
+          negative: partsTotal < 0,
+          parent: null,
+          subcategoryIds: parts.flatMap((n) => n.subcategoryIds),
+        }
+      : null);
+  const isSplit = selected !== null && parts.length > 0;
+  // Where the picked box sits: for a split one, where its parts do.
+  const placed = (isSplit ? firstPart : undefined) ?? selected;
+  const pickedShare =
+    selected && placed
+      ? `${share(selected, placed)} of ${
+          flow.expenses.includes(placed)
+            ? 'expenses'
+            : flow.left.includes(placed)
+              ? 'money in'
+              : 'money out'
+        }`
+      : '';
   const describe = (n: FlowNode) =>
     `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}`;
   const toggle = (n: FlowNode) => {
@@ -70,7 +100,9 @@ export function CashFlowChart({
   // Tapping Expenses highlights its categories too.
   const picked = (n: FlowNode) =>
     selected !== null &&
-    (selected.key === n.key || (selected.key === 'expenses' && flow.expenses.includes(n)));
+    (selected.key === n.key ||
+      (selected.key === 'expenses' && flow.expenses.includes(n)) ||
+      (isSplit && parts.includes(n)));
   const bandClass = (n: FlowNode) =>
     `flow-band flow-${n.kind}${selected === null ? '' : picked(n) ? ' picked' : ' dim'}`;
 
@@ -100,7 +132,7 @@ export function CashFlowChart({
       tabIndex={0}
       aria-label={describe(n)}
       aria-pressed={selectedKey === n.key}
-      className="flow-node"
+      className={`flow-node${selected === null || picked(n) ? '' : ' dim'}`}
       onClick={() => {
         toggle(n);
       }}
@@ -248,12 +280,7 @@ export function CashFlowChart({
               </strong>
               <br />
               <span className="muted">
-                {formatMoney(signed(selected), currency)} · {share(selected)} of{' '}
-                {flow.expenses.includes(selected)
-                  ? 'expenses'
-                  : flow.left.includes(selected)
-                    ? 'money in'
-                    : 'money out'}
+                {formatMoney(signed(selected), currency)} · {pickedShare}
               </span>
             </p>
             {selected.opens !== null && (
@@ -267,12 +294,12 @@ export function CashFlowChart({
                 Split
               </button>
             )}
-            {selected.parent !== null && (
+            {(selected.parent !== null || isSplit) && (
               <button
                 type="button"
                 className="link-button flow-action"
                 onClick={() => {
-                  if (selected.parent !== null) onSplit(selected.parent.key, false);
+                  onSplit(selected.parent?.key ?? selected.key, false);
                   setSelectedKey(null);
                 }}
               >
