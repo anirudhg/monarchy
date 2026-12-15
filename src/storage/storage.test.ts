@@ -67,6 +67,7 @@ describe('openMonarchyDb', () => {
         'households',
         'imports',
         'meta',
+        'recurringAnswers',
         'rules',
         'settings',
         'subcategories',

@@ -96,6 +96,12 @@ describe('cleanUpMerchants', () => {
       subcategoryId: 'sub-9',
       answeredAt: '2026-12-01T00:00:00Z',
     });
+    await db.put('recurringAnswers', {
+      householdId: household.id,
+      merchantKey: 'whole foods market',
+      recurring: false,
+      answeredAt: '2026-12-01T00:00:00Z',
+    });
 
     await cleanUpMerchants(db, household.id);
 
@@ -108,6 +114,10 @@ describe('cleanUpMerchants', () => {
     // AI's answer follows the new name, so the merchant isn't asked again.
     expect(await db.get('aiAnswers', [household.id, 'amazon'])).toMatchObject({
       subcategoryId: 'sub-9',
+    });
+    // So does whether it's recurring.
+    expect(await db.get('recurringAnswers', [household.id, 'whole foods'])).toMatchObject({
+      recurring: false,
     });
     // "Whole Foods" matches the same transaction; "Amazon" would also match Amazon Prime.
     const updated = { ...wholeFoods, text: 'Whole Foods' };

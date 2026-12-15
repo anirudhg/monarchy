@@ -48,6 +48,16 @@ export interface MonarchySchema extends DBSchema {
   usage: { key: [Id, UsageEvent]; value: UsageCount };
   settings: { key: Id; value: Settings };
   aiAnswers: { key: [Id, string]; value: AiAnswer };
+  recurringAnswers: { key: [Id, string]; value: RecurringAnswer };
+}
+
+/** Whether you said a merchant's charges are recurring (decision 0021). */
+export interface RecurringAnswer {
+  householdId: Id;
+  /** See domain/merchantKey.ts. */
+  merchantKey: string;
+  recurring: boolean;
+  answeredAt: string;
 }
 
 /** AI's answer for one merchant, so each merchant is asked once (decision 0008). */
@@ -160,6 +170,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
 
   // v10: new built-in sub-categories (Dec 2026).
   (_db, tx) => addNewDefaults(tx, ['cash-equivalents', 'home-maintenance']),
+
+  // v11: whether a merchant is recurring, as you answered (decision 0021).
+  (db) => {
+    db.createObjectStore('recurringAnswers', { keyPath: ['householdId', 'merchantKey'] });
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

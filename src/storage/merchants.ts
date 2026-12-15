@@ -10,10 +10,14 @@ import { defaultSettings } from './settings';
  * Clean up merchant names stored by an older version of the cleanup, once per
  * MERCHANT_CLEANUP_VERSION (decision 0015). Rules that now match fewer transactions
  * are updated to the new name when that's safe, else kept for Settings to list.
- * AI's answer for a merchant moves to its new name, so it isn't asked again.
+ * AI's answer for a merchant, and whether it's recurring, move to its new name, so neither is
+ * asked again.
  */
 export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise<void> {
-  const tx = db.transaction(['transactions', 'aiAnswers', 'rules', 'settings'], 'readwrite');
+  const tx = db.transaction(
+    ['transactions', 'aiAnswers', 'recurringAnswers', 'rules', 'settings'],
+    'readwrite',
+  );
   try {
     const settingsStore = tx.objectStore('settings');
     const settings = (await settingsStore.get(householdId)) ?? defaultSettings(householdId);
@@ -24,6 +28,7 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
 
     const store = tx.objectStore('transactions');
     const answers = tx.objectStore('aiAnswers');
+    const recurring = tx.objectStore('recurringAnswers');
     const range = IDBKeyRange.bound([householdId, ''], [householdId, '￿']);
     const before = await store.index('householdId_date').getAll(range);
     const after: Transaction[] = [];
@@ -34,7 +39,12 @@ export async function cleanUpMerchants(db: MonarchyDb, householdId: Id): Promise
       await store.put({ ...t, merchant });
       const oldKey = merchantKey(t.merchant);
       const newKey = merchantKey(merchant);
-      if (oldKey === newKey || (await answers.get([householdId, newKey]))) continue;
+      if (oldKey === newKey) continue;
+      if (!(await recurring.get([householdId, newKey]))) {
+        const said = await recurring.get([householdId, oldKey]);
+        if (said) await recurring.put({ ...said, merchantKey: newKey });
+      }
+      if (await answers.get([householdId, newKey])) continue;
       const answer = await answers.get([householdId, oldKey]);
       if (answer) await answers.put({ ...answer, merchantKey: newKey });
     }
