@@ -46,6 +46,8 @@ export interface ReportView {
   flowExpanded: readonly string[];
   /** What the Trends bars follow. */
   trendFocus: TrendFocus;
+  /** Categories opened to show their sub-categories, in Trends. */
+  trendExpanded: readonly Id[];
 }
 
 export type Report = 'spending' | 'cashFlow' | 'trends';
@@ -59,6 +61,7 @@ export const DEFAULT_REPORT: ReportView = {
   expanded: [],
   flowExpanded: [],
   trendFocus: null,
+  trendExpanded: [],
 };
 
 const REPORTS: readonly (readonly [Report, string])[] = [
@@ -137,22 +140,30 @@ export function ReportsScreen({
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
   const flow = cashFlow(shown, tree, { open: view.flowExpanded });
-  // A category with nothing spent this year isn't in the list to pick, so follow everything.
-  const focus =
-    view.trendFocus !== null && breakdown.rows.some((row) => row.id === view.trendFocus?.category)
-      ? view.trendFocus
-      : null;
+  // A category or sub-category with nothing spent this year isn't in the list to pick, so
+  // follow everything.
+  const subRows = (categoryId: Id, from = shown) =>
+    subcategoryBreakdown(from, tree, categoryId).rows;
+  const wanted = view.trendFocus;
+  const wantedCategory = wanted && breakdown.rows.find((row) => row.id === wanted.category);
+  const wantedSub =
+    wanted?.subcategory !== undefined && wanted.category !== null
+      ? subRows(wanted.category).find((row) => row.id === wanted.subcategory)
+      : undefined;
+  const focus = wantedCategory && (wanted.subcategory === undefined || wantedSub) ? wanted : null;
   const trend = spendingTrend(shown, tree, { year: Number(anchor.slice(0, 4)), today, focus });
   // A Trends month tapped: the totals and the list show it.
   const picked = trend.months.find((m) => m.month === month) ?? null;
   const pickedShown = picked ? shown.filter((t) => t.date.startsWith(picked.month)) : shown;
   const pickedBreakdown = picked ? categoryBreakdown(pickedShown, tree) : breakdown;
-  const followed = breakdown.rows.find((row) => focus !== null && row.id === focus.category);
-  // The followed category stays in the list for a month it had nothing in.
-  const trendRows =
-    followed && !pickedBreakdown.rows.some((row) => row.id === followed.id)
-      ? [...pickedBreakdown.rows, { ...followed, amount: minor(0), share: null }]
-      : pickedBreakdown.rows;
+  const followedCategory = focus ? wantedCategory : undefined;
+  const followed = focus ? (wantedSub ?? wantedCategory) : undefined;
+  /** The month's rows, with what's followed kept at $0 for a month it had nothing in. */
+  const keepFollowed = (rows: BreakdownRow[], kept: BreakdownRow | undefined) =>
+    kept && !rows.some((row) => row.id === kept.id)
+      ? [...rows, { ...kept, amount: minor(0), share: null }]
+      : rows;
+  const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
   const filtered = isFiltered(view.filter);
   const change = (next: Partial<ReportView>) => {
     onViewChange({ ...view, ...next });
@@ -357,28 +368,91 @@ export function ReportsScreen({
                       <span>{formatMoney(pickedBreakdown.total, household.currency)}</span>
                     </span>
                   </button>
+                  <span className="breakdown-spacer" aria-hidden="true" />
                 </div>
               </li>
               {trendRows.map((row) => {
-                const followed = focus !== null && focus.category === row.id;
+                const id = row.id;
+                const isFollowed =
+                  focus !== null && focus.category === id && focus.subcategory === undefined;
+                const follow = () => {
+                  change({ trendFocus: isFollowed ? null : { category: id } });
+                };
+                if (id === null) {
+                  return (
+                    <li key="uncategorized">
+                      <div className="breakdown-item">
+                        <BreakdownBar
+                          row={row}
+                          currency={household.currency}
+                          pressed={isFollowed}
+                          onOpen={follow}
+                        />
+                        <span className="breakdown-spacer" aria-hidden="true" />
+                      </div>
+                      {isFollowed && listUnder(row.name, [null], pickedShown)}
+                    </li>
+                  );
+                }
+                const isOpen = view.trendExpanded.includes(id);
+                const subs = keepFollowed(
+                  subRows(id, pickedShown),
+                  focus?.category === id ? (wantedSub ?? undefined) : undefined,
+                );
                 return (
-                  <li key={row.id ?? 'uncategorized'}>
+                  <li key={id}>
                     <div className="breakdown-item">
                       <BreakdownBar
                         row={row}
                         currency={household.currency}
-                        pressed={followed}
-                        onOpen={() => {
-                          change({ trendFocus: followed ? null : { category: row.id } });
+                        pressed={isFollowed}
+                        onOpen={follow}
+                      />
+                      <button
+                        type="button"
+                        className="filter-expand"
+                        aria-label={`Sub-categories of ${row.name}`}
+                        aria-expanded={isOpen}
+                        onClick={() => {
+                          change({
+                            trendExpanded: isOpen
+                              ? view.trendExpanded.filter((e) => e !== id)
+                              : [...view.trendExpanded, id],
+                          });
                         }}
                       />
                     </div>
-                    {followed &&
-                      listUnder(
-                        row.name,
-                        row.id === null ? [null] : subcategoriesOf(row.id),
-                        pickedShown,
-                      )}
+                    {isFollowed && listUnder(row.name, subcategoriesOf(id), pickedShown)}
+                    {isOpen && (
+                      <ul className="plain-list breakdown-subs" aria-label={row.name}>
+                        {subs.map((sub) => {
+                          const subId = sub.id;
+                          const subFollowed =
+                            subId !== null && focus !== null && focus.subcategory === subId;
+                          return (
+                            <li key={subId ?? 'none'}>
+                              <div className="breakdown-item">
+                                <BreakdownBar
+                                  row={sub}
+                                  currency={household.currency}
+                                  pressed={subFollowed}
+                                  onOpen={() => {
+                                    if (subId === null) return;
+                                    change({
+                                      trendFocus: subFollowed
+                                        ? null
+                                        : { category: id, subcategory: subId },
+                                    });
+                                  }}
+                                />
+                                <span className="breakdown-spacer" aria-hidden="true" />
+                              </div>
+                              {subFollowed && listUnder(sub.name, [subId], pickedShown)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </li>
                 );
               })}

@@ -100,6 +100,31 @@ describe('spendingTrend', () => {
     expect(uncategorized.average).toBe(minor(1250));
   });
 
+  it('follows one sub-category', () => {
+    const coffee = spendingTrend(data, tree, {
+      year: 2026,
+      today: '2026-12-13',
+      focus: { category: 'food', subcategory: 'Coffee Shops' },
+    });
+    const groceries = spendingTrend(data, tree, {
+      year: 2026,
+      today: '2026-12-13',
+      focus: { category: 'food', subcategory: 'Groceries' },
+    });
+    const food = spendingTrend(data, tree, {
+      year: 2026,
+      today: '2026-12-13',
+      focus: { category: 'food' },
+    });
+    // The sub-categories add up to their category, month by month.
+    expect(coffee.months.map((m, i) => m.amount + (groceries.months[i]?.amount ?? 0))).toEqual(
+      food.months.map((m) => m.amount),
+    );
+    expect(coffee.total + groceries.total).toBe(food.total);
+    expect(coffee.total).toBe(minor(0));
+    expect(dollars(groceries.months).slice(0, 4)).toEqual([0, 300, 100, 0]);
+  });
+
   it('shows the month in progress but leaves it out of the average', () => {
     const trend = spendingTrend(data, tree, { year: 2026, today: '2026-05-20', focus: null });
     expect(trend.months[4]?.amount).toBe(minor(155000));

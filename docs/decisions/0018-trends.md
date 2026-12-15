@@ -25,7 +25,9 @@ an average as a line over the chart.
 - **Following a category:** the year's categories are listed under the chart, largest first,
   after "All spending". Tapping one switches the bars, totals and average to it, the
   header names it, and its transactions are listed under it (for the month tapped, or the year),
-  as in Cash flow and Spending. Tapping it again closes the list and follows everything. The
+  as in Cash flow and Spending. Tapping it again closes the list and follows everything. A
+  category's arrow opens its sub-categories under it, as in Spending, and a sub-category can be
+  followed the same way (since 2026-12-15). The
   Filter sheet still applies, as in the other reports.
 - **A month:** tap a bar and the page shows that month: its amount above the bar, the first
   total named for it ("Spent · Dec 2026", or the followed category), and the category list below

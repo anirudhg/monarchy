@@ -1,10 +1,13 @@
-import { categoryBreakdown } from './breakdown';
+import { categoryBreakdown, subcategoryBreakdown } from './breakdown';
 import type { CategoryTree } from './categories';
 import type { Id, IsoDate, Transaction } from './model';
 import { minor, type Minor } from './money';
 
-/** What the trend follows: everything spent (null), or one category (null id: uncategorized). */
-export type TrendFocus = { category: Id | null } | null;
+/**
+ * What the trend follows: everything spent (null), one category (null id: uncategorized), or
+ * one of a category's sub-categories.
+ */
+export type TrendFocus = { category: Id | null; subcategory?: Id } | null;
 
 export interface TrendMonth {
   /** "YYYY-MM". */
@@ -47,11 +50,7 @@ export function spendingTrend(
   const months = Array.from({ length: 12 }, (_, index): TrendMonth => {
     const month = `${String(year)}-${String(index + 1).padStart(2, '0')}`;
     const list = byMonth.get(month) ?? [];
-    const breakdown = categoryBreakdown(list, tree);
-    const amount =
-      focus === null
-        ? breakdown.total
-        : (breakdown.rows.find((row) => row.id === focus.category)?.amount ?? minor(0));
+    const amount = followed(list, tree, focus);
     return { month, amount, counted: list.length > 0 && month < thisMonth };
   });
   const counted = months.filter((m) => m.counted);
@@ -61,6 +60,18 @@ export function spendingTrend(
     total: minor(sum(months)),
     average: counted.length === 0 ? null : minor(Math.round(sum(counted) / counted.length)),
   };
+}
+
+/** What a month's transactions come to for what the trend follows. */
+function followed(list: readonly Spend[], tree: readonly CategoryTree[], focus: TrendFocus): Minor {
+  if (focus === null) return categoryBreakdown(list, tree).total;
+  const { category, subcategory } = focus;
+  const rows =
+    subcategory !== undefined && category !== null
+      ? subcategoryBreakdown(list, tree, category).rows
+      : categoryBreakdown(list, tree).rows;
+  const id = subcategory ?? category;
+  return rows.find((row) => row.id === id)?.amount ?? minor(0);
 }
 
 /**

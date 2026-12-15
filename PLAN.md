@@ -235,6 +235,8 @@ Spec: see `docs/requirements.md`.
       a Spending row or a followed Trends category shows its transactions right under it, as in
       Cash flow, instead of opening a page. Trends rows reach the right edge. Confirmed on a phone,
       v0.38.0.
+- [x] Trends opens a category's sub-categories with the same arrow as Spending, and follows one
+      the same way as a category (user feedback, Dec 2026; decision 0018).
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging

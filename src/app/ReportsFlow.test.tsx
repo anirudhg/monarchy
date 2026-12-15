@@ -379,6 +379,31 @@ describe('trends', () => {
     expect(rows('Follow')[0]).toEqual(['All spending', '-$1,336.21']);
     expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
 
+    // The arrow opens a category's sub-categories, as in Spending; one can be followed too.
+    await user.click(screen.getByRole('button', { name: 'Sub-categories of Food & Dining' }));
+    expect(rows('Food & Dining')).toEqual([
+      ['Groceries', '$168.20', '96%'],
+      ['Restaurants & Bars', '$6.25', '4%'],
+    ]);
+    const groceries = screen.getByRole('button', { name: /^Groceries/ });
+    await user.click(groceries);
+    expect(groceries).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Food & Dining/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(labels()).toEqual(['Groceries', 'Per month']);
+    expect(months().slice(10)).toEqual(['November 2026, $0', 'December 2026, $168']);
+    expect(
+      within(screen.getByRole('region', { name: 'Groceries transactions' })).getAllByRole('button'),
+    ).toHaveLength(2);
+    await user.click(groceries);
+    expect(screen.getByRole('button', { name: /^All spending/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Sub-categories of Food & Dining' }));
+
     // A followed category lists its transactions under it: the year, or the month tapped.
     const headings = () =>
       within(screen.getByRole('region', { name: 'Uncategorized transactions' }))
