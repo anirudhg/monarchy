@@ -233,7 +233,8 @@ Spec: see `docs/requirements.md`.
 - [x] CI fails a stalled run after 8 minutes and reruns it once.
 - [x] Every report lists transactions in place (user feedback, Dec 2026; decisions 0016, 0018):
       a Spending row or a followed Trends category shows its transactions right under it, as in
-      Cash flow, instead of opening a page. Trends rows reach the right edge.
+      Cash flow, instead of opening a page. Trends rows reach the right edge. Confirmed on a phone,
+      v0.38.0.
 - [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
 - [ ] Your year · Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
