@@ -93,3 +93,14 @@ Amazon and Apple each billing several subscriptions shown as one. This adds to v
 - **Missing one? checks each amount** at such a merchant: In Recurring, Waiting for you,
   Stopped, Not recurring or Not found, with how often and how many charges, and Make recurring on
   any it can find a schedule for. It says when one stopped, and when.
+
+## Revision (v4, 2026-12-15): paid back by a card
+
+Some charges are paid back by a card's statement credit. A credit pays a charge back when it's
+money in on the same account, from 2 days before the charge to 10 after, for the same amount
+(within 1%), or for less from the same merchant; each credit pays back one charge. The row
+says "reimbursed" (or "$10.00 back" for part), its yearly cost and the totals are net of it,
+and its details show **Paid back** and list the credits with its charges. Whether it's paid back
+goes by the latest charge whose credit could have come by what's been imported. Spending was
+already net when the credit is filed under the same sub-category. Tags wait until the user has
+tried this (user, Dec 2026).

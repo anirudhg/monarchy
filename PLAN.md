@@ -255,6 +255,10 @@ Spec: see `docs/requirements.md`.
       mortgage going up isn't stopped), several subscriptions at one merchant each found and
       nameable ("Apple · iCloud"), yearly ones at a busy merchant asked about, and Missing one?
       checks each amount.
+- [x] Uber One is its own merchant; a rule can rename what it matches (Rename to), to tell one
+      merchant's charges apart; Recurring nets card credits that pay a charge back
+      ("reimbursed") (user feedback, Dec 2026; decisions 0011, 0015, 0021). Tags wait until
+      these have been tried.
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

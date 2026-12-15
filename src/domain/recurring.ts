@@ -33,8 +33,13 @@ export interface Recurring {
   next: IsoDate;
   /** Its charge is well past due, going by what's been imported. */
   stopped: boolean;
+  /** Net of what's paid back. */
   perMonth: Minor;
   perYear: Minor;
+  /** Positive: what a card credit paid back of its latest charge; 0 if none. */
+  back: Minor;
+  /** Credits that paid its charges back. */
+  creditIds: Id[];
   /** Three or more charges whose amounts don't swing a lot: listed without asking. */
   clear: boolean;
   /** The latest charge's sub-category, which files it under a category. */
@@ -68,6 +73,9 @@ const SAME = 0.01;
 const SWING = 2;
 /** Charges each price must hold for, when it changes more than once. */
 const HELD = 3;
+/** A credit pays a charge back from this many days before it to this many after. */
+const CREDIT_BEFORE = 2;
+const CREDIT_AFTER = 10;
 /** For one you said is recurring: how loosely its gaps may fit. */
 const LOOSE = 0.3;
 
@@ -172,6 +180,8 @@ function describe(
     stopped: time(next) + schedule.late * DAY < time(asOf),
     perMonth: minor(Math.round(perYear / 12)),
     perYear: minor(perYear),
+    back: minor(0),
+    creditIds: [],
     clear: charges.length >= 3 && !swingsALot,
     subcategoryId: latest.subcategoryId,
     accountIds: [...new Set(charges.map((c) => c.accountId).reverse())],
@@ -272,6 +282,67 @@ function foundIn(
   return found.sort((a, b) => b.perYear - a.perYear);
 }
 
+/**
+ * Card credits that pay a charge back: money in on the same account, from two days before it
+ * to ten after, for the same amount (within 1%), or for less from the same merchant. Each
+ * credit pays back one charge. `back` goes by the latest charge whose credit could have come
+ * by `asOf`, and the yearly cost is net of it.
+ */
+function withCredits(
+  found: readonly Recurring[],
+  transactions: readonly Charge[],
+  asOf: IsoDate,
+): Recurring[] {
+  const credits = transactions
+    .filter((t) => t.amount > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const used = new Set<Id>();
+  return found.map((item) => {
+    const creditIds: Id[] = [];
+    const paid = new Map<Id, number>();
+    for (const id of item.transactionIds) {
+      const c = byId.get(id);
+      if (!c) continue;
+      const from = iso(time(c.date) - CREDIT_BEFORE * DAY);
+      const to = iso(time(c.date) + CREDIT_AFTER * DAY);
+      const match = credits.find(
+        (k) =>
+          !used.has(k.id) &&
+          k.accountId === c.accountId &&
+          k.date >= from &&
+          k.date <= to &&
+          (same(cents(k), cents(c)) ||
+            (merchantKey(k.merchant) === merchantKey(c.merchant) && cents(k) < cents(c))),
+      );
+      if (!match) continue;
+      used.add(match.id);
+      creditIds.push(match.id);
+      paid.set(c.id, Math.min(cents(match), cents(c)));
+    }
+    if (creditIds.length === 0) return item;
+    let back = 0;
+    for (const id of [...item.transactionIds].reverse()) {
+      const c = byId.get(id);
+      const got = paid.get(id);
+      if (got !== undefined) {
+        back = got;
+        break;
+      }
+      if (c && iso(time(c.date) + CREDIT_AFTER * DAY) <= asOf) break;
+    }
+    const times = SCHEDULES.find((s) => s.every === item.every)?.perYear ?? 0;
+    const perYear = Math.max(0, item.amount - back) * times;
+    return {
+      ...item,
+      back: minor(back),
+      creditIds,
+      perYear: minor(perYear),
+      perMonth: minor(Math.round(perYear / 12)),
+    };
+  });
+}
+
 /** "<merchant key>#<cents>", by the amount it was first charged. */
 const partKeyOf = (key: string, stream: readonly Charge[]) => `${key}#${String(cents(stream[0]))}`;
 
@@ -291,7 +362,10 @@ export function findRecurring(
   transactions: readonly Charge[],
   { today, answers }: Options,
 ): { items: Recurring[]; ask: Recurring[] } {
-  const found = foundIn(transactions, answers, asOfIn(transactions, today));
+  const asOf = asOfIn(transactions, today);
+  const found = withCredits(foundIn(transactions, answers, asOf), transactions, asOf).sort(
+    (a, b) => b.perYear - a.perYear,
+  );
   return {
     items: found.filter((r) => listed(r, answers)),
     ask: found.filter((r) => !listed(r, answers) && !answers.has(r.key) && !r.stopped),

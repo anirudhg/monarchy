@@ -209,4 +209,40 @@ describe('recurring', () => {
       expect(listed()).toContain(`Apple$0.99Monthly · ${card} · $12 a year`);
     });
   });
+
+  it('shows one a card pays back as reimbursed, net of it', async () => {
+    const lines = Array.from({ length: 11 }, (_, i) => [
+      [day(i + 1, 5), 'UBER *ONE MEMBERSHIP', '-9.99', 'DEBIT'],
+      [day(i + 1, 7), 'UBER ONE CARD CREDIT', '9.99', 'CREDIT'],
+    ]).flat();
+    const file = [
+      'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #',
+      ...lines
+        .sort((a, b) => (b[0] ?? '').localeCompare(a[0] ?? ''))
+        .map(
+          ([date, what, amount, kind]) =>
+            `${String(kind)},${String(date)},"${String(what)}",${String(amount)},ACH,100.00,,`,
+        ),
+    ].join('\n');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([file], 'Chase0001_Activity20260101_20261231_20261212.CSV'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }));
+    await screen.findByText(/^Added \d+ transactions\.$/);
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Recurring' }));
+
+    expect(document.querySelector('.flow-stats')).toHaveTextContent('Per month$0Per year$0');
+    const section = screen.getByRole('region', { name: 'Uncategorized' });
+    await user.click(within(section).getByRole('button', { name: 'Uncategorized' }));
+    const row = within(section).getByRole('button', { name: /^Uber One/ });
+    expect(row).toHaveTextContent('Uber One$9.99Monthly · Chase checking ••0001 · reimbursed');
+    await user.click(row);
+    const details = screen.getByRole('region', { name: 'Uber One details' });
+    expect(details).toHaveTextContent('This year$0');
+    expect(details).toHaveTextContent('Paid back$9.99');
+  });
 });

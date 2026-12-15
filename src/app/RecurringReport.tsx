@@ -180,22 +180,25 @@ export function RecurringReport({
 
   const meta = (item: Recurring) => {
     if (item.stopped) return `Last charged ${formatDay(item.last)} · ${account(item)}`;
+    const reimbursed = item.back >= item.amount;
+    const back = reimbursed ? 'reimbursed' : item.back > 0 && `${money(item.back)} back`;
     const extra = !item.steady
       ? item.range && `${whole(item.range[0])} to ${whole(item.range[1])}`
       : item.every === 'year'
         ? `next ${formatDay(item.next)}`
-        : `${whole(item.perYear)} a year`;
+        : !reimbursed && `${whole(item.perYear)} a year`;
     const was =
       item.previous && `was ${whole(item.previous.amount)} until ${monthName(item.previous.until)}`;
-    return [EVERY[item.every], account(item), extra, was].filter(Boolean).join(' · ');
+    return [EVERY[item.every], account(item), back, extra, was].filter(Boolean).join(' · ');
   };
 
   const details = (item: Recurring) => {
-    const ids = new Set(item.transactionIds);
+    const ids = new Set([...item.transactionIds, ...item.creditIds]);
     const charges = sortTransactions(
       transactions.filter((t) => ids.has(t.id)),
       'newest',
     );
+    // Net of credits that paid it back.
     const thisYear = charges
       .filter((t) => t.date.startsWith(today.slice(0, 4)))
       .reduce((sum, t) => sum - t.amount, 0);
@@ -219,6 +222,12 @@ export function RecurringReport({
               <dt>This year</dt>
               <dd>{whole(minor(thisYear))}</dd>
             </div>
+            {item.back > 0 && (
+              <div className="value-row">
+                <dt>Paid back</dt>
+                <dd>{money(item.back)}</dd>
+              </div>
+            )}
             <div className="value-row">
               <dt>Category</dt>
               <dd>{category}</dd>

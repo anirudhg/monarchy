@@ -332,6 +332,55 @@ describe('explainRecurring', () => {
   });
 });
 
+describe('card credits', () => {
+  /** Money in on `date`, on `accountId`. */
+  const credit = (merchant: string, date: IsoDate, dollars: number, accountId = 'card') =>
+    charge(merchant, date, -dollars, { accountId });
+  const plusDays = (date: IsoDate, days: number) =>
+    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+  it('nets a credit on the same card that pays a charge back', () => {
+    const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
+    const back = uber.map((c) => credit('Card Credit', plusDays(c.date, 2), 9.99));
+    const [item] = find([...uber, ...back]).items;
+    expect(item).toMatchObject({ amount: minor(999), back: minor(999), perYear: minor(0) });
+    expect(item?.perMonth).toBe(minor(0));
+    expect(item?.creditIds).toHaveLength(12);
+  });
+
+  it('nets part of a charge when the merchant pays some back', () => {
+    const netflix = monthly('Netflix', '2026-01', 12, 15.49);
+    const back = netflix.map((c) => credit('Netflix', plusDays(c.date, 1), 10));
+    const [item] = find([...netflix, ...back]).items;
+    expect(item).toMatchObject({ back: minor(1000), perYear: minor(549 * 12) });
+  });
+
+  it('leaves credits on another card, long after, or at another merchant for less', () => {
+    const gym = monthly('City Gym', '2026-01', 12, 89, 5);
+    const elsewhere = [
+      credit('Card Credit', '2026-12-06', 89, 'other card'),
+      credit('Card Credit', '2026-11-25', 89), // 20 days after
+      credit('Card Credit', '2026-10-06', 40), // less, from someone else
+    ];
+    const [item] = find([...gym, ...elsewhere]).items;
+    expect(item).toMatchObject({ back: minor(0), perYear: minor(8900 * 12), creditIds: [] });
+  });
+
+  it('goes by the latest charge whose credit could have come, and uses each credit once', () => {
+    const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
+    // Paid back until November; December's credit could still come (it's Dec 15, 10 days on).
+    const back = uber.slice(0, 11).map((c) => credit('Card Credit', plusDays(c.date, 2), 9.99));
+    expect(find([...uber, ...back]).items[0]?.back).toBe(minor(999));
+    // Stopped in October: November's charge went unpaid.
+    const ended = back.slice(0, 10);
+    expect(find([...uber, ...ended]).items[0]?.back).toBe(minor(0));
+    // Two charges the same day can't share one credit.
+    const twice = [...uber, ...monthly('Uber Two', '2026-01', 12, 9.99, 5)];
+    const items = find([...twice, ...back]).items;
+    expect(items.reduce((sum, i) => sum + i.creditIds.length, 0)).toBe(11);
+  });
+});
+
 describe('explainRecurring at a merchant with several amounts', () => {
   const explain = (charges: Charge[], merchant: string, answers = new Map<string, boolean>()) =>
     explainRecurring(charges, merchant, { today: TODAY, answers });
