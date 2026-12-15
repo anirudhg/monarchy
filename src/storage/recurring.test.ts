@@ -1,7 +1,12 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openMonarchyDb } from './db';
-import { listRecurringAnswers, saveRecurringAnswer } from './recurring';
+import {
+  listRecurringAnswers,
+  listRecurringNames,
+  saveRecurringAnswer,
+  saveRecurringName,
+} from './recurring';
 import type { MonarchyDb } from './schema';
 
 let counter = 0;
@@ -28,5 +33,21 @@ describe('recurring answers', () => {
       ]),
     );
     expect(await listRecurringAnswers(db, 'h2')).toEqual(new Map([['netflix', false]]));
+  });
+
+  it('keeps a name for one of several amounts at a merchant, through later answers', async () => {
+    const db = await openMonarchyDb(`recurring-${String(++counter)}`);
+    opened.push(db);
+    await saveRecurringName(db, 'h1', 'apple#299', ' iCloud ');
+    await saveRecurringName(db, 'h2', 'apple#299', 'Other');
+    expect(await listRecurringNames(db, 'h1')).toEqual(new Map([['apple#299', 'iCloud']]));
+    // Naming one says it's recurring; answering again keeps its name.
+    expect(await listRecurringAnswers(db, 'h1')).toEqual(new Map([['apple#299', true]]));
+    await saveRecurringAnswer(db, 'h1', 'apple#299', false);
+    expect(await listRecurringNames(db, 'h1')).toEqual(new Map([['apple#299', 'iCloud']]));
+    expect(await listRecurringAnswers(db, 'h1')).toEqual(new Map([['apple#299', false]]));
+    // An empty name takes it off.
+    await saveRecurringName(db, 'h1', 'apple#299', '  ');
+    expect(await listRecurringNames(db, 'h1')).toEqual(new Map());
   });
 });

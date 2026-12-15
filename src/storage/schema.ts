@@ -58,6 +58,8 @@ export interface RecurringAnswer {
   merchantKey: string;
   recurring: boolean;
   answeredAt: string;
+  /** What you call one of several amounts at a merchant, like "iCloud". */
+  name?: string;
 }
 
 /** AI's answer for one merchant, so each merchant is asked once (decision 0008). */
