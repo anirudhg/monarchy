@@ -238,8 +238,8 @@ Spec: see `docs/requirements.md`.
 - [x] Trends opens a category's sub-categories with the same arrow as Spending, and follows one
       the same way as a category (user feedback, Dec 2026; decision 0018). Confirmed on a
       phone, v0.39.0.
-- [ ] Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
-- [ ] Your year · Recurring and subscriptions
+- [ ] Your year
+- [ ] Recurring and subscriptions
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)
@@ -263,6 +263,8 @@ Spec: see `docs/requirements.md`.
 
 Future improvements, not scheduled.
 
+- Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
+  (spec R6). Moved from milestone 4 to the backlog (user, Dec 2026).
 - Day-1 setup walkthrough (first import, AI), with its controls easy to find again later (AI on/off
   and category editing in Settings). Deferred Dec 2026: matters most for people other than the main
   user.
