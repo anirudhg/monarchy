@@ -19,6 +19,12 @@ describe('normalizeMerchant', () => {
     ['CHECK 1042', 'Check'],
     ['AUTOPAY PAYMENT - THANK YOU', 'Autopay Payment - Thank You'],
     ['CVS/PHARMACY #01234', 'CVS'],
+    // Wells Fargo: bank wording first, a card reference last.
+    [
+      'PURCHASE AUTHORIZED ON 12/06 BLUE BOTTLE COFFEE OAKLAND CA S386340123456789 CARD 0001',
+      'Blue Bottle Coffee Oakland',
+    ],
+    ['PURCHASE AUTHORIZED ON 11/26 SAFEWAY #1234 OAKLAND CA P000000123456789 CARD 0001', 'Safeway'],
   ])('%j → %j', (input, expected) => {
     expect(normalizeMerchant(input)).toBe(expected);
   });

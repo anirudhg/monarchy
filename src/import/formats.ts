@@ -1,7 +1,8 @@
-import type { IsoDate, StatementSource } from '../domain/model';
+import type { CsvLayout, IsoDate, StatementSource } from '../domain/model';
 import { negate, parseAmount, type CurrencyCode, type Minor } from '../domain/money';
 import { parseCsv } from './csv';
 import { parseUsDate } from './dates';
+import { guessLayout, layoutKey, readWithLayout } from './layout';
 
 export type SourceFormat = StatementSource;
 
@@ -9,6 +10,8 @@ export const FORMAT_LABEL: Record<SourceFormat, string> = {
   'chase-card': 'Chase credit card',
   'chase-checking': 'Chase checking',
   amex: 'Amex card',
+  'wells-fargo': 'Wells Fargo',
+  csv: 'CSV',
 };
 
 /** One transaction from a statement, normalized: amounts are negative for money out. */
@@ -29,10 +32,18 @@ export interface ParsedStatement {
   firstDate: IsoDate | null;
   lastDate: IsoDate | null;
   warnings: string[];
+  /** For another bank's file: the account its chosen columns are for. */
+  accountName?: string;
+}
+
+/** A file from a bank Monarchy doesn't know: its first rows, and a guess at its columns. */
+export interface UnknownColumns {
+  rows: string[][];
+  guess: CsvLayout;
 }
 
 export type ParseStatementResult =
-  { ok: true; statement: ParsedStatement } | { ok: false; error: string };
+  { ok: true; statement: ParsedStatement } | { ok: false; error: string; columns?: UnknownColumns };
 
 interface FormatSpec {
   format: SourceFormat;
@@ -168,10 +179,15 @@ export function detectFormat(header: readonly string[]): SourceFormat | null {
 }
 
 /**
- * Parse a Chase or Amex CSV export. All-or-nothing: any bad row rejects the
- * whole file, so a half-imported statement can't happen.
+ * Parse a CSV export: Chase, Amex or Wells Fargo, or another bank's with columns chosen
+ * before (`layouts`). All-or-nothing: any bad row rejects the whole file, so a
+ * half-imported statement can't happen.
  */
-export function parseStatement(text: string, currency: CurrencyCode = 'USD'): ParseStatementResult {
+export function parseStatement(
+  text: string,
+  currency: CurrencyCode = 'USD',
+  layouts: readonly CsvLayout[] = [],
+): ParseStatementResult {
   const csv = parseCsv(text);
   if (!csv.ok) return { ok: false, error: csv.error };
   const [header, ...body] = csv.rows;
@@ -180,12 +196,24 @@ export function parseStatement(text: string, currency: CurrencyCode = 'USD'): Pa
   const format = detectFormat(header);
   const spec = SPECS.find((s) => s.format === format);
   if (!spec) {
-    return {
-      ok: false,
-      error:
-        'This doesn’t look like a Chase or Amex CSV export. ' +
-        `Its columns are: ${header.map((h) => h.trim()).join(', ')}.`,
-    };
+    if (isWellsFargo(csv.rows)) return parseWellsFargo(csv.rows, currency);
+    const layout = layouts.find(
+      (l) => l.key === layoutKey(csv.rows, true) || l.key === layoutKey(csv.rows, false),
+    );
+    if (layout) return parseWithLayout(csv.rows, layout, currency);
+    const guess = guessLayout(csv.rows);
+    return guess
+      ? {
+          ok: false,
+          error: 'Monarchy doesn’t know this bank’s columns yet.',
+          columns: { rows: csv.rows.slice(0, 6), guess },
+        }
+      : {
+          ok: false,
+          error:
+            'This doesn’t look like a bank statement: it has no column of dates and amounts. ' +
+            `Its columns are: ${header.map((h) => h.trim()).join(', ')}.`,
+        };
   }
 
   const index = new Map(header.map((name, i) => [normalizeHeader(name), i]));
@@ -230,6 +258,83 @@ export function parseStatement(text: string, currency: CurrencyCode = 'USD'): Pa
     ok: true,
     statement: {
       format: spec.format,
+      rows,
+      firstDate: dates[0] ?? null,
+      lastDate: dates.at(-1) ?? null,
+      warnings,
+    },
+  };
+}
+
+const WF_PURCHASE = /^(RECURRING )?PURCHASE AUTHORIZED ON\b/i;
+
+/**
+ * Wells Fargo's "Comma delimited" download has no column names: date, amount (money out
+ * negative), "*", a blank, description.
+ */
+function isWellsFargo(rows: readonly (readonly string[])[]): boolean {
+  const [first] = rows;
+  return (
+    first !== undefined &&
+    first.length === 5 &&
+    parseUsDate(first[0] ?? '') !== null &&
+    parseAmount(first[1] ?? '', 'USD').ok &&
+    first[2]?.trim() === '*'
+  );
+}
+
+function parseWellsFargo(
+  rows: readonly (readonly string[])[],
+  currency: CurrencyCode,
+): ParseStatementResult {
+  const layout: CsvLayout = {
+    key: 'wells-fargo',
+    hasHeader: false,
+    date: 0,
+    description: 4,
+    amount: { kind: 'one', column: 1, moneyOut: 'negative' },
+    name: '',
+  };
+  const read = readWithLayout(rows, layout, currency);
+  if (!read.ok) return read;
+  const purchases = read.rows.filter((r) => WF_PURCHASE.test(r.description));
+  const warnings: string[] = [];
+  if (purchases.length > 0 && purchases.every((r) => r.amount > 0)) {
+    return {
+      ok: false,
+      error:
+        'The amounts in this file look reversed (card purchases are positive, but Wells Fargo shows them as negative). Nothing was imported.',
+    };
+  }
+  if (purchases.length === 0 && read.rows.length > 0) {
+    warnings.push('Couldn’t double-check the sign of amounts: no card purchases in this file.');
+  }
+  return statementOf('wells-fargo', read.rows, warnings);
+}
+
+function parseWithLayout(
+  rows: readonly (readonly string[])[],
+  layout: CsvLayout,
+  currency: CurrencyCode,
+): ParseStatementResult {
+  const read = readWithLayout(rows, layout, currency);
+  if (!read.ok) return read;
+  const result = statementOf('csv', read.rows, []);
+  if (result.ok) result.statement.accountName = layout.name;
+  return result;
+}
+
+function statementOf(
+  format: SourceFormat,
+  read: readonly { line: number; date: IsoDate; amount: Minor; description: string }[],
+  warnings: string[],
+): ParseStatementResult {
+  const rows = read.map((r) => ({ ...r, bankCategory: null, bankType: null }));
+  const dates = rows.map((r) => r.date).sort();
+  return {
+    ok: true,
+    statement: {
+      format,
       rows,
       firstDate: dates[0] ?? null,
       lastDate: dates.at(-1) ?? null,

@@ -198,6 +198,26 @@ test.describe('iPhone traps', () => {
     await expect(card).toHaveCount(0);
   });
 
+  test('another bank’s file asks which column is which, and fits the screen', async ({ page }) => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Import statements' }).click();
+    // The browser empties the picked file list when the input is reset for the next pick.
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'export.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'Posted,Payee,Withdrawal,Deposit\n12/03/2026,CORNER MARKET,12.50,\n12/02/2026,PAYROLL,,1000.00\n',
+      ),
+    });
+    const card = page.getByRole('group', { name: 'Columns of export.csv' });
+    await expect(card).toBeVisible();
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+    await card.getByLabel('Account name').fill('Credit union');
+    await card.getByRole('button', { name: 'Use these columns' }).click();
+    await page.getByRole('button', { name: 'Import 2 transactions' }).click();
+    await expect(page.getByText('Added 2 transactions.')).toBeVisible();
+  });
+
   test('a row’s › isn’t read out as part of its name', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Settings');

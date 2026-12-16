@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import amexCsv from '../import/fixtures/amex.csv?raw';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
+import wellsFargoCsv from '../import/fixtures/wells-fargo.csv?raw';
 import { App } from './App';
 
 vi.mock('virtual:pwa-register/react', () => ({
@@ -73,7 +74,9 @@ describe('import flow', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
     await chooseFiles([csvFile('notes.csv', 'Name,Phone\nA,1\n')]);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/doesn’t look like a Chase or Amex/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /doesn’t look like a bank statement/,
+    );
   });
 
   it('shows how far reading has got, and lists a file it couldn’t open', async () => {
@@ -116,5 +119,50 @@ describe('import flow', () => {
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     expect(screen.getByText('activity.csv')).toBeVisible();
     expect(screen.getByRole('button', { name: /^Import \d+ transactions?$/ })).toBeVisible();
+  });
+
+  it('imports a Wells Fargo download, which has no column names', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
+    await chooseFiles([csvFile('Checking1.csv', wellsFargoCsv)]);
+    expect(await screen.findByDisplayValue('New account: Wells Fargo')).toBeInTheDocument();
+    expect(screen.getByText(/^Wells Fargo · 5 transactions/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import 5 transactions' }));
+    expect(await screen.findByText('Added 5 transactions.')).toBeInTheDocument();
+  });
+
+  it('asks which column is which for another bank, once', async () => {
+    const user = userEvent.setup();
+    const text =
+      'Posted,Payee,Withdrawal,Deposit,Balance\n' +
+      '12/03/2026,CORNER MARKET,12.50,,987.50\n' +
+      '12/02/2026,ACME CORP PAYROLL,,1000.00,1000.00\n';
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Import (more )?statements$/ }));
+    await chooseFiles([csvFile('export.csv', text)]);
+
+    const card = await screen.findByRole('group', { name: 'Columns of export.csv' });
+    // The guess, read out to check.
+    expect(within(card).getByLabelText('Amounts')).toHaveDisplayValue(
+      'Money out and in are separate',
+    );
+    expect(within(card).getByRole('list', { name: 'Read this way' })).toHaveTextContent(
+      /CORNER MARKET · -\$12\.50.*ACME CORP PAYROLL · \$1,000\.00/,
+    );
+    const use = within(card).getByRole('button', { name: 'Use these columns' });
+    expect(use).toBeDisabled();
+    await user.type(within(card).getByLabelText('Account name'), 'Credit union');
+    await user.click(use);
+
+    expect(await screen.findByDisplayValue('New account: Credit union')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import 2 transactions' }));
+    expect(await screen.findByText('Added 2 transactions.')).toBeInTheDocument();
+
+    // The next file from that bank goes straight in.
+    await user.click(screen.getByRole('button', { name: 'Import more' }));
+    await chooseFiles([csvFile('export-2.csv', text)]);
+    expect(await screen.findByDisplayValue('Credit union')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Columns of/ })).not.toBeInTheDocument();
   });
 });

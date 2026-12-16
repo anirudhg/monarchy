@@ -1,11 +1,14 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { CsvLayout } from '../domain/model';
 import { openMonarchyDb } from './db';
 import {
   getSettingsSummary,
+  listCsvLayouts,
   markAiOffered,
   removeApiKey,
   saveApiKey,
+  saveCsvLayout,
   setAiEnabled,
   SettingsError,
 } from './settings';
@@ -102,5 +105,25 @@ describe('the AI offer after an import', () => {
     await markAiOffered(db, 'h1');
     expect(await getSettingsSummary(db, 'h1')).toMatchObject({ aiOffered: true });
     expect(await getSettingsSummary(db, 'h2')).toMatchObject({ aiOffered: false });
+  });
+
+  it('keeps one set of columns per layout, for this household only', async () => {
+    const db = await freshDb();
+    const layout: CsvLayout = {
+      key: 'names:date|payee|amount',
+      hasHeader: true,
+      date: 0,
+      description: 1,
+      amount: { kind: 'one', column: 2, moneyOut: 'negative' },
+      name: 'Credit union',
+    };
+    await saveCsvLayout(db, 'h1', layout);
+    await saveCsvLayout(db, 'h1', { ...layout, name: 'Credit union checking' });
+    await saveCsvLayout(db, 'h1', { ...layout, key: 'columns:4' });
+    expect((await listCsvLayouts(db, 'h1')).map((l) => [l.key, l.name])).toEqual([
+      ['names:date|payee|amount', 'Credit union checking'],
+      ['columns:4', 'Credit union'],
+    ]);
+    expect(await listCsvLayouts(db, 'h2')).toEqual([]);
   });
 });

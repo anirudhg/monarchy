@@ -27,3 +27,15 @@ export function daysBetween(a: IsoDate, b: IsoDate): number {
 export function monthOf(date: IsoDate): string {
   return date.slice(0, 7);
 }
+
+/** "YYYY-MM-DD", checked: null for anything else or an impossible date. */
+export function parseIsoDate(input: string): IsoDate | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
+  if (!match) return null;
+  return parseUsDate(`${match[2] ?? ''}/${match[3] ?? ''}/${match[1] ?? ''}`);
+}
+
+/** A date as banks write them in CSV files: US style or YYYY-MM-DD. */
+export function parseBankDate(input: string): IsoDate | null {
+  return parseUsDate(input) ?? parseIsoDate(input);
+}

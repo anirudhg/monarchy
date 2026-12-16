@@ -31,7 +31,7 @@ const PROCESSOR_PREFIXES = [
  * Bump when cleanup changes (a brand added, a rule fixed), so names already
  * stored are cleaned up again. See storage/merchants.ts.
  */
-export const MERCHANT_CLEANUP_VERSION = 3;
+export const MERCHANT_CLEANUP_VERSION = 4;
 
 const US_STATES =
   'AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY';
@@ -86,6 +86,8 @@ export function normalizeMerchant(description: string): string {
   // ACH descriptions from Chase checking: "PG&E WEBRECURRING PPD ID: 9876543210".
   text = text.replace(/\s+(PPD|CCD|WEB|TEL)\s+ID:\s*\S+.*$/i, '');
   text = text.replace(/\s+transaction#:\s*\S+.*$/i, '');
+  // Wells Fargo card purchases end with a reference and the card: "S386340123456789 CARD 0001".
+  text = text.replace(/\s+[SP]\d{8,}\s+CARD\s+\d{4}$/i, '');
 
   for (const prefix of BANK_PREFIXES) text = text.replace(prefix, '');
   const brand = brandFor(text);

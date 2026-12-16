@@ -71,6 +71,31 @@ describe('suggestAccount', () => {
     const choice = suggestAccount('chase-checking', noHints, [card1234]);
     expect(choice.kind).toBe('new');
   });
+
+  it('puts a Wells Fargo file into the Wells Fargo account, whatever its type', () => {
+    const wf = account({ id: 'wf', institution: 'wells-fargo', kind: 'checking' });
+    expect(suggestAccount('wells-fargo', noHints, [card1234, wf])).toEqual({
+      kind: 'existing',
+      accountId: 'wf',
+    });
+    expect(suggestAccount('wells-fargo', noHints, [card1234])).toMatchObject({
+      kind: 'new',
+      name: 'Wells Fargo',
+      institution: 'wells-fargo',
+    });
+  });
+
+  it('puts another bank’s file into the account named with its columns', () => {
+    const union = account({ id: 'cu', institution: 'other', name: 'Credit union' });
+    expect(suggestAccount('csv', noHints, [union], 'credit union')).toEqual({
+      kind: 'existing',
+      accountId: 'cu',
+    });
+    const citi = suggestAccount('csv', noHints, [union], 'Citi card');
+    expect(citi).toMatchObject({ kind: 'new', name: 'Citi card', institution: 'other' });
+    // A different name is a different new account.
+    expect(choiceKey(citi)).not.toBe(choiceKey(suggestAccount('csv', noHints, [], 'Other')));
+  });
 });
 
 describe('newAccountName and choiceKey', () => {
@@ -86,6 +111,17 @@ describe('newAccountName and choiceKey', () => {
 });
 
 describe('readStatementFile', () => {
+  it('keeps an unknown bank’s file, to read again once its columns are chosen', () => {
+    const text = 'Date,Payee,Amount\n12/01/2026,CORNER MARKET,-4.50\n';
+    const file = readStatementFile('export.csv', text, 'USD');
+    expect(file).toMatchObject({ ok: false, text, columns: { guess: { date: 0 } } });
+    if (file.ok || !file.columns) throw new Error('expected columns to choose');
+    const again = readStatementFile('export.csv', text, 'USD', [
+      { ...file.columns.guess, name: 'Credit union' },
+    ]);
+    expect(again.ok && again.statement.accountName).toBe('Credit union');
+  });
+
   it('parses the file and reads file name hints', () => {
     const file = readStatementFile(
       'Chase1234_Activity20261101_20261130_20261201.CSV',

@@ -5,7 +5,7 @@ import {
   type AiLogRow,
   type MonthKey,
 } from '../domain/aiLog';
-import type { Id, Rule, Settings } from '../domain/model';
+import type { CsvLayout, Id, Rule, Settings } from '../domain/model';
 import { checkApiKey, keyHint } from '../domain/settings';
 import { abortQuietly } from './abort';
 import type { MonarchyDb } from './schema';
@@ -113,4 +113,21 @@ export async function logAi(
 /** The key itself, for the AI request only (storage/ai.ts). Never pass it to the screen. */
 export async function readApiKey(db: MonarchyDb, householdId: Id): Promise<string | null> {
   return (await db.get('settings', householdId))?.apiKey ?? null;
+}
+
+/** Columns chosen for other banks' CSV files. */
+export async function listCsvLayouts(db: MonarchyDb, householdId: Id): Promise<CsvLayout[]> {
+  return (await db.get('settings', householdId))?.csvLayouts ?? [];
+}
+
+/** Keeps a bank's columns for its later files, in place of any chosen before for the same key. */
+export async function saveCsvLayout(
+  db: MonarchyDb,
+  householdId: Id,
+  layout: CsvLayout,
+): Promise<void> {
+  await update(db, householdId, (s) => ({
+    ...s,
+    csvLayouts: [...(s.csvLayouts ?? []).filter((l) => l.key !== layout.key), layout],
+  }));
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Account, Household, Id } from '../domain/model';
+import type { Account, CsvLayout, Household, Id } from '../domain/model';
 import { formatMoney } from '../domain/money';
 import {
   choiceKey,
@@ -17,9 +17,11 @@ import { FORMAT_LABEL, type ParsedStatement } from '../import/formats';
 import type { ExistingTransaction, PlannedRow } from '../import/plan';
 import { createAccount, listAccounts } from '../storage/accounts';
 import { listRules } from '../storage/rules';
+import { listCsvLayouts, saveCsvLayout } from '../storage/settings';
 import type { MonarchyDb } from '../storage/schema';
 import { commitImport, importCoverage, transactionsNear } from '../storage/transactions';
 import { AiOffer } from './AiOffer';
+import { ColumnsCard } from './ColumnsCard';
 import { formatDate } from './format';
 
 interface Props {
@@ -36,6 +38,10 @@ interface Props {
 }
 
 type GoodFile = Extract<ReadFile, { ok: true }>;
+type FailedFile = Extract<ReadFile, { ok: false }>;
+
+const suggest = (file: GoodFile, accounts: readonly Account[]) =>
+  suggestAccount(file.statement.format, file.hints, accounts, file.statement.accountName ?? null);
 
 interface Selected {
   file: GoodFile;
@@ -45,7 +51,7 @@ interface Selected {
 type Stage =
   | { name: 'pick' }
   | { name: 'reading'; done: number; total: number }
-  | { name: 'preview'; selected: Selected[]; failed: Extract<ReadFile, { ok: false }>[] }
+  | { name: 'preview'; selected: Selected[]; failed: FailedFile[] }
   | { name: 'saving' }
   | { name: 'done'; added: number; skipped: number }
   | { name: 'error'; message: string };
@@ -68,15 +74,18 @@ export function ImportScreen({
 
   async function onFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    const total = files.length;
+    // Copied before anything waits: the list empties when the input is reset for the next pick.
+    const picked = [...files];
+    const total = picked.length;
     let done = 0;
     setStage({ name: 'reading', done, total });
     try {
+      const layouts = await listCsvLayouts(db, household.id);
       const read = await Promise.all(
-        [...files].map(async (f): Promise<ReadFile> => {
+        picked.map(async (f): Promise<ReadFile> => {
           let file: ReadFile;
           try {
-            file = readStatementFile(f.name, await f.text(), household.currency);
+            file = readStatementFile(f.name, await f.text(), household.currency, layouts);
           } catch (error) {
             // iOS can fail to hand over a file, such as one still in iCloud.
             console.error(error);
@@ -97,9 +106,9 @@ export function ImportScreen({
         name: 'preview',
         selected: good.map((file) => ({
           file,
-          choice: suggestAccount(file.statement.format, file.hints, current),
+          choice: suggest(file, current),
         })),
-        failed: read.filter((r): r is Extract<ReadFile, { ok: false }> => !r.ok),
+        failed: read.filter((r): r is FailedFile => !r.ok),
       });
     } catch (error) {
       console.error(error);
@@ -108,6 +117,21 @@ export function ImportScreen({
         message: 'Something went wrong while reading the files. Nothing was imported.',
       });
     }
+  }
+
+  // Another bank's file, once its columns are chosen: kept for its later files, read, and added.
+  async function useColumns(failed: FailedFile, layout: CsvLayout): Promise<string | null> {
+    if (stage.name !== 'preview' || failed.text === undefined) return null;
+    const file = readStatementFile(failed.fileName, failed.text, household.currency, [layout]);
+    if (!file.ok) return file.error;
+    await saveCsvLayout(db, household.id, layout);
+    const current = await listAccounts(db, household.id);
+    setStage({
+      ...stage,
+      selected: [...stage.selected, { file, choice: suggest(file, current) }],
+      failed: stage.failed.filter((f) => f !== failed),
+    });
+    return null;
   }
 
   if (stage.name === 'reading') {
@@ -166,6 +190,7 @@ export function ImportScreen({
         onChange={(selected) => {
           setStage({ ...stage, selected });
         }}
+        onColumns={useColumns}
         onCancel={() => {
           setStage({ name: 'pick' });
         }}
@@ -246,8 +271,10 @@ interface PreviewProps {
   household: Household;
   accounts: Account[];
   selected: Selected[];
-  failed: Extract<ReadFile, { ok: false }>[];
+  failed: FailedFile[];
   onChange: (selected: Selected[]) => void;
+  /** Another bank's file, read with the columns chosen for it. */
+  onColumns: (file: FailedFile, layout: CsvLayout) => Promise<string | null>;
   onCancel: () => void;
   onSave: (plans: BatchPlan[], keep: ReadonlySet<string>) => Promise<void>;
 }
@@ -262,6 +289,7 @@ function Preview({
   selected,
   failed,
   onChange,
+  onColumns,
   onCancel,
   onSave,
 }: PreviewProps) {
@@ -314,12 +342,22 @@ function Preview({
     <section>
       <h1>Import</h1>
 
-      {failed.map((f) => (
-        <div key={f.fileName} className="card notice" role="alert">
-          <strong>{f.fileName}</strong>
-          <p>{f.error}</p>
-        </div>
-      ))}
+      {failed.map((f) =>
+        f.columns ? (
+          <ColumnsCard
+            key={f.fileName}
+            fileName={f.fileName}
+            columns={f.columns}
+            currency={household.currency}
+            onUse={(layout) => onColumns(f, layout)}
+          />
+        ) : (
+          <div key={f.fileName} className="card notice" role="alert">
+            <strong>{f.fileName}</strong>
+            <p>{f.error}</p>
+          </div>
+        ),
+      )}
 
       {selected.map((s, i) => {
         const plan = plans?.[i]?.plan;
@@ -430,7 +468,11 @@ function AccountPicker({
   onChange: (choice: AccountChoice) => void;
 }) {
   const options = compatibleAccounts(file.statement.format, accounts);
-  const fresh = newAccountChoice(file.statement.format, file.hints.last4);
+  const fresh = newAccountChoice(
+    file.statement.format,
+    file.hints.last4,
+    file.statement.accountName ?? null,
+  );
   return (
     <label className="field">
       <span className="muted small">Account</span>

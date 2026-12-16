@@ -3,6 +3,7 @@ import amexExtendedCsv from './fixtures/amex-extended.csv?raw';
 import amexCsv from './fixtures/amex.csv?raw';
 import chaseCardCsv from './fixtures/chase-card.csv?raw';
 import chaseCheckingCsv from './fixtures/chase-checking.csv?raw';
+import wellsFargoCsv from './fixtures/wells-fargo.csv?raw';
 import { detectFormat, parseStatement, type ParsedStatement } from './formats';
 
 const FIXTURES: Record<string, string> = {
@@ -122,6 +123,39 @@ describe('Amex export', () => {
   });
 });
 
+describe('Wells Fargo export', () => {
+  it('reads the headerless file: date, amount, *, blank, description, signs kept', () => {
+    const statement = parsed(wellsFargoCsv);
+    expect(statement.format).toBe('wells-fargo');
+    expect(statement.rows).toHaveLength(5);
+    expect(statement.rows[0]).toEqual({
+      line: 1,
+      date: '2026-12-08',
+      amount: -475,
+      description:
+        'PURCHASE AUTHORIZED ON 12/06 BLUE BOTTLE COFFEE OAKLAND CA S386340123456789 CARD 0001',
+      bankCategory: null,
+      bankType: null,
+    });
+    expect(statement.rows[1]?.amount).toBe(250000);
+    expect(statement).toMatchObject({
+      firstDate: '2026-11-28',
+      lastDate: '2026-12-08',
+      warnings: [],
+    });
+  });
+
+  it('rejects a file whose card purchases are positive', () => {
+    const flipped = wellsFargoCsv
+      .replace('"-4.75"', '"4.75"')
+      .replace('"-62.10"', '"62.10"')
+      .replace('"-15.49"', '"15.49"');
+    const result = parseStatement(flipped);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toMatch(/reversed/);
+  });
+});
+
 describe('sign checks', () => {
   it('rejects an Amex file whose payments are positive (already flipped)', () => {
     const result = parseStatement(
@@ -154,10 +188,21 @@ describe('sign checks', () => {
 });
 
 describe('bad files', () => {
-  it('explains an unrecognized file', () => {
-    const result = parseStatement('Date,Payee,Amount\n12/01/2026,X,1\n');
+  it('asks for another bank’s columns, then reads its files with them', () => {
+    const text = 'Date,Payee,Amount\n12/01/2026,CORNER MARKET,-4.50\n';
+    const result = parseStatement(text);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/Chase or Amex.*Date, Payee, Amount/);
+    if (result.ok || !result.columns) throw new Error('expected columns to choose');
+    expect(result.columns.rows[0]).toEqual(['Date', 'Payee', 'Amount']);
+    expect(result.columns.guess).toMatchObject({ date: 0, description: 1, hasHeader: true });
+
+    const layout = { ...result.columns.guess, name: 'Credit union' };
+    const statement = parseStatement(text, 'USD', [layout]);
+    expect(statement.ok && statement.statement).toMatchObject({
+      format: 'csv',
+      accountName: 'Credit union',
+      rows: [{ line: 2, date: '2026-12-01', amount: -450, description: 'CORNER MARKET' }],
+    });
   });
 
   it('rejects the whole file on a bad row, naming the line', () => {

@@ -20,10 +20,11 @@ export interface Household {
   createdAt: IsoDateTime;
 }
 
-export type Institution = 'chase' | 'amex';
+/** `other`: a bank whose columns were chosen on import (decision 0023). */
+export type Institution = 'chase' | 'amex' | 'wells-fargo' | 'other';
 export type AccountKind = 'checking' | 'credit_card';
-/** Which bank export a file came from. */
-export type StatementSource = 'chase-card' | 'chase-checking' | 'amex';
+/** Which bank export a file came from. `csv`: another bank's, read with its chosen columns. */
+export type StatementSource = 'chase-card' | 'chase-checking' | 'amex' | 'wells-fargo' | 'csv';
 
 export interface Account {
   id: Id;
@@ -156,6 +157,26 @@ export interface Settings {
   merchantCleanup?: number;
   /** Rules the last cleanup changed or couldn't, until you dismiss the notice. */
   cleanupRules?: { updated: Id[]; check: Id[] };
+  /** Columns chosen for other banks' CSV files, by layout key. Absent: none yet. */
+  csvLayouts?: CsvLayout[];
+}
+
+/**
+ * Which column is which, in a CSV file from a bank Monarchy doesn't know: chosen once, on
+ * import, and kept for that bank's later files (decision 0023). Read by `import/layout.ts`.
+ */
+export interface CsvLayout {
+  /** The files it's for: their column names, or how many columns there are without them. */
+  key: string;
+  /** The first row is column names, not a transaction. */
+  hasHeader: boolean;
+  date: number;
+  description: number;
+  amount:
+    | { kind: 'one'; column: number; moneyOut: 'negative' | 'positive' }
+    | { kind: 'two'; out: number; in: number };
+  /** The account its transactions go into, like "Citi card". Empty until it's named. */
+  name: string;
 }
 
 export interface Import {
