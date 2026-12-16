@@ -284,7 +284,8 @@ function foundIn(
 
 /**
  * Card credits that pay a charge back: money in on the same account, from two days before it
- * to ten after, for the same amount (within 1%), or for less from the same merchant. Each
+ * to ten after, for the same amount (within 1%, which pays it in full), or for less from the same
+ * merchant. Each
  * credit pays back one charge. `back` goes by the latest charge whose credit could have come
  * by `asOf`, and the yearly cost is net of it.
  */
@@ -318,7 +319,8 @@ function withCredits(
       if (!match) continue;
       used.add(match.id);
       creditIds.push(match.id);
-      paid.set(c.id, Math.min(cents(match), cents(c)));
+      // Within 1% pays it in full.
+      paid.set(c.id, same(cents(match), cents(c)) ? cents(c) : Math.min(cents(match), cents(c)));
     }
     if (creditIds.length === 0) return item;
     let back = 0;

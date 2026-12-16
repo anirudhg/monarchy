@@ -348,6 +348,15 @@ describe('card credits', () => {
     expect(item?.creditIds).toHaveLength(12);
   });
 
+  it('counts a credit within 1% as paying it back in full', () => {
+    const app = monthly('Apple', '2026-01', 12, 21.78);
+    const back = app.map((c) => credit('Card Credit', plusDays(c.date, 1), 21.67));
+    expect(find([...app, ...back]).items[0]).toMatchObject({
+      back: minor(2178),
+      perYear: minor(0),
+    });
+  });
+
   it('nets part of a charge when the merchant pays some back', () => {
     const netflix = monthly('Netflix', '2026-01', 12, 15.49);
     const back = netflix.map((c) => credit('Netflix', plusDays(c.date, 1), 10));

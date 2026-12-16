@@ -173,10 +173,17 @@ describe('recurring', () => {
         .getAllByRole('button', { pressed: false })
         .map((b) => b.textContent);
     expect(listed()).toEqual([
-      `Home Loan$3,678.00Monthly · ${card} · $44,136 a year · was $3,600 until Nov`,
+      `Home Loan$3,678.00Monthly · ${card} · $44,136 a year`,
       `Apple$10.99Monthly · ${card} · $132 a year`,
       `Apple$2.99Monthly · ${card} · $36 a year`,
     ]);
+
+    // The earlier price is in its details.
+    await user.click(within(section()).getByRole('button', { name: /^Home Loan/ }));
+    const loan = screen.getByRole('region', { name: 'Home Loan details' });
+    expect(loan).toHaveTextContent('NextJan 1, 2027');
+    expect(loan).toHaveTextContent('Pricewas $3,600 until Nov 2026');
+    await user.click(within(section()).getByRole('button', { name: /^Home Loan/, pressed: true }));
 
     // One of several at a merchant can be named.
     await user.click(within(section()).getByRole('button', { name: /^Apple\$2\.99/ }));
@@ -239,7 +246,9 @@ describe('recurring', () => {
     const section = screen.getByRole('region', { name: 'Uncategorized' });
     await user.click(within(section).getByRole('button', { name: 'Uncategorized' }));
     const row = within(section).getByRole('button', { name: /^Uber One/ });
-    expect(row).toHaveTextContent('Uber One$9.99Monthly · Chase checking ••0001 · reimbursed');
+    expect(row).toHaveTextContent(
+      'Uber One$9.99Monthly · Chase checking ••0001 · $0 a year · reimbursed',
+    );
     await user.click(row);
     const details = screen.getByRole('region', { name: 'Uber One details' });
     expect(details).toHaveTextContent('This year$0');

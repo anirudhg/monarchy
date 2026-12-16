@@ -178,18 +178,14 @@ export function RecurringReport({
     { id: 'stopped', name: 'Stopped', list: filtered.filter((i) => i.stopped) },
   ].filter((section) => section.list.length > 0);
 
+  /** Always how often, account, then yearly cost (or when it stopped); then whether paid back. */
   const meta = (item: Recurring) => {
-    if (item.stopped) return `Last charged ${formatDay(item.last)} · ${account(item)}`;
-    const reimbursed = item.back >= item.amount;
-    const back = reimbursed ? 'reimbursed' : item.back > 0 && `${money(item.back)} back`;
-    const extra = !item.steady
-      ? item.range && `${whole(item.range[0])} to ${whole(item.range[1])}`
-      : item.every === 'year'
-        ? `next ${formatDay(item.next)}`
-        : !reimbursed && `${whole(item.perYear)} a year`;
-    const was =
-      item.previous && `was ${whole(item.previous.amount)} until ${monthName(item.previous.until)}`;
-    return [EVERY[item.every], account(item), back, extra, was].filter(Boolean).join(' · ');
+    if (item.stopped)
+      return [EVERY[item.every], account(item), `Last charged ${formatDay(item.last)}`].join(' · ');
+    const back = item.back >= item.amount ? 'reimbursed' : item.back > 0 ? 'part reimbursed' : null;
+    return [EVERY[item.every], account(item), `${whole(item.perYear)} a year`, back]
+      .filter(Boolean)
+      .join(' · ');
   };
 
   const details = (item: Recurring) => {
@@ -214,10 +210,32 @@ export function RecurringReport({
               <dt>Every</dt>
               <dd>{when(item)}</dd>
             </div>
+            {!item.stopped && (
+              <div className="value-row">
+                <dt>Next</dt>
+                <dd>{formatDate(item.next)}</dd>
+              </div>
+            )}
             <div className="value-row">
               <dt>Since</dt>
               <dd>{formatShortMonth(item.first.slice(0, 7))}</dd>
             </div>
+            {item.previous && (
+              <div className="value-row">
+                <dt>Price</dt>
+                <dd>
+                  was {whole(item.previous.amount)} until {formatShortMonth(item.previous.until)}
+                </dd>
+              </div>
+            )}
+            {item.range && (
+              <div className="value-row">
+                <dt>Range</dt>
+                <dd>
+                  {whole(item.range[0])} to {whole(item.range[1])}
+                </dd>
+              </div>
+            )}
             <div className="value-row">
               <dt>This year</dt>
               <dd>{whole(minor(thisYear))}</dd>

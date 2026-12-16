@@ -259,6 +259,9 @@ Spec: see `docs/requirements.md`.
       merchant's charges apart; Recurring nets card credits that pay a charge back
       ("reimbursed") (user feedback, Dec 2026; decisions 0011, 0015, 0021). Tags wait until
       these have been tried.
+- [x] Recurring rows: one line, always how often · account · yearly cost, then "reimbursed";
+      next date, range and earlier price moved to details (user feedback, Dec 2026; decision
+      0021). New York Times, Hulu ("HLU*") and Clear join the brand list (decision 0015).
 - [ ] Month exclusion and one-off tagging
 
 ## Milestone 5: paycheck breakdown (spec v1.2)

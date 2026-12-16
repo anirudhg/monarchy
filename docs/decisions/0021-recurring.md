@@ -104,3 +104,12 @@ and its details show **Paid back** and list the credits with its charges. Whethe
 goes by the latest charge whose credit could have come by what's been imported. Spending was
 already net when the credit is filed under the same sub-category. Tags wait until the user has
 tried this (user, Dec 2026).
+
+## Revision (v5, 2026-12-16): one line, always the same parts
+
+The user found the line under each name inconsistent (sometimes the yearly cost, sometimes the
+next date, a range, an earlier price or what's paid back). Every row's line is now **how often
+· account · yearly cost**, net of what's paid back, then "reimbursed" or "part reimbursed" when a
+card pays it back. A stopped one shows when it was last charged in place of the yearly cost. The
+next date, the range of an amount that varies and an earlier price ("was $17 until Feb 2026")
+moved to its details (Next, Range, Price). A credit within 1% of a charge pays it back in full.
