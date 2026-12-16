@@ -2,8 +2,8 @@ import type { IsoDate } from '../domain/model';
 
 /**
  * Parse a US bank date, "MM/DD/YYYY" (or "M/D/YYYY", or a 2-digit year
- * meaning 20YY), into "YYYY-MM-DD". Returns null for anything else or for
- * impossible dates like 02/30/2026.
+ * meaning 20YY), into "YYYY-MM-DD". Returns null for anything else, for
+ * impossible dates like 02/30/2026, and for years outside 1900 to 2100.
  */
 export function parseUsDate(input: string): IsoDate | null {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(input.trim());
@@ -12,6 +12,9 @@ export function parseUsDate(input: string): IsoDate | null {
   const day = Number(match[2]);
   const yearText = match[3] ?? '';
   const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+  // No bank statement is from before 1900 or after 2100; dates out there are mistakes or
+  // attacks, and would make every month between them count (audit F3).
+  if (year < 1900 || year > 2100) return null;
   if (month < 1 || month > 12 || day < 1) return null;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (day > daysInMonth) return null;

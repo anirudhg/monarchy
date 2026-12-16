@@ -36,3 +36,13 @@ describe('readFileNameHints', () => {
     expect(readFileNameHints('my chase export.csv').last4).toBeNull();
   });
 });
+
+describe('file name date limits (audit F3)', () => {
+  it('ignores a range outside 1900 to 2100', () => {
+    expect(readFileNameHints('Chase1234_Activity00000101_99991231.CSV')).toEqual({
+      last4: '1234',
+      from: null,
+      to: null,
+    });
+  });
+});

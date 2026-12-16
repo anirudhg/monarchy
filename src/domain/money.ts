@@ -86,12 +86,18 @@ export function parseAmount(input: string, currency: CurrencyCode): ParseResult 
 
   const digits = (whole ?? '0').replaceAll(',', '') + fractionDigits.padEnd(exponent, '0');
   const value = Number(digits);
-  if (!Number.isSafeInteger(value)) {
+  if (!Number.isSafeInteger(value) || value > MAX_AMOUNT) {
     return { ok: false, error: `Amount too large: “${input}”` };
   }
   // Avoid producing -0.
   return { ok: true, value: minor(negative && value !== 0 ? -value : value) };
 }
+
+/**
+ * The most one transaction can be, in minor units: 100 million dollars. Any real statement is far
+ * under it, and it keeps totals of up to 900,000 transactions exact (audit F2).
+ */
+export const MAX_AMOUNT = 10_000_000_000;
 
 export function sum(amounts: Iterable<Minor>): Minor {
   let total = 0;

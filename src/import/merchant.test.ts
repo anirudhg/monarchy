@@ -141,3 +141,16 @@ describe('payment apps', () => {
     expect(normalizeMerchant(input)).toBe(expected);
   });
 });
+
+describe('hostile descriptions (audit F5)', () => {
+  it.each([
+    ['A' + '-'.repeat(40_000) + 'B'],
+    ['A ' + '.COM/'.repeat(8_000) + ' B'],
+    ['A' + ' 1'.repeat(20_000)],
+    ['x'.repeat(50_000)],
+  ])('cleans a 40,000-character description quickly', (description) => {
+    const start = performance.now();
+    normalizeMerchant(description);
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+});

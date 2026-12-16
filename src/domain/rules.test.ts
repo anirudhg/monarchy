@@ -360,3 +360,17 @@ describe('rulesForNewNames', () => {
     expect(rulesForNewNames(rules, before, after)).toEqual({ updated: [], check: [] });
   });
 });
+
+describe('suggestRule on hostile text (audit F5)', () => {
+  it('is quick on a 40,000-character merchant', () => {
+    const start = performance.now();
+    suggestRule({ merchant: 'a'.repeat(40_000) }, 'transfer');
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
+  it('still stops at the first word with a digit', () => {
+    expect(suggestRule({ merchant: 'Online Transfer to Sav ...4321 x' }, 'transfer').text).toBe(
+      'Online Transfer to Sav',
+    );
+  });
+});

@@ -106,6 +106,20 @@ describe('import flow', () => {
     expect(alert).toHaveTextContent('Couldn’t open this file. Try choosing it again.');
   });
 
+  it('refuses a file too big to be a statement, without reading it (audit F5)', async () => {
+    render(<App />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Import (more )?statements$/ }),
+    );
+    const huge = csvFile('huge.csv', '');
+    Object.defineProperty(huge, 'size', { value: 20 * 1024 * 1024 });
+    huge.text = () => Promise.reject(new Error('read a huge file'));
+    await chooseFiles([huge]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('huge.csv');
+    expect(alert).toHaveTextContent('This file is too big to be a bank statement.');
+  });
+
   it('keeps an import where it was while you look at another tab', async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -165,14 +165,17 @@ function describe(
   const before = change !== null && change !== 'varies' ? charges[change.at - 1] : undefined;
   const next = nextDate(latest.date, schedule.every);
   const perYear = amount * schedule.perYear;
-  const swingsALot = !steady && Math.max(...amounts) > Math.min(...amounts) * SWING;
+  // Reduce, not a spread: Safari throws past 65,536 arguments (audit F3).
+  const most = amounts.reduce((a, b) => Math.max(a, b));
+  const least = amounts.reduce((a, b) => Math.min(a, b));
+  const swingsALot = !steady && most > least * SWING;
   return {
     key,
     merchant: latest.merchant,
     every: schedule.every,
     amount: minor(amount),
     steady,
-    range: steady ? null : [minor(Math.min(...amounts)), minor(Math.max(...amounts))],
+    range: steady ? null : [minor(least), minor(most)],
     previous: before ? { amount: minor(cents(before)), until: before.date.slice(0, 7) } : null,
     first: charges[0]?.date ?? latest.date,
     last: latest.date,

@@ -1,4 +1,5 @@
 import type { IsoDate } from '../domain/model';
+import { parseIsoDate } from './dates';
 
 export interface FileNameHints {
   /** Last 4 digits of the account, when the bank puts them in the file name. */
@@ -10,9 +11,7 @@ export interface FileNameHints {
 
 function compactDate(text: string | undefined): IsoDate | null {
   if (!text) return null;
-  const iso = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
-  const parsed = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? iso : null;
+  return parseIsoDate(`${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`);
 }
 
 /**

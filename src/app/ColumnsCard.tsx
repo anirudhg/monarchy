@@ -5,6 +5,8 @@ import type { UnknownColumns } from '../import/formats';
 import { layoutKey, readWithLayout } from '../import/layout';
 import { formatDate } from './format';
 
+const MAX_COLUMNS = 100;
+
 type AmountChoice = 'negative' | 'positive' | 'two';
 
 /**
@@ -28,7 +30,8 @@ export function ColumnsCard({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { rows } = columns;
-  const width = Math.max(...rows.map((row) => row.length));
+  // A row of a million commas would mean a million options in each list (audit F5).
+  const width = Math.min(MAX_COLUMNS, Math.max(...rows.map((row) => row.length)));
   const sample = rows[layout.hasHeader ? 1 : 0] ?? [];
   const columnName = (i: number) => {
     const value = (sample[i] ?? '').trim();

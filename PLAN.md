@@ -284,7 +284,14 @@ and a security audit. No backups (requirement P3 stays).
 - [x] Settings › About has the storage status and version, in place of the footer. The empty
       Accounts screen drops its tagline.
 - [x] Bank logos in front of accounts, in one color; other banks get a letter (decision 0026).
-- [ ] Security audit with Fable: waiting for the user's go (it costs more).
+- [x] Security audit (Opus at max effort; Fable was out of usage): nothing critical or high.
+      Fixes, one commit each:
+  - [x] Crash guards: at most 100 million in one transaction, dates from 1900 to 2100, files
+        up to 10 MB, cleanup that stays quick on hostile text, and a failed page shows
+        "Something went wrong" with Back instead of a blank app.
+  - [ ] What AI sees: no digits or reference fields, no person-to-person payments; a timeout.
+  - [ ] Storage: household checks on import; a multi-file import saves all or nothing.
+  - [ ] CI: no redeploying an older commit; no install scripts; pinned-action test.
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.
 

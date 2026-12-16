@@ -30,3 +30,14 @@ describe('date helpers', () => {
     expect(monthOf('2026-12-09')).toBe('2026-12');
   });
 });
+
+describe('date limits (audit F3)', () => {
+  it('refuses years before 1900 or after 2100', () => {
+    expect(parseUsDate('01/01/0001')).toBeNull();
+    expect(parseUsDate('12/31/1899')).toBeNull();
+    expect(parseUsDate('12/31/9999')).toBeNull();
+    expect(parseUsDate('01/01/2101')).toBeNull();
+    expect(parseUsDate('01/01/1900')).toBe('1900-01-01');
+    expect(parseUsDate('12/31/2100')).toBe('2100-12-31');
+  });
+});

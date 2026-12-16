@@ -322,6 +322,11 @@ export function suggestRule(t: Pick<RuleTarget, 'merchant'>, kind: CategoryKind)
   } as const;
   const merchant = t.merchant.trim().replace(/\s+/g, ' ');
   if (kind !== 'transfer') return { ...base, match: 'contains', text: merchant };
-  const beforeNumbers = merchant.replace(/\s*\S*\d.*$/, '').trim();
+  // The words before the first one with a digit (a split, not a regex, to stay quick: audit F5).
+  const words = merchant.split(' ');
+  const firstWithDigit = words.findIndex((word) => /\d/.test(word));
+  const beforeNumbers = (firstWithDigit === -1 ? words : words.slice(0, firstWithDigit))
+    .join(' ')
+    .trim();
   return { ...base, match: 'startsWith', text: beforeNumbers || merchant };
 }

@@ -23,7 +23,7 @@ import { describeFilter } from './filterText';
 import { formatMonth, todayIso } from './format';
 import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
-import { useAsync } from './useAsync';
+import { toError, useAsync } from './useAsync';
 
 const MONTHS_PER_PAGE = 3;
 /** When sorted by amount there are no months: this many rows at a time. */
@@ -90,6 +90,8 @@ export function TransactionsScreen({
     { keepPrevious: true },
   );
 
+  // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
+  if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
   const { transactions, accountName, subcategoryName, tree, rules, askable } = data.value;
 

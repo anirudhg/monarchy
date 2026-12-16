@@ -32,7 +32,7 @@ import { RecurringReport, type RecurringEvery } from './RecurringReport';
 import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
-import { useAsync } from './useAsync';
+import { toError, useAsync } from './useAsync';
 
 /** What the report shows. Kept by the app while it's open. */
 export interface ReportView {
@@ -130,6 +130,8 @@ export function ReportsScreen({
     { keepPrevious: true },
   );
 
+  // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
+  if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
   const { transactions, accounts, tree, rules, answers, names } = data.value;
   if (transactions.length === 0) {

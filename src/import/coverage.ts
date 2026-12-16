@@ -47,7 +47,9 @@ export function accountCoverage(imports: readonly Range[], today: IsoDate): Acco
     if (coversTo > uploadedThrough) uploadedThrough = coversTo;
   }
 
-  const last = Math.max(monthIndex(today), ...covered);
+  // A loop, not a spread: Safari throws past 65,536 arguments (audit F3).
+  let last = monthIndex(today);
+  for (const m of covered) if (m > last) last = m;
   const months: MonthCoverage[] = [];
   for (let m = first; m <= last; m++) {
     months.push({ month: monthName(m), status: covered.has(m) ? 'uploaded' : 'not-uploaded' });

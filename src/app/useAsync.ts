@@ -46,3 +46,8 @@ export function useAsync<T>(
   }
   return result.state;
 }
+
+/** A failed load as an Error, to throw for PageBoundary. */
+export function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}

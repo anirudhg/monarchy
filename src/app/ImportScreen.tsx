@@ -37,6 +37,9 @@ interface Props {
   onStartAi: () => void;
 }
 
+/** Statements are a few hundred kilobytes; anything over 10 MB isn’t one, and reading it could freeze the app (audit F5). */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
 type GoodFile = Extract<ReadFile, { ok: true }>;
 type FailedFile = Extract<ReadFile, { ok: false }>;
 
@@ -84,6 +87,13 @@ export function ImportScreen({
       const read = await Promise.all(
         picked.map(async (f): Promise<ReadFile> => {
           let file: ReadFile;
+          if (f.size > MAX_FILE_BYTES) {
+            return {
+              fileName: f.name,
+              ok: false,
+              error: 'This file is too big to be a bank statement.',
+            };
+          }
           try {
             file = readStatementFile(f.name, await f.text(), household.currency, layouts);
           } catch (error) {

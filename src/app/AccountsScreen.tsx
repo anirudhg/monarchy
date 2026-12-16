@@ -6,7 +6,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { listImports } from '../storage/transactions';
 import { BankLogo } from './BankLogo';
 import { formatDate, formatShortMonth, todayIso } from './format';
-import { useAsync } from './useAsync';
+import { toError, useAsync } from './useAsync';
 
 interface Props {
   db: MonarchyDb;
@@ -46,6 +46,8 @@ export function AccountsScreen({
     }));
   }, [db, household.id, dataVersion]);
 
+  // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
+  if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
 
   if (data.value.length === 0) {

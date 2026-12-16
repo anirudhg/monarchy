@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
+import { PageBoundary } from './PageBoundary';
 import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
@@ -219,136 +220,148 @@ export function App() {
                   if (index === pages.length - 1) swipe.attach(element);
                 }}
               >
-                {page.kind === 'aiSetup' && (
-                  <AiSetupScreen
-                    db={storage.db}
-                    household={storage.household}
-                    backLabel={backLabel(owner, index)}
-                    onClose={() => {
-                      back(owner);
-                    }}
-                    onSaved={() => {
-                      back(owner);
-                      setDataVersion((v) => v + 1);
-                      page.then?.();
-                    }}
-                  />
-                )}
-                {page.kind === 'statements' && (
-                  <StatementsGuide
-                    backLabel={backLabel(owner, index)}
-                    onBack={() => {
-                      back(owner);
-                    }}
-                    onImport={
-                      stacks[owner][index - 1]?.page.kind === 'import'
-                        ? null
-                        : () => {
-                            replace({ kind: 'import' });
-                          }
-                    }
-                  />
-                )}
-                {page.kind === 'import' && (
-                  <>
-                    <BackButton
-                      label={backLabel(owner, index)}
-                      onBack={() => {
+                <PageBoundary
+                  resetKey={dataVersion}
+                  {...(index > 0 && {
+                    back: {
+                      label: backLabel(owner, index),
+                      onBack: () => {
                         back(owner);
-                      }}
-                    />
-                    <ImportScreen
+                      },
+                    },
+                  })}
+                >
+                  {page.kind === 'aiSetup' && (
+                    <AiSetupScreen
                       db={storage.db}
                       household={storage.household}
-                      onImported={reload}
-                      onSetUpAi={openAiSetup}
-                      onGuide={() => {
-                        open({ kind: 'statements' });
-                      }}
-                      onStartAi={ai.start}
-                      onDone={() => {
+                      backLabel={backLabel(owner, index)}
+                      onClose={() => {
                         back(owner);
-                        setTab('transactions');
+                      }}
+                      onSaved={() => {
+                        back(owner);
+                        setDataVersion((v) => v + 1);
+                        page.then?.();
                       }}
                     />
-                  </>
-                )}
-                {page.kind === 'categories' && (
-                  <>
-                    <BackButton
-                      label={backLabel(owner, index)}
+                  )}
+                  {page.kind === 'statements' && (
+                    <StatementsGuide
+                      backLabel={backLabel(owner, index)}
                       onBack={() => {
                         back(owner);
                       }}
+                      onImport={
+                        stacks[owner][index - 1]?.page.kind === 'import'
+                          ? null
+                          : () => {
+                              replace({ kind: 'import' });
+                            }
+                      }
                     />
-                    <CategoriesScreen db={storage.db} household={storage.household} />
-                  </>
-                )}
-                {page.kind === 'rules' && (
-                  <>
-                    <BackButton
-                      label={backLabel(owner, index)}
-                      onBack={() => {
-                        back(owner);
-                      }}
-                    />
-                    <RulesScreen db={storage.db} household={storage.household} />
-                  </>
-                )}
-                {page.kind === 'usage' && (
-                  <>
-                    <BackButton
-                      label={backLabel(owner, index)}
-                      onBack={() => {
-                        back(owner);
-                      }}
-                    />
-                    <UsageScreen
-                      db={storage.db}
-                      household={storage.household}
-                      dataVersion={dataVersion}
-                    />
-                  </>
-                )}
-                {page.kind === 'transactions' && (
-                  <>
-                    <div className="page-bar">
+                  )}
+                  {page.kind === 'import' && (
+                    <>
                       <BackButton
                         label={backLabel(owner, index)}
                         onBack={() => {
                           back(owner);
                         }}
                       />
-                      {page.account && (
-                        <EditAccount
-                          db={storage.db}
-                          household={storage.household}
-                          accountId={page.account}
-                          onRenamed={reload}
-                          onRemoved={() => {
+                      <ImportScreen
+                        db={storage.db}
+                        household={storage.household}
+                        onImported={reload}
+                        onSetUpAi={openAiSetup}
+                        onGuide={() => {
+                          open({ kind: 'statements' });
+                        }}
+                        onStartAi={ai.start}
+                        onDone={() => {
+                          back(owner);
+                          setTab('transactions');
+                        }}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'categories' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <CategoriesScreen db={storage.db} household={storage.household} />
+                    </>
+                  )}
+                  {page.kind === 'rules' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <RulesScreen db={storage.db} household={storage.household} />
+                    </>
+                  )}
+                  {page.kind === 'usage' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <UsageScreen
+                        db={storage.db}
+                        household={storage.household}
+                        dataVersion={dataVersion}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'transactions' && (
+                    <>
+                      <div className="page-bar">
+                        <BackButton
+                          label={backLabel(owner, index)}
+                          onBack={() => {
                             back(owner);
-                            reload();
                           }}
                         />
-                      )}
-                    </div>
-                    <TransactionsScreen
-                      db={storage.db}
-                      household={storage.household}
-                      view={page.view}
-                      onViewChange={(view) => {
-                        setPagesOf(owner, (stack) =>
-                          stack.map((layer, i) =>
-                            i === index ? { ...layer, page: { ...page, view } } : layer,
-                          ),
-                        );
-                      }}
-                      dataVersion={dataVersion}
-                      onStartAi={startAiOnce}
-                      onEdited={reload}
-                    />
-                  </>
-                )}
+                        {page.account && (
+                          <EditAccount
+                            db={storage.db}
+                            household={storage.household}
+                            accountId={page.account}
+                            onRenamed={reload}
+                            onRemoved={() => {
+                              back(owner);
+                              reload();
+                            }}
+                          />
+                        )}
+                      </div>
+                      <TransactionsScreen
+                        db={storage.db}
+                        household={storage.household}
+                        view={page.view}
+                        onViewChange={(view) => {
+                          setPagesOf(owner, (stack) =>
+                            stack.map((layer, i) =>
+                              i === index ? { ...layer, page: { ...page, view } } : layer,
+                            ),
+                          );
+                        }}
+                        dataVersion={dataVersion}
+                        onStartAi={startAiOnce}
+                        onEdited={reload}
+                      />
+                    </>
+                  )}
+                </PageBoundary>
               </div>
             )),
           )}

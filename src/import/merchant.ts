@@ -79,8 +79,18 @@ function titleCase(text: string): string {
     .join(' ');
 }
 
+/** Real descriptions are well under this; cutting there keeps cleanup quick on any file (audit F5). */
+const MAX_DESCRIPTION = 300;
+
+/** Drop trailing spaces, `*`, `#` and `-`, without a regex that slows down on long runs. */
+function trimSeparators(text: string): string {
+  let end = text.length;
+  while (end > 0 && ' *#-'.includes(text.charAt(end - 1))) end--;
+  return text.slice(0, end);
+}
+
 export function normalizeMerchant(description: string): string {
-  let text = description.replace(/\s+/g, ' ').trim();
+  let text = description.slice(0, MAX_DESCRIPTION).replace(/\s+/g, ' ').trim();
   if (!text) return '';
 
   // ACH descriptions from Chase checking: "PG&E WEBRECURRING PPD ID: 9876543210".
@@ -107,15 +117,15 @@ export function normalizeMerchant(description: string): string {
     .replace(new RegExp(`\\s+[A-Za-z.]+,\\s*(?:${US_STATES})$`), '')
     .replace(new RegExp(`\\s+(?:${US_STATES})$`), '')
     // Web addresses that banks append ("HELP.UBER.COM").
-    .replace(/\s+\S+\.(COM|NET|ORG|CO)(\/\S*)?$/i, '')
+    .replace(/ [^ ]+\.(COM|NET|ORG|CO)(\/[^ ]*)?$/i, '')
     // A bare domain as the whole name: "NETFLIX.COM" → "NETFLIX".
     .replace(/^([A-Z0-9&'-]+)\.(COM|NET|ORG|CO)$/i, '$1')
-    // Leftover separators.
-    .replace(/[\s*#-]+$/, '')
     .replace(/\s*\*\s*/g, ' ')
     .trim();
+  // Leftover separators.
+  text = trimSeparators(text).trim();
 
   // If cleanup ate everything (e.g. "CHECK 1042"), fall back to the original.
-  if (!text) text = description.replace(/\s+/g, ' ').trim();
+  if (!text) text = description.slice(0, MAX_DESCRIPTION).replace(/\s+/g, ' ').trim();
   return titleCase(text);
 }

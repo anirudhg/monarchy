@@ -95,3 +95,14 @@ describe('formatMoney', () => {
     expect(minorExponent('JPY')).toBe(0);
   });
 });
+
+describe('parseAmount limits (audit F2)', () => {
+  it('refuses more than 100 million in one transaction, so totals stay exact', () => {
+    expect(parsed('100,000,000.00')).toBe(10_000_000_000);
+    expect(parseAmount('100,000,000.01', 'USD')).toEqual({
+      ok: false,
+      error: 'Amount too large: “100,000,000.01”',
+    });
+    expect(parseAmount('-50000000000000.00', 'USD').ok).toBe(false);
+  });
+});
