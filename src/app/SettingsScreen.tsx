@@ -1,3 +1,4 @@
+import type { PersistenceStatus } from '../storage/persistence';
 import { useState } from 'react';
 import type { Household } from '../domain/model';
 import type { MonarchyDb } from '../storage/schema';
@@ -16,6 +17,13 @@ import { useAsync } from './useAsync';
  * AI, with the Claude key (added on the "Set up AI" page, then only ever shown by its last 4
  * characters, decision 0008) and the switch that categorizes new imports; and Usage.
  */
+/** Whether the browser may clear Monarchy's data. Home Screen apps are the ones protected. */
+const STORAGE_LABEL: Record<PersistenceStatus, string> = {
+  persisted: 'Protected',
+  'not-persisted': 'May be cleared',
+  unsupported: 'Not supported',
+};
+
 export function SettingsScreen({
   db,
   household,
@@ -25,6 +33,7 @@ export function SettingsScreen({
   onSetUpAi,
   onStartAi,
   onUsage,
+  persistence,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -38,6 +47,8 @@ export function SettingsScreen({
   onStartAi: () => void;
   /** Opens Usage as its own page. */
   onUsage: () => void;
+  /** Whether the browser keeps the data safe from clearing. Null until it answers. */
+  persistence: PersistenceStatus | null;
 }) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +233,23 @@ export function SettingsScreen({
               Usage
             </button>
           </div>
+          <section aria-labelledby="about-title">
+            <h2 id="about-title" className="section-title">
+              About
+            </h2>
+            <dl className="group">
+              <div className="value-row">
+                <dt>Storage</dt>
+                <dd data-testid="persistence">{persistence && STORAGE_LABEL[persistence]}</dd>
+              </div>
+              <div className="value-row">
+                <dt>Version</dt>
+                <dd data-testid="version">
+                  v{__BUILD_INFO__.version} · {__BUILD_INFO__.commit}
+                </dd>
+              </div>
+            </dl>
+          </section>
         </>
       )}
     </section>

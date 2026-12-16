@@ -66,15 +66,6 @@ h1 {
   color: var(--muted);
 }
 
-footer {
-  font-size: 0.8rem;
-  padding-bottom: 1rem;
-}
-
-footer p {
-  margin: 0.25rem 0;
-}
-
 .update-banner {
   display: flex;
   align-items: center;
@@ -281,6 +272,13 @@ button:disabled {
   color: var(--bg);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* "How to get statements", on its own line under Choose CSV files. */
+.file-button + .link-button {
+  display: block;
+  min-height: 44px;
+  margin-top: 0.25rem;
 }
 
 .file-button input {

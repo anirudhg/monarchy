@@ -51,7 +51,6 @@ export function AccountsScreen({
     return (
       <section>
         <h1>Monarchy</h1>
-        <p className="muted">Know what your year costs, calmly.</p>
         {install}
         <div className="card">
           <p>Import CSV statements from your bank, ideally the last 2 years.</p>

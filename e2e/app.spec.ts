@@ -11,8 +11,13 @@ test.describe('app shell', () => {
 
     await page.goto('./');
     await expect(page.getByRole('heading', { name: 'Monarchy' })).toBeVisible();
+    // The version and storage status are in Settings.
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await expect(page.getByTestId('version')).toHaveText(/^v\d+\.\d+\.\d+ · \w+/);
-    await expect(page.getByTestId('persistence')).toBeVisible();
+    await expect(page.getByTestId('persistence')).not.toBeEmpty();
 
     const overflows = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

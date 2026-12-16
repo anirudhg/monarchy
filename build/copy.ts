@@ -98,7 +98,6 @@ export const HELPER_TEXT: ReadonlyMap<
   string,
   'error' | 'warning' | 'empty' | 'privacy' | 'how-to' | 'result'
 > = new Map([
-  ['Know what your year costs, calmly.', 'empty'],
   ['Only merchant names and categories are sent to Claude, using your own key.', 'privacy'],
   [
     'Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and categories.',

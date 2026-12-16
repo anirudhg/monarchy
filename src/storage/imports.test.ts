@@ -5,7 +5,7 @@ import type { Rule } from '../domain/model';
 import { minor } from '../domain/money';
 import type { StatementRow } from '../import/formats';
 import { keyRows, planImport } from '../import/plan';
-import { createAccount, listAccounts } from './accounts';
+import { accountContents, createAccount, listAccounts, removeAccount } from './accounts';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb, type MonarchySchema } from './schema';
@@ -115,6 +115,51 @@ describe('accounts', () => {
     const { db, household, account } = await setup();
     expect(await listAccounts(db, household.id)).toEqual([account]);
     expect(await listAccounts(db, 'other')).toEqual([]);
+  });
+});
+
+describe('removeAccount', () => {
+  it('removes the account with its transactions and imports, and nothing else', async () => {
+    const { db, household, account, deps } = await setup();
+    const other = await createAccount(
+      db,
+      {
+        householdId: household.id,
+        name: 'Amex card',
+        institution: 'amex',
+        kind: 'credit_card',
+        last4: null,
+        currency: 'USD',
+      },
+      deps,
+    );
+    const rows = keyRows([row('2026-11-03', -625, 'COFFEE'), row('2026-11-04', -900, 'LUNCH')]);
+    await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+    await commitImport(
+      db,
+      commitFor(
+        { householdId: household.id, accountId: other.id },
+        keyRows([row('2026-11-05', -100, 'TEA')]),
+      ),
+      deps,
+    );
+
+    expect(await accountContents(db, household.id, account.id)).toEqual({
+      transactions: 2,
+      imports: 1,
+    });
+    // Another household's id can't remove it.
+    await expect(removeAccount(db, 'someone-else', account.id)).rejects.toThrow();
+
+    await removeAccount(db, household.id, account.id);
+    expect((await listAccounts(db, household.id)).map((a) => a.name)).toEqual(['Amex card']);
+    expect((await listTransactions(db, household.id)).map((t) => t.description)).toEqual(['TEA']);
+    expect((await listImports(db, household.id)).map((i) => i.accountId)).toEqual([other.id]);
+    expect((await listCategoryTree(db, household.id)).length).toBeGreaterThan(0);
   });
 });
 

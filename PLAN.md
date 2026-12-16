@@ -279,6 +279,9 @@ and a security audit. No backups (requirement P3 stays).
       against the first transactions; kept for that bank's later files (decision 0023).
 - [x] Android (decision 0024): system Back closes the top page; e2e on an emulated Pixel 7.
 - [x] Upgrade test: a first-version database with data opens at today's version.
+- [x] Removing an account, with its transactions and imports (decision 0025).
+- [x] Settings › About has the storage status and version, in place of the footer. The empty
+      Accounts screen drops its tagline.
 - [ ] Security audit with Fable: waiting for the user's go (it costs more).
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.

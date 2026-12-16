@@ -9,12 +9,16 @@ vi.mock('virtual:pwa-register/react', () => ({
 }));
 
 describe('App', () => {
-  it('opens storage, then shows home with build version and storage status', async () => {
+  it('opens storage, then shows home, with the version and storage status in Settings', async () => {
+    const user = userEvent.setup();
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Monarchy' })).toBeInTheDocument();
-    expect(screen.getByTestId('version')).toHaveTextContent(/^v\d+\.\d+\.\d+ · \w+/);
+    expect(screen.queryByTestId('version')).not.toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', { name: 'Sections' });
+    await user.click(within(tabs).getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByTestId('version')).toHaveTextContent(/^v\d+\.\d+\.\d+ · \w+/);
     // jsdom has no StorageManager.persist
-    expect(await screen.findByTestId('persistence')).toHaveTextContent('not supported');
+    expect(await screen.findByTestId('persistence')).toHaveTextContent('Not supported');
   });
 
   it('has Accounts, Transactions, Reports and Settings tabs, with Categories inside Settings', async () => {

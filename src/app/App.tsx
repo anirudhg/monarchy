@@ -14,6 +14,7 @@ import { ImportScreen } from './ImportScreen';
 import { InstallCard } from './InstallCard';
 import { installHelp, isStandalone } from './install';
 import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
+import { RemoveAccount } from './RemoveAccount';
 import { RulesScreen } from './RulesScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatementsGuide } from './StatementsGuide';
@@ -24,13 +25,8 @@ import { useAiJob } from './useAiJob';
 import { useHistoryBack } from './useHistoryBack';
 import { useSwipeBack } from './useSwipeBack';
 import { useStorage } from './useStorage';
-import { NO_FILTER, type TransactionFilter } from '../domain/transactionFilter';
-
-const PERSISTENCE_LABEL: Record<PersistenceStatus, string> = {
-  persisted: 'Storage: protected',
-  'not-persisted': 'Storage: may be cleared by the browser. Add to Home Screen to protect it.',
-  unsupported: 'Storage: protection not supported by this browser',
-};
+import type { Id } from '../domain/model';
+import { NO_FILTER } from '../domain/transactionFilter';
 
 const TABS = [
   ['accounts', 'Accounts'],
@@ -56,7 +52,8 @@ type Page =
   | { kind: 'usage' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
-  | { kind: 'transactions'; view: TransactionView };
+  // `account`: opened from Accounts, so it can remove that account.
+  | { kind: 'transactions'; view: TransactionView; account?: Id };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
@@ -135,9 +132,6 @@ export function App() {
     },
     !isAppleMobile(navigator),
   );
-  const showTransactions = (filter: TransactionFilter) => {
-    open({ kind: 'transactions', view: { ...DEFAULT_VIEW, filter } });
-  };
   // Another tab shows where it was left; the tab you're on goes back to its top.
   const goToTab = (next: Tab) => {
     if (next === tab) setPages(() => []);
@@ -331,9 +325,7 @@ export function App() {
                       onViewChange={(view) => {
                         setPagesOf(owner, (stack) =>
                           stack.map((layer, i) =>
-                            i === index
-                              ? { ...layer, page: { kind: 'transactions', view } }
-                              : layer,
+                            i === index ? { ...layer, page: { ...page, view } } : layer,
                           ),
                         );
                       }}
@@ -341,6 +333,17 @@ export function App() {
                       onStartAi={startAiOnce}
                       onEdited={reload}
                     />
+                    {page.account && (
+                      <RemoveAccount
+                        db={storage.db}
+                        household={storage.household}
+                        accountId={page.account}
+                        onRemoved={() => {
+                          back(owner);
+                          reload();
+                        }}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -371,7 +374,11 @@ export function App() {
                   )
                 }
                 onOpenAccount={(accountId) => {
-                  showTransactions({ ...NO_FILTER, accounts: [accountId] });
+                  open({
+                    kind: 'transactions',
+                    view: { ...DEFAULT_VIEW, filter: { ...NO_FILTER, accounts: [accountId] } },
+                    account: accountId,
+                  });
                 }}
               />
             )}
@@ -414,17 +421,12 @@ export function App() {
                 onUsage={() => {
                   open({ kind: 'usage' });
                 }}
+                persistence={persistence}
               />
             )}
           </div>
         )}
       </main>
-      <footer className="muted">
-        {persistence && <p data-testid="persistence">{PERSISTENCE_LABEL[persistence]}</p>}
-        <p data-testid="version">
-          v{__BUILD_INFO__.version} · {__BUILD_INFO__.commit}
-        </p>
-      </footer>
       {storage.status === 'ready' && (
         <div className="bottom-bar">
           <AiBanner
