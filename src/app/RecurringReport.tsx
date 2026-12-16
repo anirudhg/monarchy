@@ -178,14 +178,23 @@ export function RecurringReport({
     { id: 'stopped', name: 'Stopped', list: filtered.filter((i) => i.stopped) },
   ].filter((section) => section.list.length > 0);
 
-  /** Always how often, account, then yearly cost (or when it stopped); then whether paid back. */
-  const meta = (item: Recurring) => {
-    if (item.stopped)
-      return [EVERY[item.every], account(item), `Last charged ${formatDay(item.last)}`].join(' · ');
+  /** Always how often, account, then yearly cost (or when it stopped). */
+  const meta = (item: Recurring) =>
+    [
+      EVERY[item.every],
+      account(item),
+      item.stopped ? `Last charged ${formatDay(item.last)}` : `${whole(item.perYear)} a year`,
+    ].join(' · ');
+
+  /** Its name, marked when a card pays it back. */
+  const nameOf = (item: Recurring) => {
     const back = item.back >= item.amount ? 'reimbursed' : item.back > 0 ? 'part reimbursed' : null;
-    return [EVERY[item.every], account(item), `${whole(item.perYear)} a year`, back]
-      .filter(Boolean)
-      .join(' · ');
+    return (
+      <span className="tx-merchant">
+        {title(item)}
+        {back && <span className="tag">{back}</span>}
+      </span>
+    );
   };
 
   const details = (item: Recurring) => {
@@ -435,7 +444,7 @@ export function RecurringReport({
                       </span>
                       <span className="agenda-main">
                         <span className="tx-main">
-                          <span className="tx-merchant">{title(item)}</span>
+                          {nameOf(item)}
                           <span className="tx-amount">{money(item.amount, item.steady)}</span>
                         </span>
                         <span className="tx-meta muted small">
@@ -485,7 +494,7 @@ export function RecurringReport({
                       }}
                     >
                       <span className="tx-main">
-                        <span className="tx-merchant">{title(item)}</span>
+                        {nameOf(item)}
                         <span className="tx-amount">{money(item.amount, item.steady)}</span>
                       </span>
                       <span className="tx-meta muted small">{meta(item)}</span>

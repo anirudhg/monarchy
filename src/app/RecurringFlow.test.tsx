@@ -245,9 +245,13 @@ describe('recurring', () => {
     expect(document.querySelector('.flow-stats')).toHaveTextContent('Per month$0Per year$0');
     const section = screen.getByRole('region', { name: 'Uncategorized' });
     await user.click(within(section).getByRole('button', { name: 'Uncategorized' }));
+    // Marked next to its name, here and in Next 30 days.
     const row = within(section).getByRole('button', { name: /^Uber One/ });
     expect(row).toHaveTextContent(
-      'Uber One$9.99Monthly · Chase checking ••0001 · $0 a year · reimbursed',
+      'Uber Onereimbursed$9.99Monthly · Chase checking ••0001 · $0 a year',
+    );
+    expect(screen.getByRole('region', { name: 'Next 30 days' })).toHaveTextContent(
+      '5JanUber Onereimbursed$9.99Monthly · Chase checking ••0001',
     );
     await user.click(row);
     const details = screen.getByRole('region', { name: 'Uber One details' });

@@ -113,3 +113,8 @@ next date, a range, an earlier price or what's paid back). Every row's line is n
 card pays it back. A stopped one shows when it was last charged in place of the yearly cost. The
 next date, the range of an amount that varies and an earlier price ("was $17 until Feb 2026")
 moved to its details (Next, Range, Price). A credit within 1% of a charge pays it back in full.
+
+Then (user, 2026-12-16): "reimbursed" or "part reimbursed" moved from the end of the line to a
+label next to the name, so it's seen at once, in the sections and in Next 30 days. The line is
+just how often · account · yearly cost. Totals were already net of what's paid back; the Next 30
+days total is what will be charged.
