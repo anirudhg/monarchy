@@ -3,7 +3,7 @@ import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { PageBoundary } from './PageBoundary';
 import { MigrationFailedError } from '../storage/db';
-import { getSettingsSummary } from '../storage/settings';
+import { getSettingsSummary, setAiEnabled } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { AiBanner } from './AiBanner';
 import { EditAccount } from './AccountSheet';
@@ -159,6 +159,27 @@ export function App() {
     setDataVersion((v) => v + 1);
   }, []);
   const ai = useAiJob(ready, reload);
+  // Turns AI on and runs it, opening "Set up AI" first if there's no key yet.
+  const turnOnAi = () => {
+    if (!ready) return;
+    const begin = () => {
+      void setAiEnabled(ready.db, ready.household.id, true).then(() => {
+        reload();
+        ai.start();
+      });
+    };
+    void getSettingsSummary(ready.db, ready.household.id).then(({ keyHint }) => {
+      if (keyHint === null) openAiSetup(begin);
+      else begin();
+    });
+  };
+  // "Not now" on the AI offer on Transactions: until the app is reopened.
+  const [aiLater, setAiLater] = useState(false);
+  const aiNotNow = aiLater
+    ? null
+    : () => {
+        setAiLater(true);
+      };
   // Runs AI once, opening "Set up AI" first if there's no key yet.
   const startAiOnce = () => {
     if (!ready) return;
@@ -357,6 +378,8 @@ export function App() {
                         }}
                         dataVersion={dataVersion}
                         onStartAi={startAiOnce}
+                        onTurnOnAi={turnOnAi}
+                        onAiNotNow={aiNotNow}
                         onEdited={reload}
                       />
                     </>
@@ -406,6 +429,8 @@ export function App() {
                 onViewChange={setTransactionView}
                 dataVersion={dataVersion}
                 onStartAi={startAiOnce}
+                onTurnOnAi={turnOnAi}
+                onAiNotNow={aiNotNow}
                 onEdited={reload}
               />
             )}

@@ -763,20 +763,6 @@ select {
   font-size: 1.4rem;
 }
 
-/* "N uncategorized AI hasn’t tried yet" at the top of Transactions */
-.ai-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 44px;
-}
-
-.ai-line button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
 /* An on/off switch: a checkbox drawn as a track and knob, label on the left like iOS. */
 .switch-row {
   display: flex;

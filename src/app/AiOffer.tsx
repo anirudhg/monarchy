@@ -56,28 +56,43 @@ export function AiOffer({
   }
 
   return (
+    <AiOfferCard
+      count={count}
+      onTurnOn={() => {
+        answer(true);
+      }}
+      onNotNow={() => {
+        answer(false);
+      }}
+    />
+  );
+}
+
+/** The offer itself: on Import after an import, and at the top of Transactions. */
+export function AiOfferCard({
+  count,
+  onTurnOn,
+  onNotNow,
+}: {
+  count: number;
+  onTurnOn: () => void;
+  onNotNow: () => void;
+}) {
+  return (
     <div className="card">
       <p>
-        <strong>Let AI categorize these {count.toLocaleString()}, and future imports?</strong>
+        <strong>
+          Let AI categorize {count.toLocaleString()} uncategorized{' '}
+          {count === 1 ? 'transaction' : 'transactions'}, and future imports?
+        </strong>
       </p>
       <p className="muted small">
         Only merchant names and categories are sent to Claude, using your own key.
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          answer(true);
-        }}
-      >
+      <button type="button" onClick={onTurnOn}>
         Turn on
       </button>
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => {
-          answer(false);
-        }}
-      >
+      <button type="button" className="secondary" onClick={onNotNow}>
         Not now
       </button>
     </div>

@@ -17,7 +17,9 @@ import { countAskable } from '../storage/ai';
 import { listCategoryTree } from '../storage/households';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
+import { getSettingsSummary } from '../storage/settings';
 import { listTransactions } from '../storage/transactions';
+import { AiOfferCard } from './AiOffer';
 import { FilterSheet } from './FilterSheet';
 import { describeFilter } from './filterText';
 import { formatMonth, todayIso } from './format';
@@ -54,6 +56,10 @@ interface Props {
   onViewChange: (view: TransactionView) => void;
   /** Runs AI once (setting up a key first if needed), without turning AI on. */
   onStartAi: () => void;
+  /** Turns AI on (setting up a key first if needed) and runs it. */
+  onTurnOnAi: () => void;
+  /** "Not now" on the AI offer, until the app is reopened; null once answered. */
+  onAiNotNow: (() => void) | null;
   /** After a transaction is changed: reloads this list, and screens open underneath it. */
   onEdited: () => void;
 }
@@ -65,6 +71,8 @@ export function TransactionsScreen({
   view,
   onViewChange,
   onStartAi,
+  onTurnOnAi,
+  onAiNotNow,
   onEdited,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
@@ -73,18 +81,20 @@ export function TransactionsScreen({
   const [editing, setEditing] = useState<Transaction | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules, askable] = await Promise.all([
+      const [transactions, accounts, tree, rules, askable, settings] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
         countAskable(db, household.id),
+        getSettingsSummary(db, household.id),
       ]);
       const accountName = new Map(accounts.map((a) => [a.id, a.name]));
       const subcategoryName = new Map(
         tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
       );
-      return { transactions, accountName, subcategoryName, tree, rules, askable };
+      const aiOn = settings.aiEnabled && settings.keyHint !== null;
+      return { transactions, accountName, subcategoryName, tree, rules, askable, aiOn };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
@@ -93,7 +103,7 @@ export function TransactionsScreen({
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
-  const { transactions, accountName, subcategoryName, tree, rules, askable } = data.value;
+  const { transactions, accountName, subcategoryName, tree, rules, askable, aiOn } = data.value;
 
   if (transactions.length === 0) {
     return (
@@ -142,12 +152,16 @@ export function TransactionsScreen({
   return (
     <section>
       <h1>Transactions</h1>
-      {askable > 0 && (
-        <div className="ai-line">
-          <span className="muted small">
-            {askable.toLocaleString()} uncategorized AI hasn’t tried yet
-          </span>
-          <button type="button" className="secondary" onClick={onStartAi}>
+      {/* The app works best with AI on, so it's asked here too (decision 0022). */}
+      {askable > 0 && !aiOn && onAiNotNow && (
+        <AiOfferCard count={askable} onTurnOn={onTurnOnAi} onNotNow={onAiNotNow} />
+      )}
+      {askable > 0 && aiOn && (
+        <div className="card">
+          <p>
+            <strong>{askable.toLocaleString()} uncategorized AI hasn’t tried yet</strong>
+          </p>
+          <button type="button" onClick={onStartAi}>
             Categorize with AI
           </button>
         </div>

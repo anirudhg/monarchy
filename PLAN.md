@@ -113,8 +113,9 @@ Spec: see `docs/requirements.md`.
 - [x] Part 2: the offer becomes "Let AI categorize these 46, and future imports?" [Turn on] [Not
       now], never on app open. Since 2026-12-16 it's shown after every import that leaves
       anything AI hasn't tried, until AI is on (the user's choice; it was once only). Turn on
-      sets up a key first if needed. Afterwards, a quiet line on Transactions: "38 uncategorized AI hasn’t tried yet"
-      [Categorize with AI], which runs AI once without turning the switch on. No step asking you
+      sets up a key first if needed. Transactions asks too, in the same card at the top ("Not
+      now" there lasts until the app is reopened); with AI on, a card says "38 uncategorized AI
+      hasn’t tried yet" [Categorize with AI]. The user found the app works best with AI on. No step asking you
       to adjust categories first: the default list is built for AI, and categories are found by
       guesses and search, not by scrolling (categories doc).
 - [x] Picking a category, overhauled (Dec 2026). The transaction sheet shows the category as a

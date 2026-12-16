@@ -102,7 +102,11 @@ describe('AI after an import', () => {
   it('offers AI; Turn on sets up a key, categorizes, and covers later imports', async () => {
     const claude = fakeClaude();
     const user = await importAmex();
-    expect(await screen.findByText('Let AI categorize these 5, and future imports?')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Let AI categorize 5 uncategorized transactions, and future imports?',
+      ),
+    ).toBeVisible();
     await turnOnWithNewKey(user);
 
     expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
@@ -126,27 +130,49 @@ describe('AI after an import', () => {
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
   });
 
-  it('after Not now, offers again on the next import, and the line on Transactions runs AI once', async () => {
-    const claude = fakeClaude();
+  it('after Not now, offers again on the next import and on Transactions', async () => {
+    fakeClaude();
     const user = await importAmex();
     await user.click(await screen.findByRole('button', { name: 'Not now' }));
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
     // Every import offers AI until it's on (the user's choice, 2026-12-16).
     await importChase(user);
-    expect(await screen.findByText('Let AI categorize these 6, and future imports?')).toBeVisible();
+    const offer = 'Let AI categorize 6 uncategorized transactions, and future imports?';
+    expect(await screen.findByText(offer)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'AI categorizing' })).toBeNull();
 
+    // Transactions asks too, as a card at the top. Not now hides it while the app is open.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    // AI was off at import, so the bank's category filed 5 of the Chase rows.
-    expect(await screen.findByText('6 uncategorized AI hasn’t tried yet')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Categorize with AI' }));
+    const card = () => screen.queryByText(offer);
+    expect(await screen.findByText(offer)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(card()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
+    expect(card()).toBeNull();
+  });
+
+  it('Turn on from Transactions sets up a key and categorizes', async () => {
+    const claude = fakeClaude();
+    const user = await importAmex();
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await importChase(user);
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(
+      await screen.findByText(
+        'Let AI categorize 6 uncategorized transactions, and future imports?',
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
     await pasteNewKey(user, 'Transactions');
     expect(await (await banner()).findByText('AI categorized 5 transactions.')).toBeVisible();
     // Delta came back unsure, so nothing is left for AI to try.
     await vi.waitFor(() => {
-      expect(screen.queryByText(/AI hasn’t tried yet/)).toBeNull();
+      expect(screen.queryByText(/Let AI categorize|AI hasn’t tried yet/)).toBeNull();
     });
     expect(claude.fetchFn).toHaveBeenCalledTimes(1);
 
@@ -158,11 +184,31 @@ describe('AI after an import', () => {
     const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
 
-    expect(await aiSwitch(user)).not.toBeChecked();
+    expect(await aiSwitch(user)).toBeChecked();
     // Logged by month on the Usage page: AI's picks, and how many you changed.
     await user.click(screen.getByRole('button', { name: 'Usage' }));
     const log = within(await screen.findByRole('region', { name: 'AI picks you changed' }));
     expect(log.getByText('1 of 5 (20%)')).toBeVisible();
+  });
+
+  it('with AI on, Transactions offers what it hasn’t tried yet', async () => {
+    fakeClaude();
+    const user = await importAmex();
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('button', { name: 'Set up AI' }));
+    await pasteNewKey(user, 'Settings');
+    await user.click(await screen.findByRole('switch', SWITCH));
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(await screen.findByText('5 uncategorized AI hasn’t tried yet')).toBeVisible();
+    expect(screen.queryByText(/Let AI categorize/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Categorize with AI' }));
+    expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
+    await vi.waitFor(() => {
+      expect(screen.queryByText(/AI hasn’t tried yet/)).toBeNull();
+    });
   });
 
   it('turning the switch on offers to categorize what’s uncategorized now', async () => {

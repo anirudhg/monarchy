@@ -52,4 +52,6 @@ best when it drives one action and shows how
   change, so the guide is checked against the sites before each release that touches import.
 - AI stays optional and isn't part of first run: it's offered after the first import, as
   before (decision 0008). Since 2026-12-16, at the user's choice, after every import that
-  leaves anything AI hasn't tried, until AI is on; it was once only.
+  leaves anything AI hasn't tried, until AI is on; it was once only. Transactions asks too, in
+  the same card at the top, since the app works best with AI on; "Not now" there lasts until
+  the app is reopened.
