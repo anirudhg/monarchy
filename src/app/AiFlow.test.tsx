@@ -99,7 +99,7 @@ async function aiSwitch(user: User) {
 const banner = async () => within(await screen.findByRole('region', { name: 'AI categorizing' }));
 
 describe('AI after an import', () => {
-  it('offers AI once; Turn on sets up a key, categorizes, and covers later imports', async () => {
+  it('offers AI; Turn on sets up a key, categorizes, and covers later imports', async () => {
     const claude = fakeClaude();
     const user = await importAmex();
     expect(await screen.findByText('Let AI categorize these 5, and future imports?')).toBeVisible();
@@ -126,12 +126,15 @@ describe('AI after an import', () => {
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
   });
 
-  it('after Not now, asks no more, and the line on Transactions runs AI once', async () => {
+  it('after Not now, offers again on the next import, and the line on Transactions runs AI once', async () => {
     const claude = fakeClaude();
     const user = await importAmex();
     await user.click(await screen.findByRole('button', { name: 'Not now' }));
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
+    // Every import offers AI until it's on (the user's choice, 2026-12-16).
     await importChase(user);
+    expect(await screen.findByText('Let AI categorize these 6, and future imports?')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByText(/Let AI categorize/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'AI categorizing' })).toBeNull();
 

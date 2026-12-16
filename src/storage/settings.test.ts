@@ -5,7 +5,6 @@ import { openMonarchyDb } from './db';
 import {
   getSettingsSummary,
   listCsvLayouts,
-  markAiOffered,
   removeApiKey,
   saveApiKey,
   saveCsvLayout,
@@ -34,7 +33,6 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
-      aiOffered: false,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -47,7 +45,6 @@ describe('settings', () => {
     expect(summary).toEqual({
       aiEnabled: false,
       keyHint: '••••WXYZ',
-      aiOffered: false,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -62,7 +59,6 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
-      aiOffered: false,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -78,7 +74,6 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
-      aiOffered: false,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -91,22 +86,13 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h2')).toEqual({
       aiEnabled: false,
       keyHint: null,
-      aiOffered: false,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
   });
 });
 
-describe('the AI offer after an import', () => {
-  it('is shown until answered, once per household', async () => {
-    const db = await freshDb();
-    expect(await getSettingsSummary(db, 'h1')).toMatchObject({ aiOffered: false });
-    await markAiOffered(db, 'h1');
-    expect(await getSettingsSummary(db, 'h1')).toMatchObject({ aiOffered: true });
-    expect(await getSettingsSummary(db, 'h2')).toMatchObject({ aiOffered: false });
-  });
-
+describe('csv layouts', () => {
   it('keeps one set of columns per layout, for this household only', async () => {
     const db = await freshDb();
     const layout: CsvLayout = {

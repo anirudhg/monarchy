@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Household } from '../domain/model';
-import { countUncategorized } from '../storage/ai';
+import { countAskable } from '../storage/ai';
 import type { MonarchyDb } from '../storage/schema';
-import { getSettingsSummary, markAiOffered, setAiEnabled } from '../storage/settings';
+import { getSettingsSummary, setAiEnabled } from '../storage/settings';
 import { useAsync } from './useAsync';
 
 /**
- * After an import. With AI on, it starts AI right away. Otherwise, the first time only, it
- * offers to turn AI on: "Turn on" sets up a key first if there isn't one, then categorizes
+ * After an import. With AI on, it starts AI right away. Otherwise, after every import that
+ * leaves anything AI hasn't tried, it offers to turn AI on (the user's choice, 2026-12-16): "Turn on" sets up a key first if there isn't one, then categorizes
  * these and every later import. The job itself runs app-wide, shown in the banner above
  * the tabs.
  */
@@ -26,7 +26,7 @@ export function AiOffer({
   const [answered, setAnswered] = useState(false);
   const data = useAsync(async () => {
     const [count, settings] = await Promise.all([
-      countUncategorized(db, household.id),
+      countAskable(db, household.id),
       getSettingsSummary(db, household.id),
     ]);
     return { count, settings };
@@ -43,11 +43,10 @@ export function AiOffer({
 
   if (answered || data.status !== 'ready') return null;
   const { count, settings } = data.value;
-  if (count === 0 || settings.aiOffered || settings.aiEnabled) return null;
+  if (count === 0 || settings.aiEnabled) return null;
 
   function answer(turnOn: boolean) {
     setAnswered(true);
-    void markAiOffered(db, household.id);
     if (!turnOn) return;
     const begin = () => {
       void setAiEnabled(db, household.id, true).then(onStart);

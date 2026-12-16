@@ -51,4 +51,5 @@ best when it drives one action and shows how
 - The bank steps name each bank's labels as their sites show them today (December 2026). They
   change, so the guide is checked against the sites before each release that touches import.
 - AI stays optional and isn't part of first run: it's offered after the first import, as
-  before (decision 0008).
+  before (decision 0008). Since 2026-12-16, at the user's choice, after every import that
+  leaves anything AI hasn't tried, until AI is on; it was once only.

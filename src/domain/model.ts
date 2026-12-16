@@ -147,7 +147,7 @@ export interface Settings {
   householdId: Id;
   aiEnabled: boolean;
   apiKey: string | null;
-  /** Whether the AI offer after an import was answered. Absent in older records (not yet). */
+  /** No longer read: AI is offered after every import until it’s on (2026-12-16). Kept in old records. */
   aiOffered?: boolean;
   /** Sub-categories you picked by hand, newest first, for picker guesses. Absent: none yet. */
   recentPicks?: Id[];

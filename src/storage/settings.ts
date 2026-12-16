@@ -19,8 +19,6 @@ export class SettingsError extends Error {
 export interface SettingsSummary {
   aiEnabled: boolean;
   keyHint: string | null;
-  /** The AI offer after an import was answered, so it isn't shown again. */
-  aiOffered: boolean;
   /** AI's picks and how many you changed, newest month first. */
   aiLog: AiLogRow[];
   /** Rules the merchant name cleanup updated, and those to check, until dismissed. */
@@ -57,7 +55,6 @@ export async function getSettingsSummary(
   return {
     aiEnabled: settings.aiEnabled,
     keyHint: settings.apiKey === null ? null : keyHint(settings.apiKey),
-    aiOffered: settings.aiOffered ?? false,
     aiLog: aiLogRows(settings.aiLog ?? {}),
     cleanupRules: {
       updated: await rulesById(db, householdId, settings.cleanupRules?.updated ?? []),
@@ -86,11 +83,6 @@ export async function saveApiKey(db: MonarchyDb, householdId: Id, input: string)
 /** Deletes the key, and turns AI off with it. */
 export async function removeApiKey(db: MonarchyDb, householdId: Id): Promise<void> {
   await update(db, householdId, (s) => ({ ...s, apiKey: null, aiEnabled: false }));
-}
-
-/** The AI offer after an import was answered (either way): don't show it again. */
-export async function markAiOffered(db: MonarchyDb, householdId: Id): Promise<void> {
-  await update(db, householdId, (s) => ({ ...s, aiOffered: true }));
 }
 
 export async function setAiEnabled(db: MonarchyDb, householdId: Id, on: boolean): Promise<void> {

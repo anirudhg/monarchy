@@ -111,8 +111,9 @@ Spec: see `docs/requirements.md`.
       when you come back (saved answers aren't asked again), and the database reopens if iOS closed
       it. Unexpected errors name their type ("Something went wrong (UnknownError)").
 - [x] Part 2: the offer becomes "Let AI categorize these 46, and future imports?" [Turn on] [Not
-      now], shown once (the answer is saved), never on app open. Turn on sets up a key first if
-      needed. Afterwards, a quiet line on Transactions: "38 uncategorized AI hasn’t tried yet"
+      now], never on app open. Since 2026-12-16 it's shown after every import that leaves
+      anything AI hasn't tried, until AI is on (the user's choice; it was once only). Turn on
+      sets up a key first if needed. Afterwards, a quiet line on Transactions: "38 uncategorized AI hasn’t tried yet"
       [Categorize with AI], which runs AI once without turning the switch on. No step asking you
       to adjust categories first: the default list is built for AI, and categories are found by
       guesses and search, not by scrolling (categories doc).
