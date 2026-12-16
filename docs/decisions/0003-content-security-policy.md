@@ -1,6 +1,6 @@
 # 0003. Strict Content Security Policy: no off-origin requests
 
-**Status:** Accepted (2026-12-08)
+**Status:** Accepted (2026-12-08). Tightened by 0028: no `data:` images or fonts.
 
 ## Context
 

@@ -12,15 +12,15 @@
  * Delivered as a <meta> tag because GitHub Pages cannot set response headers.
  * (A meta CSP cannot use frame-ancestors, report-uri or sandbox; we accept that.)
  *
- * Any change here is a security change: security/csp.test.ts enforces the
- * invariants and will fail if the policy is loosened.
+ * Any change here is a security change: security/csp.test.ts pins this exact policy and
+ * will fail on any change. No `data:` images and no fonts: nothing uses them, and system
+ * fonts need no permission (decision 0028).
  */
 export const CSP_DIRECTIVES = {
   'default-src': ["'none'"],
   'script-src': ["'self'"],
   'style-src': ["'self'"],
-  'img-src': ["'self'", 'data:'],
-  'font-src': ["'self'"],
+  'img-src': ["'self'"],
   'connect-src': ["'self'", 'https://api.anthropic.com'],
   'manifest-src': ["'self'"],
   'worker-src': ["'self'"],

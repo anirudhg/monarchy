@@ -12,6 +12,23 @@ const ALL_SOURCES = Object.values(directives).flat();
 const AI_ORIGIN = 'https://api.anthropic.com';
 
 describe('Content Security Policy', () => {
+  it('is exactly this policy: any change at all needs a decision record and sign-off', () => {
+    // Written out here, not read from csp.ts, so a loosening can't pass unnoticed (decision 0028).
+    expect(directives).toEqual({
+      'default-src': ["'none'"],
+      'script-src': ["'self'"],
+      'style-src': ["'self'"],
+      'img-src': ["'self'"],
+      'connect-src': ["'self'", 'https://api.anthropic.com'],
+      'manifest-src': ["'self'"],
+      'worker-src': ["'self'"],
+      'base-uri': ["'none'"],
+      'form-action': ["'none'"],
+      'require-trusted-types-for': ["'script'"],
+      'trusted-types': ['default'],
+    });
+  });
+
   it('denies everything by default', () => {
     expect(directives['default-src']).toEqual(["'none'"]);
   });
@@ -43,7 +60,7 @@ describe('Content Security Policy', () => {
   it('never allows wildcards or remote schemes, apart from the one AI address', () => {
     for (const source of ALL_SOURCES.filter((s) => s !== AI_ORIGIN)) {
       expect(source).not.toContain('*');
-      expect(source).not.toMatch(/^(https?|wss?|blob|filesystem):/);
+      expect(source).not.toMatch(/^(https?|wss?|blob|filesystem|data):/);
       expect(source).not.toMatch(/^[a-z0-9-]+\.[a-z]/i); // bare hostnames
     }
   });

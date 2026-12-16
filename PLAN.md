@@ -297,8 +297,8 @@ and a security audit. No backups (requirement P3 stays).
   - [x] CI: a rerun or deploy never puts an older commit over a newer one; no install
         scripts; every action pinned (tested); everything that ships audited (workbox-window
         is now a runtime dependency: it always shipped); statement files ignored in any case.
-  - [ ] Waiting for sign-off: tighten the CSP (drop unused `data:` images and fonts) and
-        pin the whole policy in `security/csp.test.ts`.
+  - [x] A tighter CSP (decision 0028): no `data:` images or fonts, and the whole policy
+        pinned in `security/csp.test.ts`.
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.
 
