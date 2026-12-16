@@ -9,6 +9,7 @@ import { AccountsScreen } from './AccountsScreen';
 import { AiSetupScreen } from './AiSetupScreen';
 import { BackButton } from './BackButton';
 import { CategoriesScreen } from './CategoriesScreen';
+import { isAppleMobile } from './device';
 import { ImportScreen } from './ImportScreen';
 import { InstallCard } from './InstallCard';
 import { installHelp, isStandalone } from './install';
@@ -20,6 +21,7 @@ import { UsageScreen } from './UsageScreen';
 import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
 import { useAiJob } from './useAiJob';
+import { useHistoryBack } from './useHistoryBack';
 import { useSwipeBack } from './useSwipeBack';
 import { useStorage } from './useStorage';
 import { NO_FILTER, type TransactionFilter } from '../domain/transactionFilter';
@@ -124,6 +126,14 @@ export function App() {
       const top = pages.at(-1);
       return element && top ? { element, scrollY: top.returnY } : null;
     },
+  );
+  // Android's Back closes the top page too.
+  useHistoryBack(
+    pages.length,
+    () => {
+      back();
+    },
+    !isAppleMobile(navigator),
   );
   const showTransactions = (filter: TransactionFilter) => {
     open({ kind: 'transactions', view: { ...DEFAULT_VIEW, filter } });
@@ -410,10 +420,7 @@ export function App() {
         )}
       </main>
       <footer className="muted">
-        {persistence && !(help && tab === 'accounts') && (
-          // The install card says the same, more usefully.
-          <p data-testid="persistence">{PERSISTENCE_LABEL[persistence]}</p>
-        )}
+        {persistence && <p data-testid="persistence">{PERSISTENCE_LABEL[persistence]}</p>}
         <p data-testid="version">
           v{__BUILD_INFO__.version} · {__BUILD_INFO__.commit}
         </p>

@@ -36,7 +36,7 @@ best when it drives one action and shows how
   - Android without an offer: the browser menu steps.
   - Computers: nothing.
   - "Not now" hides it until Monarchy is next opened. It's never saved: the risk to the data
-    doesn't go away. The footer's storage note is hidden while the card shows.
+    doesn't go away.
 - **Get statements page**, opened from the empty Accounts card ("How to get statements") and
   from Import. It has numbered steps for Chase, Amex, Wells Fargo and any other bank, with a
   link to each bank's site, opened in Safari as the Console links are. From Accounts it ends

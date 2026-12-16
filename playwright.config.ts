@@ -22,6 +22,7 @@ export default defineConfig({
       name: 'iphone',
       // iPhone viewport, touch and user agent, rendered with Chromium.
       use: { ...devices['iPhone 15'], defaultBrowserType: 'chromium' },
+      testIgnore: /android\.spec/,
     },
     {
       // Safari's engine: closer to the phone than Chromium for scrolling, focus and touch.
@@ -31,6 +32,13 @@ export default defineConfig({
       // Playwright's offline switch also cuts off WebKit's service worker, so a reload fails
       // even though the worker is serving the page. Chromium runs that test.
       grepInvert: /works offline/,
+      testIgnore: /android\.spec/,
+    },
+    {
+      // Android's Chrome: system Back, and installing from the browser.
+      name: 'android',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: /ios\.spec/,
     },
   ],
   webServer: {
