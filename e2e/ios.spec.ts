@@ -181,6 +181,23 @@ test.describe('iPhone traps', () => {
     await expect(importButton).toBeVisible();
   });
 
+  test('Safari asks for the Home Screen before the first import; the Home Screen app doesn’t', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    const card = page.getByRole('region', { name: 'Add Monarchy to your Home Screen' });
+    await expect(card).toBeVisible();
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+
+    // Opened from the Home Screen (older iOS says so only through navigator.standalone).
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { value: true });
+    });
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Import statements' })).toBeVisible();
+    await expect(card).toHaveCount(0);
+  });
+
   test('a row’s › isn’t read out as part of its name', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Settings');

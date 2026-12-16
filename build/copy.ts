@@ -82,8 +82,12 @@ export const PROPER_NOUNS = new Set([
   'Claude',
   'Console',
   'Haiku',
+  'Fargo',
+  'Home',
   'Monarchy',
   'Safari',
+  'Screen',
+  'Wells',
 ]);
 
 /**
@@ -108,9 +112,29 @@ export const HELPER_TEXT: ReadonlyMap<
     'how-to',
   ],
   [
-    'Choose CSV exports from Chase or Amex, as many as you like. Overlapping files are fine: nothing is counted twice.',
+    'Choose CSV exports from your bank, as many as you like. Overlapping files are fine: nothing is counted twice.',
     'how-to',
   ],
+  [
+    'Safari may clear your data, and data in Safari stays in Safari. Add it before you import.',
+    'warning',
+  ],
+  ['Scroll down if it’s not there. Leave Open as Web App on.', 'how-to'],
+  ['The browser may clear your data. Installed, it keeps it.', 'warning'],
+  [
+    'Download CSV files from your bank’s website, ideally the last 2 years. Bank apps don’t make them.',
+    'how-to',
+  ],
+  [
+    'Choose Spreadsheet (Excel, CSV). Each file holds up to 1,000 transactions, so download a year at a time.',
+    'how-to',
+  ],
+  ['Choose Comma delimited. Pick the longest range it offers.', 'how-to'],
+  [
+    'The first time, Monarchy asks which column is the date, the amount and the description.',
+    'how-to',
+  ],
+  ['Safari saves downloads in Files, under Downloads.', 'how-to'],
   ['You categorized {…} of them by hand.', 'warning'],
   ['Keep Monarchy open until it’s done. Other tabs are fine.', 'warning'],
   ['{…} left uncategorized: AI wasn’t sure.', 'result'],

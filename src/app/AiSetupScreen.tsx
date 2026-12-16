@@ -4,31 +4,10 @@ import { checkApiKey } from '../domain/settings';
 import type { MonarchyDb } from '../storage/schema';
 import { saveApiKey, SettingsError } from '../storage/settings';
 import { BackButton } from './BackButton';
-import { consoleHref, isAppleMobile, type DeviceInfo } from './device';
+import { isAppleMobile, type DeviceInfo } from './device';
+import { SiteLink } from './SiteLink';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
-
-function ConsoleLink({
-  path,
-  label,
-  inSafari,
-}: {
-  path: string;
-  label: string;
-  inSafari: boolean;
-}) {
-  const href = consoleHref(path, inSafari);
-  // Safari is a separate app, so the link needs no new tab.
-  return inSafari ? (
-    <a className="button" href={href}>
-      {label} ↗
-    </a>
-  ) : (
-    <a className="button" href={href} target="_blank" rel="noreferrer">
-      {label} ↗
-    </a>
-  );
-}
 
 /**
  * "Set up AI": getting a Claude API key, with every step on one page so it's still
@@ -111,15 +90,26 @@ export function AiSetupScreen({
         <li>
           <strong>Buy $3 of credit</strong>
           <span className="muted small">$3 covers hundreds of imports. Turn off auto-reload.</span>
-          <ConsoleLink path="/settings/billing" label="Open Billing" inSafari={inSafari} />
+          <SiteLink
+            host="platform.claude.com"
+            path="/settings/billing"
+            label="Open Billing"
+            inSafari={inSafari}
+          />
         </li>
         <li>
           <strong>
             Set a $3 monthly limit <span className="tag">Optional</span>
           </strong>
           <span className="muted small">Make a workspace called Monarchy and give it a limit.</span>
-          <ConsoleLink path="/settings/workspaces" label="Open Workspaces" inSafari={inSafari} />
-          <ConsoleLink
+          <SiteLink
+            host="platform.claude.com"
+            path="/settings/workspaces"
+            label="Open Workspaces"
+            inSafari={inSafari}
+          />
+          <SiteLink
+            host="platform.claude.com"
             path="/spending/spend-limits"
             label="Open Spend limits"
             inSafari={inSafari}
@@ -131,7 +121,12 @@ export function AiSetupScreen({
             Call it Monarchy, and put it in the Monarchy workspace if you made one. If you see a
             screen about identity federation, choose Continue with an API key.
           </span>
-          <ConsoleLink path="/keys/api-keys" label="Open API keys" inSafari={inSafari} />
+          <SiteLink
+            host="platform.claude.com"
+            path="/keys/api-keys"
+            label="Open API keys"
+            inSafari={inSafari}
+          />
         </li>
         <li>
           <strong>Paste it here</strong>

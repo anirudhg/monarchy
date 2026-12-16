@@ -645,7 +645,7 @@ select {
   vertical-align: middle;
 }
 
-/* Getting a key: numbered steps */
+/* How-tos: numbered steps (Set up AI, Get statements, Add to Home Screen) */
 .steps {
   counter-reset: step;
   margin: 1rem 0;
@@ -675,6 +675,19 @@ select {
   font-weight: 600;
   line-height: 1.75rem;
   text-align: center;
+}
+
+.card .steps {
+  margin: 0.75rem 0 0;
+}
+
+/* The step numbers sit on the card, so they take the page colour. */
+.card .steps > li::before {
+  background: var(--bg);
+}
+
+.card .steps > li:last-child {
+  padding-bottom: 0.5rem;
 }
 
 .steps a.button {

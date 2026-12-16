@@ -9,14 +9,17 @@ export function isAppleMobile({ userAgent, maxTouchPoints }: DeviceInfo): boolea
   return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
 
-const CONSOLE = 'platform.claude.com';
-
 /**
- * A Claude Console page. A home-screen app on iOS opens outside links in an in-app
- * browser that covers the app and forgets the sign-in, so on iOS this asks for
- * Safari instead (`x-safari-https:`, undocumented, checked on the phone).
+ * A page on another site: the Claude Console, or a bank's. A home-screen app on iOS opens
+ * outside links in an in-app browser that covers the app and forgets the sign-in, so on iOS
+ * this asks for Safari instead (`x-safari-https:`, undocumented, checked on the phone).
  * Elsewhere it's a plain link: Android opens it in a Chrome tab.
  */
+export function siteHref(host: string, path: string, inSafari: boolean): string {
+  return `${inSafari ? 'x-safari-https' : 'https'}://${host}${path}`;
+}
+
+/** A Claude Console page. */
 export function consoleHref(path: string, inSafari: boolean): string {
-  return `${inSafari ? 'x-safari-https' : 'https'}://${CONSOLE}${path}`;
+  return siteHref('platform.claude.com', path, inSafari);
 }

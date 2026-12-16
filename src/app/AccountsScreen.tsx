@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Household, Id } from '../domain/model';
 import { accountCoverage } from '../import/coverage';
 import { listAccounts } from '../storage/accounts';
@@ -11,12 +12,24 @@ interface Props {
   household: Household;
   dataVersion: number;
   onImport: () => void;
+  /** Opens "Get statements". */
+  onGuide: () => void;
+  /** Putting Monarchy on the Home Screen, at the top until it's there. */
+  install: ReactNode;
   /** Opens Transactions for one account. */
   onOpenAccount: (accountId: Id) => void;
 }
 
 /** The Accounts tab: each account and how far its statements go, with Import one tap away. */
-export function AccountsScreen({ db, household, dataVersion, onImport, onOpenAccount }: Props) {
+export function AccountsScreen({
+  db,
+  household,
+  dataVersion,
+  onImport,
+  onGuide,
+  install,
+  onOpenAccount,
+}: Props) {
   const data = useAsync(async () => {
     const [accounts, imports] = await Promise.all([
       listAccounts(db, household.id),
@@ -39,10 +52,14 @@ export function AccountsScreen({ db, household, dataVersion, onImport, onOpenAcc
       <section>
         <h1>Monarchy</h1>
         <p className="muted">Know what your year costs, calmly.</p>
+        {install}
         <div className="card">
-          <p>Import CSV statements from Chase or Amex, ideally the last 2 years.</p>
+          <p>Import CSV statements from your bank, ideally the last 2 years.</p>
           <button type="button" onClick={onImport}>
             Import statements
+          </button>
+          <button type="button" className="secondary" onClick={onGuide}>
+            How to get statements
           </button>
         </div>
       </section>
@@ -52,6 +69,7 @@ export function AccountsScreen({ db, household, dataVersion, onImport, onOpenAcc
   return (
     <section>
       <h1>Accounts</h1>
+      {install}
       <ul className="plain-list">
         {data.value.map(({ account, coverage }) => {
           const missing = coverage.months.filter((m) => m.status === 'not-uploaded');

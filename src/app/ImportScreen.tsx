@@ -29,6 +29,8 @@ interface Props {
   onDone: () => void;
   /** Opens "Set up AI"; `then` runs once a key is saved. */
   onSetUpAi: (then: () => void) => void;
+  /** Opens "Get statements". */
+  onGuide: () => void;
   /** Starts AI categorizing (app-wide). */
   onStartAi: () => void;
 }
@@ -48,7 +50,15 @@ type Stage =
   | { name: 'done'; added: number; skipped: number }
   | { name: 'error'; message: string };
 
-export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onStartAi }: Props) {
+export function ImportScreen({
+  db,
+  household,
+  onImported,
+  onDone,
+  onSetUpAi,
+  onGuide,
+  onStartAi,
+}: Props) {
   const [stage, setStage] = useState<Stage>({ name: 'pick' });
   const [accounts, setAccounts] = useState<Account[]>([]);
 
@@ -123,7 +133,7 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onS
       <section>
         <h1>Import</h1>
         <p className="muted">
-          Choose CSV exports from Chase or Amex, as many as you like. Overlapping files are fine:
+          Choose CSV exports from your bank, as many as you like. Overlapping files are fine:
           nothing is counted twice.
         </p>
         <label className="file-button">
@@ -138,6 +148,9 @@ export function ImportScreen({ db, household, onImported, onDone, onSetUpAi, onS
             }}
           />
         </label>
+        <button type="button" className="link-button" onClick={onGuide}>
+          How to get statements
+        </button>
       </section>
     );
   }

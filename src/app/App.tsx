@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary } from '../storage/settings';
@@ -9,9 +10,12 @@ import { AiSetupScreen } from './AiSetupScreen';
 import { BackButton } from './BackButton';
 import { CategoriesScreen } from './CategoriesScreen';
 import { ImportScreen } from './ImportScreen';
+import { InstallCard } from './InstallCard';
+import { installHelp, isStandalone } from './install';
 import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
 import { RulesScreen } from './RulesScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { StatementsGuide } from './StatementsGuide';
 import { UsageScreen } from './UsageScreen';
 import { TabIcon } from './TabIcon';
 import { DEFAULT_VIEW, TransactionsScreen, type TransactionView } from './TransactionsScreen';
@@ -37,13 +41,14 @@ type Tab = (typeof TABS)[number][0];
 
 /**
  * A page opened in a tab, with a back link: Import from Accounts, Categories from Settings,
- * "Set up AI" from either, a report's or an account's transactions, and a month opened from
+ * "Set up AI" from either, "Get statements" from Accounts or Import, a report's or an account's transactions, and a month opened from
  * Trends. Each tab keeps its own stack of pages, as iOS does. Every page stays mounted, hidden
  * when it's underneath another or in another tab, so it keeps its state: an import keeps going
  * while you look at another tab.
  */
 type Page =
   | { kind: 'import' }
+  | { kind: 'statements' }
   | { kind: 'categories' }
   | { kind: 'rules' }
   | { kind: 'usage' }
@@ -53,6 +58,7 @@ type Page =
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
+  statements: 'Get statements',
   categories: 'Categories',
   rules: 'Rules',
   usage: 'Usage',
@@ -94,6 +100,11 @@ export function App() {
   });
   const open = (page: Page) => {
     setPages((stack) => [...stack, { page, returnY: window.scrollY }]);
+    pendingScroll.current = 0;
+  };
+  // Puts a page in place of the one showing, as "Import statements" on Get statements does.
+  const replace = (page: Page) => {
+    setPages((stack) => [...stack.slice(0, -1), { page, returnY: stack.at(-1)?.returnY ?? 0 }]);
     pendingScroll.current = 0;
   };
   // Closes the top page of a tab: the one showing, unless a page in another tab finished.
@@ -156,6 +167,17 @@ export function App() {
     void requestPersistentStorage().then(setPersistence);
   }, []);
 
+  // Putting Monarchy on the Home Screen, until it's there or "Not now" for this visit.
+  const promptInstall = useInstallPrompt();
+  const [installLater, setInstallLater] = useState(false);
+  const help = installLater
+    ? null
+    : installHelp({
+        standalone: isStandalone(),
+        device: navigator,
+        canPrompt: promptInstall !== null,
+      });
+
   return (
     <div className={ai.job.status === 'idle' ? 'app' : 'app with-banner'}>
       <UpdateBanner />
@@ -208,6 +230,21 @@ export function App() {
                     }}
                   />
                 )}
+                {page.kind === 'statements' && (
+                  <StatementsGuide
+                    backLabel={backLabel(owner, index)}
+                    onBack={() => {
+                      back(owner);
+                    }}
+                    onImport={
+                      stacks[owner][index - 1]?.page.kind === 'import'
+                        ? null
+                        : () => {
+                            replace({ kind: 'import' });
+                          }
+                    }
+                  />
+                )}
                 {page.kind === 'import' && (
                   <>
                     <BackButton
@@ -221,6 +258,9 @@ export function App() {
                       household={storage.household}
                       onImported={reload}
                       onSetUpAi={openAiSetup}
+                      onGuide={() => {
+                        open({ kind: 'statements' });
+                      }}
                       onStartAi={ai.start}
                       onDone={() => {
                         back(owner);
@@ -306,6 +346,20 @@ export function App() {
                 onImport={() => {
                   open({ kind: 'import' });
                 }}
+                onGuide={() => {
+                  open({ kind: 'statements' });
+                }}
+                install={
+                  help && (
+                    <InstallCard
+                      help={help}
+                      onInstall={promptInstall}
+                      onLater={() => {
+                        setInstallLater(true);
+                      }}
+                    />
+                  )
+                }
                 onOpenAccount={(accountId) => {
                   showTransactions({ ...NO_FILTER, accounts: [accountId] });
                 }}
@@ -356,7 +410,10 @@ export function App() {
         )}
       </main>
       <footer className="muted">
-        {persistence && <p data-testid="persistence">{PERSISTENCE_LABEL[persistence]}</p>}
+        {persistence && !(help && tab === 'accounts') && (
+          // The install card says the same, more usefully.
+          <p data-testid="persistence">{PERSISTENCE_LABEL[persistence]}</p>
+        )}
         <p data-testid="version">
           v{__BUILD_INFO__.version} · {__BUILD_INFO__.commit}
         </p>
