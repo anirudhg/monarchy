@@ -264,6 +264,25 @@ Spec: see `docs/requirements.md`.
       name (user feedback, Dec 2026; decision 0021). New York Times, Hulu ("HLU*") and Clear join the brand list (decision 0015).
 - [ ] Month exclusion and one-off tagging
 
+## MVP to share with a friend (Dec 2026, in progress)
+
+The user's list: an import guide, Wells Fargo, Android, a Home Screen indicator and first run,
+and a security audit. No backups (requirement P3 stays).
+
+- [x] First run (decision 0022): Accounts shows how to add Monarchy to the Home Screen until it's
+      opened from there (Safari's steps on iPhone, an Install button where Chrome offers one, the
+      menu steps on other Android browsers). Statements in Safari don't move to the Home Screen app.
+- [x] Get statements page: steps for Chase, Amex, Wells Fargo and any other bank, from the empty
+      Accounts card and from Import.
+- [x] Wells Fargo's headerless download (decision 0023).
+- [x] Any other bank: "Which column is which?" on Import, filled in with a guess and checked
+      against the first transactions; kept for that bank's later files (decision 0023).
+- [x] Android (decision 0024): system Back closes the top page; e2e on an emulated Pixel 7.
+- [x] Upgrade test: a first-version database with data opens at today's version.
+- [ ] Security audit with Fable: waiting for the user's go (it costs more).
+- [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
+      Wells Fargo download, and Back on an Android phone.
+
 ## Milestone 5: paycheck breakdown (spec v1.2)
 
 - [x] RSU Income sub-category (in the default list since schema v7)
@@ -287,9 +306,9 @@ Future improvements, not scheduled.
 
 - Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
   (spec R6). Moved from milestone 4 to the backlog (user, Dec 2026).
-- Day-1 setup walkthrough (first import, AI), with its controls easy to find again later (AI on/off
-  and category editing in Settings). Deferred Dec 2026: matters most for people other than the main
-  user.
+- Changing or removing the columns chosen for another bank (decision 0023), if a wrong choice
+  comes up.
+- Android Back closing an open sheet (decision 0024).
 - Reassess rule options in the UI after a few months of usage counts (see milestone 3's usage log):
   drop "all but hand-filed" if it's picked in under about 1 in 20 rule saves; simplify rule edits to
   "count, then all or none" if edits are rare. Keep recording how each transaction was filed either way.

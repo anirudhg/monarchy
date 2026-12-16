@@ -5,9 +5,11 @@ A private personal finance tracker that runs entirely on your device.
 - **On-device only.** Transactions are stored in your browser. There is no server and no account.
   A Content Security Policy stops the app from sending data anywhere, except the one address
   optional AI categorizing uses (below).
-- **Works offline** and installs to the iPhone home screen (Safari → Share → Add to Home Screen).
+- **Works offline** and installs to the Home Screen: on iPhone, Safari → Share → Add to Home Screen;
+  on Android, Chrome's Install.
 - **Updates only when you tap "Update".**
-- Imports CSV/OFX statement exports. _(in progress)_
+- Imports CSV statements from Chase, Amex and Wells Fargo, and from any other bank once you say
+  which column is which.
 
 ## What AI sees
 
