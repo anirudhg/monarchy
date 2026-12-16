@@ -17,16 +17,17 @@ export interface NewAccount {
   currency: string;
 }
 
+/** A new account's record, not saved yet: `commitImports` saves it with its first files. */
+export function newAccount(input: NewAccount, deps: Deps = defaultDeps): Account {
+  return { id: deps.ids.newId(), ...input, createdAt: deps.clock.now().toISOString() };
+}
+
 export async function createAccount(
   db: MonarchyDb,
   input: NewAccount,
   deps: Deps = defaultDeps,
 ): Promise<Account> {
-  const account: Account = {
-    id: deps.ids.newId(),
-    ...input,
-    createdAt: deps.clock.now().toISOString(),
-  };
+  const account = newAccount(input, deps);
   await db.add('accounts', account);
   return account;
 }

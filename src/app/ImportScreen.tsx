@@ -15,11 +15,16 @@ import {
 } from '../import/batch';
 import { FORMAT_LABEL, type ParsedStatement } from '../import/formats';
 import type { ExistingTransaction, PlannedRow } from '../import/plan';
-import { createAccount, listAccounts } from '../storage/accounts';
+import { listAccounts, newAccount } from '../storage/accounts';
 import { listRules } from '../storage/rules';
 import { listCsvLayouts, saveCsvLayout } from '../storage/settings';
 import type { MonarchyDb } from '../storage/schema';
-import { commitImport, importCoverage, transactionsNear } from '../storage/transactions';
+import {
+  commitImports,
+  importCoverage,
+  transactionsNear,
+  type ImportCommit,
+} from '../storage/transactions';
 import { AiOffer } from './AiOffer';
 import { ColumnsCard } from './ColumnsCard';
 import { formatDate } from './format';
@@ -329,14 +334,14 @@ function Preview({
       for (const [key, span] of dateSpans(files)) {
         // New accounts have nothing stored yet.
         if (!key.startsWith('new:'))
-          existing.set(key, await transactionsNear(db, key, span.from, span.to));
+          existing.set(key, await transactionsNear(db, household.id, key, span.from, span.to));
       }
       if (!run.cancelled) setPlanned({ for: selected, plans: planBatch(files, existing) });
     })();
     return () => {
       run.cancelled = true;
     };
-  }, [db, selected]);
+  }, [db, household.id, selected]);
 
   const totals = plans?.reduce(
     (sum, { plan }) => ({
@@ -513,15 +518,16 @@ async function save(
   plans: BatchPlan[],
   keep: ReadonlySet<string>,
 ): Promise<{ added: number; skipped: number }> {
-  // Create each new account once, even if several files go into it.
+  // Make each new account once, even if several files go into it. It's saved with the files.
   const accountIds = new Map<string, Id>();
+  const newAccounts: Account[] = [];
   for (const { choice } of selected) {
     const key = choiceKey(choice);
     if (accountIds.has(key)) continue;
     if (choice.kind === 'existing') {
       accountIds.set(key, choice.accountId);
     } else {
-      const account = await createAccount(db, {
+      const account = newAccount({
         householdId: household.id,
         name: choice.name,
         institution: choice.institution,
@@ -529,13 +535,13 @@ async function save(
         last4: choice.last4,
         currency: household.currency,
       });
+      newAccounts.push(account);
       accountIds.set(key, account.id);
     }
   }
 
   const rules = await listRules(db, household.id);
-  let added = 0;
-  let skipped = 0;
+  const commits: ImportCommit[] = [];
   for (const [i, { file, choice }] of selected.entries()) {
     const plan = plans[i]?.plan;
     const accountId = accountIds.get(choiceKey(choice));
@@ -543,7 +549,7 @@ async function save(
     const coverage = importCoverage(file.statement.firstDate, file.statement.lastDate, file.hints);
     if (!coverage) continue;
     const kept = plan.review.filter((p) => keep.has(reviewId(i, p.row))).map((p) => p.row);
-    const result = await commitImport(db, {
+    commits.push({
       householdId: household.id,
       accountId,
       source: file.statement.format,
@@ -555,8 +561,11 @@ async function save(
       skippedCount: plan.duplicates.length + plan.review.length - kept.length,
       rules,
     });
-    added += result.added;
-    skipped += result.importRecord.duplicateCount;
   }
-  return { added, skipped };
+  // All files or none (audit F8).
+  const results = await commitImports(db, newAccounts, commits);
+  return {
+    added: results.reduce((n, r) => n + r.added, 0),
+    skipped: results.reduce((n, r) => n + r.importRecord.duplicateCount, 0),
+  };
 }

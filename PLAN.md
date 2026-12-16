@@ -292,7 +292,8 @@ and a security audit. No backups (requirement P3 stays).
   - [x] What AI sees (decision 0027): names checked on the way out (no references, dates,
         amounts or account endings), payments between people as their kind only ("Zelle
         payment"), no Transfers picks, and a 2-minute timeout.
-  - [ ] Storage: household checks on import; a multi-file import saves all or nothing.
+  - [x] Storage: household checks on import; a multi-file import saves new accounts and
+        every file together, or nothing.
   - [ ] CI: no redeploying an older commit; no install scripts; pinned-action test.
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.

@@ -10,6 +10,7 @@ import {
   accountContents,
   createAccount,
   listAccounts,
+  newAccount,
   removeAccount,
   renameAccount,
 } from './accounts';
@@ -19,6 +20,7 @@ import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb, type MonarchySchema } from './schema';
 import {
   commitImport,
+  commitImports,
   importCoverage,
   listImports,
   listTransactions,
@@ -444,7 +446,13 @@ describe('commitImport', () => {
     await commitImport(db, commitFor(base, first.added), deps);
 
     const overlap = [row('2026-11-15', -8410, 'GROCERIES'), row('2026-12-02', -1549, 'NETFLIX')];
-    const existing = await transactionsNear(db, account.id, '2026-11-15', '2026-12-02');
+    const existing = await transactionsNear(
+      db,
+      household.id,
+      account.id,
+      '2026-11-15',
+      '2026-12-02',
+    );
     const second = planImport(
       account.id,
       { rows: overlap, firstDate: '2026-11-15', lastDate: '2026-12-02' },
@@ -470,9 +478,65 @@ describe('transactionsNear', () => {
       commitFor({ householdId: household.id, accountId: account.id }, rows),
       deps,
     );
-    const near = await transactionsNear(db, account.id, '2026-11-01', '2026-11-30');
+    const near = await transactionsNear(db, household.id, account.id, '2026-11-01', '2026-11-30');
     expect(near.map((t) => t.description)).toEqual(['edge early', 'inside', 'edge late']);
-    expect(await transactionsNear(db, 'other-account', '2026-11-01', '2026-11-30')).toEqual([]);
+    expect(
+      await transactionsNear(db, household.id, 'other-account', '2026-11-01', '2026-11-30'),
+    ).toEqual([]);
+    // Another household's view of this account finds nothing (audit F7).
+    expect(
+      await transactionsNear(db, 'other-household', account.id, '2026-11-01', '2026-11-30'),
+    ).toEqual([]);
+  });
+});
+
+describe('commitImports (audit F7, F8)', () => {
+  it('refuses to import into another household’s account, and saves nothing', async () => {
+    const { db, account, deps } = await setup();
+    const rows = keyRows([row('2026-11-15', -1, 'x')]);
+    await expect(
+      commitImports(
+        db,
+        [],
+        [commitFor({ householdId: 'other-household', accountId: account.id }, rows)],
+        deps,
+      ),
+    ).rejects.toThrow();
+    expect(await listTransactions(db, 'other-household')).toEqual([]);
+  });
+
+  it('saves new accounts and every file together, or nothing when one fails', async () => {
+    const { db, household, account, deps } = await setup();
+    const fresh = newAccount(
+      {
+        householdId: household.id,
+        name: 'Wells Fargo',
+        institution: 'wells-fargo',
+        kind: 'checking',
+        last4: null,
+        currency: 'USD',
+      },
+      deps,
+    );
+    const good = commitFor(
+      { householdId: household.id, accountId: fresh.id },
+      keyRows([row('2026-11-15', -1, 'good')]),
+    );
+    const bad = commitFor(
+      { householdId: household.id, accountId: 'missing-account' },
+      keyRows([row('2026-11-16', -1, 'bad')]),
+    );
+    await expect(commitImports(db, [fresh], [good, bad], deps)).rejects.toThrow();
+    expect(await listAccounts(db, household.id)).toEqual([account]);
+    expect(await listTransactions(db, household.id)).toEqual([]);
+    expect(await listImports(db, household.id)).toEqual([]);
+
+    const results = await commitImports(db, [fresh], [good], deps);
+    expect(results.map((r) => r.added)).toEqual([1]);
+    expect((await listAccounts(db, household.id)).map((a) => a.name)).toEqual([
+      'Chase card ••1234',
+      'Wells Fargo',
+    ]);
   });
 });
 
