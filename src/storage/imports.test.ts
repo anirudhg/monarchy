@@ -5,7 +5,15 @@ import type { Rule } from '../domain/model';
 import { minor } from '../domain/money';
 import type { StatementRow } from '../import/formats';
 import { keyRows, planImport } from '../import/plan';
-import { accountContents, createAccount, listAccounts, removeAccount } from './accounts';
+import {
+  AccountChangeError,
+  accountContents,
+  createAccount,
+  listAccounts,
+  removeAccount,
+  renameAccount,
+} from './accounts';
+import { listCsvLayouts, saveCsvLayout } from './settings';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
 import { MIGRATIONS, SCHEMA_VERSION, type MonarchyDb, type MonarchySchema } from './schema';
@@ -115,6 +123,62 @@ describe('accounts', () => {
     const { db, household, account } = await setup();
     expect(await listAccounts(db, household.id)).toEqual([account]);
     expect(await listAccounts(db, 'other')).toEqual([]);
+  });
+});
+
+describe('renameAccount', () => {
+  it('renames it, refusing an empty name or one another account has', async () => {
+    const { db, household, account, deps } = await setup();
+    await createAccount(
+      db,
+      {
+        householdId: household.id,
+        name: 'Amex card',
+        institution: 'amex',
+        kind: 'credit_card',
+        last4: null,
+        currency: 'USD',
+      },
+      deps,
+    );
+    await renameAccount(db, household.id, account.id, '  Sapphire  ');
+    expect((await listAccounts(db, household.id)).map((a) => a.name)).toEqual([
+      'Sapphire',
+      'Amex card',
+    ]);
+    await expect(renameAccount(db, household.id, account.id, ' ')).rejects.toThrow(
+      AccountChangeError,
+    );
+    await expect(renameAccount(db, household.id, account.id, 'amex CARD')).rejects.toThrow(
+      'There’s already an account called Amex card.',
+    );
+    await expect(renameAccount(db, 'someone-else', account.id, 'X')).rejects.toThrow();
+  });
+
+  it('keeps another bank’s columns pointing at the account', async () => {
+    const { db, household, deps } = await setup();
+    const union = await createAccount(
+      db,
+      {
+        householdId: household.id,
+        name: 'Credit union',
+        institution: 'other',
+        kind: 'checking',
+        last4: null,
+        currency: 'USD',
+      },
+      deps,
+    );
+    await saveCsvLayout(db, household.id, {
+      key: 'columns:3',
+      hasHeader: false,
+      date: 0,
+      description: 1,
+      amount: { kind: 'one', column: 2, moneyOut: 'negative' },
+      name: 'credit union',
+    });
+    await renameAccount(db, household.id, union.id, 'Local CU');
+    expect((await listCsvLayouts(db, household.id)).map((l) => l.name)).toEqual(['Local CU']);
   });
 });
 

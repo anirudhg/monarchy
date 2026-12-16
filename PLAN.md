@@ -279,7 +279,8 @@ and a security audit. No backups (requirement P3 stays).
       against the first transactions; kept for that bank's later files (decision 0023).
 - [x] Android (decision 0024): system Back closes the top page; e2e on an emulated Pixel 7.
 - [x] Upgrade test: a first-version database with data opens at today's version.
-- [x] Removing an account, with its transactions and imports (decision 0025).
+- [x] Editing an account (decision 0025): Edit at the top right of its page renames it or
+      removes it, with its transactions and imports.
 - [x] Settings › About has the storage status and version, in place of the footer. The empty
       Accounts screen drops its tagline.
 - [ ] Security audit with Fable: waiting for the user's go (it costs more).

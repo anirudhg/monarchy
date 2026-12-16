@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import amexCsv from '../import/fixtures/amex.csv?raw';
@@ -12,8 +12,8 @@ vi.mock('virtual:pwa-register/react', () => ({
 
 const csvFile = (name: string, text: string) => new File([text], name, { type: 'text/csv' });
 
-describe('removing an account', () => {
-  it('asks first, says what goes, then removes it and its transactions', async () => {
+describe('editing an account', () => {
+  it('renames it, and removes it after asking, from Edit at the top', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Import statements' }));
@@ -27,20 +27,44 @@ describe('removing an account', () => {
     await user.click(within(tabs).getByRole('button', { name: 'Accounts' }));
 
     await user.click(await screen.findByRole('button', { name: /^Amex card/ }));
-    await user.click(await screen.findByRole('button', { name: 'Remove account' }));
-    const sheet = screen.getByRole('dialog', { name: 'Remove Amex card?' });
+
+    // Edit is at the top of the page: rename it there.
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    let sheet = screen.getByRole('dialog', { name: 'Amex card' });
+    const name = within(sheet).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'chase card ••1234');
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(
+      'There’s already an account called Chase card ••1234.',
+    );
+    await user.clear(name);
+    await user.type(name, 'Gold card');
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    // The page's filter shows the new name.
+    await waitFor(() => {
+      expect(screen.getAllByText('Gold card').filter((e) => !e.closest('[hidden]'))).toHaveLength(
+        1,
+      );
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Remove asks first and says what goes; Cancel keeps it.
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove account' }));
+    sheet = screen.getByRole('dialog', { name: 'Remove Gold card?' });
     expect(sheet).toHaveTextContent('Its 5 transactions and 1 import go too.');
-    // Cancel keeps it.
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('button', { name: 'Remove account' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove account' }),
     );
     // Back on Accounts, without it.
     expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Amex card/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gold card/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Chase card/ })).toBeVisible();
   });
 });

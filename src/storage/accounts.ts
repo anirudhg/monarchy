@@ -70,3 +70,48 @@ export async function removeAccount(db: MonarchyDb, householdId: Id, accountId: 
     throw error;
   }
 }
+
+/** An account change that can't be made. The message is safe to show. */
+export class AccountChangeError extends Error {
+  override name = 'AccountChangeError';
+}
+
+/**
+ * Renames an account. The name can't be empty or another account's (ignoring case): files
+ * from other banks find their account by name, so their chosen columns follow the new one.
+ */
+export async function renameAccount(
+  db: MonarchyDb,
+  householdId: Id,
+  accountId: Id,
+  input: string,
+): Promise<void> {
+  const name = input.trim().replace(/\s+/g, ' ');
+  const tx = db.transaction(['accounts', 'settings'], 'readwrite');
+  try {
+    const accounts = tx.objectStore('accounts');
+    const account = await accounts.get(accountId);
+    if (account?.householdId !== householdId) throw new Error('No such account');
+    if (!name) throw new AccountChangeError('Give it a name.');
+    const taken = (await accounts.index('householdId').getAll(householdId)).find(
+      (a) => a.id !== accountId && a.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (taken) throw new AccountChangeError(`There’s already an account called ${taken.name}.`);
+    await accounts.put({ ...account, name });
+
+    const settings = await tx.objectStore('settings').get(householdId);
+    const old = account.name.toLowerCase();
+    if (settings?.csvLayouts?.some((l) => l.name.toLowerCase() === old)) {
+      await tx.objectStore('settings').put({
+        ...settings,
+        csvLayouts: settings.csvLayouts.map((l) =>
+          l.name.toLowerCase() === old ? { ...l, name } : l,
+        ),
+      });
+    }
+    await tx.done;
+  } catch (error) {
+    abortQuietly(tx);
+    throw error;
+  }
+}

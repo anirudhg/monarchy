@@ -5,6 +5,7 @@ import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { AiBanner } from './AiBanner';
+import { EditAccount } from './AccountSheet';
 import { AccountsScreen } from './AccountsScreen';
 import { AiSetupScreen } from './AiSetupScreen';
 import { BackButton } from './BackButton';
@@ -14,7 +15,6 @@ import { ImportScreen } from './ImportScreen';
 import { InstallCard } from './InstallCard';
 import { installHelp, isStandalone } from './install';
 import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
-import { RemoveAccount } from './RemoveAccount';
 import { RulesScreen } from './RulesScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatementsGuide } from './StatementsGuide';
@@ -52,7 +52,7 @@ type Page =
   | { kind: 'usage' }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
-  // `account`: opened from Accounts, so it can remove that account.
+  // `account`: opened from Accounts, so it can be edited and removed.
   | { kind: 'transactions'; view: TransactionView; account?: Id };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
@@ -312,12 +312,26 @@ export function App() {
                 )}
                 {page.kind === 'transactions' && (
                   <>
-                    <BackButton
-                      label={backLabel(owner, index)}
-                      onBack={() => {
-                        back(owner);
-                      }}
-                    />
+                    <div className="page-bar">
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      {page.account && (
+                        <EditAccount
+                          db={storage.db}
+                          household={storage.household}
+                          accountId={page.account}
+                          onRenamed={reload}
+                          onRemoved={() => {
+                            back(owner);
+                            reload();
+                          }}
+                        />
+                      )}
+                    </div>
                     <TransactionsScreen
                       db={storage.db}
                       household={storage.household}
@@ -333,17 +347,6 @@ export function App() {
                       onStartAi={startAiOnce}
                       onEdited={reload}
                     />
-                    {page.account && (
-                      <RemoveAccount
-                        db={storage.db}
-                        household={storage.household}
-                        accountId={page.account}
-                        onRemoved={() => {
-                          back(owner);
-                          reload();
-                        }}
-                      />
-                    )}
                   </>
                 )}
               </div>

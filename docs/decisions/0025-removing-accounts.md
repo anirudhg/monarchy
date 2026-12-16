@@ -1,7 +1,7 @@
 # 0025. Removing an account
 
 **Status:** Accepted (2026-12-16). The user asked to allow removing accounts and approved the
-plan in chat.
+plan in chat. Revised the same day (v2, below): the user found it too far down.
 
 ## Context
 
@@ -25,3 +25,17 @@ lost ([Apple HIG: Alerts](https://developer.apple.com/design/human-interface-gui
 - A wrong import can be undone by removing its account and importing again.
 - There's no undo after confirming. If that matters, the sheet can offer exporting first, once
   backups exist (requirement P3).
+
+## v2: Edit at the top, with rename (2026-12-16)
+
+At the end of the transactions, "Remove account" meant scrolling the whole list. It moves behind
+"Edit" at the top right of the account's page, on the line with the back link, as Apple's apps
+and Monarch put a detail page's actions
+([Apple HIG: Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)).
+
+- **Edit** opens a sheet titled with the account's name: a Name field with Save and Cancel, and
+  "Remove account" set apart at the end. Removing still asks first, as above.
+- **Rename** (the user asked for it too): the name can't be empty or another account's,
+  ignoring case. Columns chosen for another bank (decision 0023) find their account by name, so
+  they follow the new one.
+- No swipe-to-delete on the Accounts list: it would fight swipe-back, and nothing shows it's there.
