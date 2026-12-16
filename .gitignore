@@ -8,8 +8,11 @@ test-results
 .DS_Store
 .env
 .env.*
-# Never commit real financial data. Test fixtures must be scrambled.
-*.ofx
-*.qfx
-!src/**/fixtures/**/*.ofx
-!src/**/fixtures/**/*.qfx
+# Never commit real financial data. Test fixtures must be scrambled. Any case: Chase names
+# its downloads .CSV (audit F11).
+*.[cC][sS][vV]
+*.[oO][fF][xX]
+*.[qQ][fF][xX]
+!src/**/fixtures/**/*.[cC][sS][vV]
+!src/**/fixtures/**/*.[oO][fF][xX]
+!src/**/fixtures/**/*.[qQ][fF][xX]

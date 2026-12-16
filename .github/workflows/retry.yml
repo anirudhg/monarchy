@@ -21,8 +21,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: gh run rerun "$RUN_ID" --repo "$REPO"
+      # Not if a newer push to main has its own run: rerunning this one would deploy older code
+      # over newer (audit F4).
+      - run: |
+          latest=$(gh run list --workflow CI --branch main --event push --limit 1 --repo "$REPO" --json headSha --jq '.[0].headSha')
+          if [ "$latest" != "$HEAD_SHA" ]; then
+            echo "A newer push to main has its own run: not rerunning this one."
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --repo "$REPO"
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}

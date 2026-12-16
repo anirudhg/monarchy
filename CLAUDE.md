@@ -48,8 +48,8 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   scripts, fonts, analytics or CDNs. `security/csp.test.ts` and `e2e/app.spec.ts` enforce this;
   never edit those tests to make a change pass. A change needs a decision record and explicit user sign-off.
 - **Never auto-activate updates.** `registerType: 'prompt'`, `skipWaiting: false`.
-- **No real financial data in the repo.** Test fixtures must be scrambled. `*.ofx`/`*.qfx` are
-  gitignored outside `fixtures/` directories.
+- **No real financial data in the repo.** Test fixtures must be scrambled. Statement files
+  (`*.csv`, `*.ofx`, `*.qfx`, any case) are gitignored outside `fixtures/` directories.
 - Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
 - Pin GitHub Actions to commit SHAs.
 - **AI privacy exception (decisions 0008, 0012):** only what the README's "What AI sees" lists may ever

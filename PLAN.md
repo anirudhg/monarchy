@@ -294,7 +294,11 @@ and a security audit. No backups (requirement P3 stays).
         payment"), no Transfers picks, and a 2-minute timeout.
   - [x] Storage: household checks on import; a multi-file import saves new accounts and
         every file together, or nothing.
-  - [ ] CI: no redeploying an older commit; no install scripts; pinned-action test.
+  - [x] CI: a rerun or deploy never puts an older commit over a newer one; no install
+        scripts; every action pinned (tested); everything that ships audited (workbox-window
+        is now a runtime dependency: it always shipped); statement files ignored in any case.
+  - [ ] Waiting for sign-off: tighten the CSP (drop unused `data:` images and fonts) and
+        pin the whole policy in `security/csp.test.ts`.
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.
 
