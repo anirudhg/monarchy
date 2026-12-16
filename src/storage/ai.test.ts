@@ -95,7 +95,7 @@ describe('categorizeWithAi', () => {
     const { db, household, sub, add } = await setup();
     await add('t1', 'Costco');
     await add('t2', 'COSTCO ');
-    await add('t3', 'Zelle');
+    await add('t3', 'Corner Shop');
     await add('t4', 'Safeway', { subcategoryId: sub('groceries'), source: 'user' });
     const claude = fakeClaude({ Costco: 'groceries' });
 
@@ -106,7 +106,7 @@ describe('categorizeWithAi', () => {
     });
 
     expect(result).toEqual({ categorized: 2, unsure: 1 });
-    expect(claude.sent[0]?.merchants.map((m) => m.merchant)).toEqual(['Costco', 'Zelle']);
+    expect(claude.sent[0]?.merchants.map((m) => m.merchant)).toEqual(['Costco', 'Corner Shop']);
     const t1 = await db.get('transactions', 't1');
     expect(t1).toMatchObject({ subcategoryId: sub('groceries'), categorySource: 'llm' });
     expect(await db.get('transactions', 't3')).toMatchObject({ subcategoryId: null });
@@ -116,18 +116,18 @@ describe('categorizeWithAi', () => {
   it('never asks about a merchant again, even one it was unsure of', async () => {
     const { db, household, add } = await setup();
     await add('t1', 'Costco');
-    await add('t2', 'Zelle');
+    await add('t2', 'Corner Shop');
     const claude = fakeClaude({ Costco: 'groceries' });
     await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send });
 
     await add('t3', 'Costco');
-    await add('t4', 'Zelle');
+    await add('t4', 'Corner Shop');
     const result = await categorizeWithAi(db, household.id, noProgress, {
       ...deps,
       send: claude.send,
     });
     expect(claude.send).toHaveBeenCalledTimes(1);
-    // Both Zelle payments stay uncategorized.
+    // Both Corner Shop purchases stay uncategorized.
     expect(result).toEqual({ categorized: 1, unsure: 2 });
     expect(await db.get('transactions', 't3')).toMatchObject({ categorySource: 'llm' });
   });
@@ -162,7 +162,7 @@ describe('categorizeWithAi', () => {
   it('reports progress as answers arrive', async () => {
     const { db, household, add } = await setup();
     await add('t1', 'Costco');
-    await add('t2', 'Zelle');
+    await add('t2', 'Corner Shop');
     await add('t3', 'Etsy');
     const progress: unknown[] = [];
     await categorizeWithAi(db, household.id, (p) => progress.push(p), {
@@ -180,10 +180,10 @@ describe('categorizeWithAi', () => {
   it('counts the uncategorized transactions AI hasn’t tried yet', async () => {
     const { db, household, sub, add } = await setup();
     await add('t1', 'Costco');
-    await add('t2', 'Zelle');
+    await add('t2', 'Corner Shop');
     await add('t3', 'Safeway', { subcategoryId: sub('groceries'), source: 'user' });
     expect(await countAskable(db, household.id)).toBe(2);
-    // Zelle comes back unsure: still uncategorized, but AI has tried it.
+    // Corner Shop comes back unsure: still uncategorized, but AI has tried it.
     await categorizeWithAi(db, household.id, noProgress, {
       ...deps,
       send: fakeClaude({ Costco: 'groceries' }).send,
@@ -192,6 +192,22 @@ describe('categorizeWithAi', () => {
     expect(await countAskable(db, household.id)).toBe(0);
     await add('t4', 'Etsy');
     expect(await countAskable(db, household.id)).toBe(1);
+  });
+
+  it('sends a payment between people as its kind only, never who (decision 0027)', async () => {
+    const { db, household, add } = await setup();
+    await add('t1', 'Costco');
+    await add('t2', 'Zelle Payment to Jane Doe');
+    await add('t3', 'Online Transfer to Sav ...4321');
+    expect(await countAskable(db, household.id)).toBe(3);
+    const claude = fakeClaude({ Costco: 'groceries' });
+    await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send });
+    expect(JSON.stringify(claude.sent)).not.toMatch(/Jane|4321/);
+    expect(claude.sent[0]?.merchants.map((m) => m.merchant)).toEqual([
+      'Costco',
+      'Zelle payment',
+      'Online Transfer to Sav',
+    ]);
   });
 
   it('needs a key', async () => {
@@ -207,7 +223,7 @@ describe('the AI log', () => {
   it('counts what AI categorized, by month', async () => {
     const { db, household, add } = await setup();
     await add('t1', 'Costco');
-    await add('t2', 'Zelle');
+    await add('t2', 'Corner Shop');
     await categorizeWithAi(db, household.id, noProgress, {
       ...deps,
       send: fakeClaude({ Costco: 'groceries' }).send,

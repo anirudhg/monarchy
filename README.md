@@ -18,8 +18,14 @@ Claude Haiku (Anthropic's cheapest model). It sends only this to the Anthropic A
 (`https://api.anthropic.com`), all from one module, [`src/ai/categorize.ts`](src/ai/categorize.ts):
 
 - **Sent:** each new merchant name, with the bank's category for it; up to about 50 of your
-  categorized merchants with their sub-categories, as examples; the category list with its definitions.
-- **Never sent:** amounts, dates, raw bank descriptions, accounts, notes, or anything else.
+  categorized merchants with their sub-categories, as examples; the category list with its
+  definitions, without Transfers. Every name is checked on the way out: any word with a
+  reference number, date, amount or account ending is dropped, and so are reference fields
+  (decision [0027](docs/decisions/0027-what-ai-sees-enforced.md)).
+  A payment between people (Zelle, Venmo, Cash App, a wire or ACH) is sent as its kind only,
+  such as "Zelle payment".
+- **Never sent:** amounts, dates, raw bank descriptions, accounts, notes, who was paid, or
+  anything else.
 
 This is the one list. Adding anything to it needs a decision record and sign-off first
 (decisions [0008](docs/decisions/0008-ai-categorization-privacy-exception.md) and

@@ -289,7 +289,9 @@ and a security audit. No backups (requirement P3 stays).
   - [x] Crash guards: at most 100 million in one transaction, dates from 1900 to 2100, files
         up to 10 MB, cleanup that stays quick on hostile text, and a failed page shows
         "Something went wrong" with Back instead of a blank app.
-  - [ ] What AI sees: no digits or reference fields, no person-to-person payments; a timeout.
+  - [x] What AI sees (decision 0027): names checked on the way out (no references, dates,
+        amounts or account endings), payments between people as their kind only ("Zelle
+        payment"), no Transfers picks, and a 2-minute timeout.
   - [ ] Storage: household checks on import; a multi-file import saves all or nothing.
   - [ ] CI: no redeploying an older commit; no install scripts; pinned-action test.
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real

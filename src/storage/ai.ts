@@ -9,6 +9,7 @@ import {
   type PastPick,
   type SubcategoryOption,
 } from '../ai/categorize';
+import { forAi } from '../ai/redact';
 import { monthKey } from '../domain/aiLog';
 import type { Id, Transaction } from '../domain/model';
 import { abortQuietly } from './abort';
@@ -44,7 +45,10 @@ export async function countUncategorized(db: MonarchyDb, householdId: Id): Promi
   return (await listTransactions(db, householdId)).filter((t) => t.subcategoryId === null).length;
 }
 
-/** Uncategorized transactions whose merchant AI hasn't been asked about yet. */
+/**
+ * Uncategorized transactions whose merchant AI hasn't been asked about yet. Payments between
+ * people and transfers are never asked about (decision 0027), so they don't count.
+ */
 export async function countAskable(db: MonarchyDb, householdId: Id): Promise<number> {
   const [transactions, answers] = await Promise.all([
     listTransactions(db, householdId),
@@ -52,7 +56,10 @@ export async function countAskable(db: MonarchyDb, householdId: Id): Promise<num
   ]);
   const answered = new Set(answers.map((a) => a.merchantKey));
   return transactions.filter(
-    (t) => t.subcategoryId === null && !answered.has(merchantKey(t.merchant)),
+    (t) =>
+      t.subcategoryId === null &&
+      !answered.has(merchantKey(t.merchant)) &&
+      forAi(t.merchant) !== null,
   ).length;
 }
 
@@ -100,7 +107,7 @@ export async function categorizeWithAi(
   const toAsk = new Map<string, MerchantToCategorize>();
   const oldestFirst = [...transactions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const t of oldestFirst) {
-    if (t.subcategoryId !== null) continue;
+    if (t.subcategoryId !== null || forAi(t.merchant) === null) continue;
     const key = merchantKey(t.merchant);
     if (!answered.has(key) && !toAsk.has(key)) {
       toAsk.set(key, { merchant: t.merchant, bankCategory: t.bankCategory });
@@ -120,7 +127,7 @@ export async function categorizeWithAi(
       const reply = await deps.send(apiKey, request.body, (text) => {
         onProgress({ done: Math.min(start + countAnswers(text), total), total });
       });
-      const answers = readAnswers(reply, request.codes, merchants.length);
+      const answers = readAnswers(reply, request.codes, request.asked);
       const answeredAt = deps.clock.now().toISOString();
       await saveAnswers(
         db,
@@ -149,7 +156,13 @@ function pickOptions(tree: Awaited<ReturnType<typeof listCategoryTree>>): Subcat
     .flatMap(({ category, subcategories }) =>
       subcategories
         .filter((s) => !s.archived)
-        .map((s) => ({ id: s.id, key: s.key, name: s.name, categoryName: category.name })),
+        .map((s) => ({
+          id: s.id,
+          key: s.key,
+          name: s.name,
+          categoryName: category.name,
+          kind: category.kind,
+        })),
     );
 }
 

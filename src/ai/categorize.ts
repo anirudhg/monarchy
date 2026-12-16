@@ -7,8 +7,9 @@
  *
  * Plain fetch, not the SDK: no extra dependencies next to the data and the key.
  */
-import type { Id } from '../domain/model';
+import type { CategoryKind, Id } from '../domain/model';
 import { SUBCATEGORY_DEFINITIONS } from '../domain/subcategoryDefinitions';
+import { forAi } from './redact';
 
 export const AI_MODEL = 'claude-haiku-5-5';
 const API_URL = 'https://api.anthropic.com/v1/messages';
@@ -36,6 +37,8 @@ export interface SubcategoryOption {
   key: string | null;
   name: string;
   categoryName: string;
+  /** Transfers aren't offered (audit F15): moving spending there would hide it. */
+  kind?: CategoryKind;
 }
 
 /** A failure that's safe to show: it never holds the key or the reply's text. */
@@ -79,6 +82,8 @@ export interface CategorizeRequest {
   body: string;
   /** Answer code → sub-category id, for reading the reply. */
   codes: ReadonlyMap<string, Id>;
+  /** The merchants sent, by index: the others had nothing that may be sent (decision 0027). */
+  asked: ReadonlySet<number>;
 }
 
 export function buildCategorizeRequest(input: {
@@ -86,23 +91,26 @@ export function buildCategorizeRequest(input: {
   examples: readonly PastPick[];
   options: readonly SubcategoryOption[];
 }): CategorizeRequest {
-  const byCode = codesFor(input.options);
+  const byCode = codesFor(input.options.filter((o) => o.kind !== 'transfer'));
   const codeById = new Map([...byCode].map(([code, option]) => [option.id, code]));
   const system = [INSTRUCTIONS, ...[...byCode].map(([code, o]) => describe(code, o))].join('\n');
 
   // Copy each allowed field by name: never spread an input object.
   const examples: { merchant: string; pick: string }[] = [];
-  for (const { merchant, subcategoryId } of input.examples) {
-    const pick = codeById.get(subcategoryId);
-    if (pick === undefined) continue;
+  // Every name goes through forAi (decision 0027).
+  for (const example of input.examples) {
+    const pick = codeById.get(example.subcategoryId);
+    const merchant = forAi(example.merchant);
+    if (pick === undefined || merchant === null) continue;
     examples.push({ merchant, pick });
     if (examples.length === MAX_EXAMPLES) break;
   }
-  const merchants = input.merchants.map(({ merchant, bankCategory }, i) => ({
-    i,
-    merchant,
-    bankCategory,
-  }));
+  const merchants: { i: number; merchant: string; bankCategory: string | null }[] = [];
+  input.merchants.forEach((m, i) => {
+    const merchant = forAi(m.merchant);
+    if (merchant === null) return;
+    merchants.push({ i, merchant, bankCategory: m.bankCategory && forAi(m.bankCategory) });
+  });
 
   const schema = {
     type: 'object',
@@ -138,6 +146,7 @@ export function buildCategorizeRequest(input: {
   return {
     body,
     codes: new Map([...byCode].map(([code, option]) => [code, option.id])),
+    asked: new Set(merchants.map((m) => m.i)),
   };
 }
 
@@ -149,7 +158,7 @@ export function buildCategorizeRequest(input: {
 export function readAnswers(
   reply: unknown,
   codes: ReadonlyMap<string, Id>,
-  merchantCount: number,
+  asked: ReadonlySet<number>,
 ): Map<number, Id | null> {
   const unreadable = new AiError('Couldn’t read Claude’s answer. Try again.');
   const text = replyText(reply);
@@ -166,7 +175,7 @@ export function readAnswers(
   for (const answer of answers as unknown[]) {
     if (typeof answer !== 'object' || answer === null) continue;
     const { i, pick } = answer as { i?: unknown; pick?: unknown };
-    if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= merchantCount) continue;
+    if (typeof i !== 'number' || !asked.has(i)) continue;
     if (typeof pick !== 'string' || result.has(i)) continue;
     if (pick === UNSURE) result.set(i, null);
     else {
@@ -197,7 +206,14 @@ export function countAnswers(textSoFar: string): number {
 export interface SendDeps {
   fetchFn: typeof fetch;
   wait: (ms: number) => Promise<void>;
+  /** Longest a whole request may take, retry included (audit F6). */
+  totalMs?: number;
+  /** Longest to wait for the next part of a reply. */
+  idleMs?: number;
 }
+
+const TOTAL_MS = 120_000;
+const IDLE_MS = 30_000;
 
 const defaultSendDeps: SendDeps = {
   fetchFn: (input, init) => fetch(input, init),
@@ -217,10 +233,45 @@ export async function sendCategorizeRequest(
   onText: (textSoFar: string) => void,
   deps: SendDeps = defaultSendDeps,
 ): Promise<unknown> {
+  // A stalled connection would leave AI "running" for good: give up after a while (audit F6).
+  const controller = new AbortController();
+  const idleMs = deps.idleMs ?? IDLE_MS;
+  const total = setTimeout(() => {
+    controller.abort();
+  }, deps.totalMs ?? TOTAL_MS);
+  let idle = setTimeout(() => {
+    controller.abort();
+  }, idleMs);
+  const stillArriving = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      controller.abort();
+    }, idleMs);
+  };
+  try {
+    return await send(apiKey, body, onText, deps, controller.signal, stillArriving);
+  } catch (error) {
+    if (controller.signal.aborted) throw new AiError('Claude took too long. Try again.');
+    throw error;
+  } finally {
+    clearTimeout(total);
+    clearTimeout(idle);
+  }
+}
+
+async function send(
+  apiKey: string,
+  body: string,
+  onText: (textSoFar: string) => void,
+  deps: SendDeps,
+  signal: AbortSignal,
+  stillArriving: () => void,
+): Promise<unknown> {
   for (let attempt = 1; ; attempt++) {
     let response: Response;
     try {
       response = await deps.fetchFn(API_URL, {
+        signal,
         method: 'POST',
         mode: 'cors',
         credentials: 'omit',
@@ -237,7 +288,7 @@ export async function sendCategorizeRequest(
     } catch {
       throw new AiError('Couldn’t reach Claude. Check your connection and try again.');
     }
-    if (response.ok) return readStream(response, onText);
+    if (response.ok) return readStream(response, onText, signal, stillArriving);
     const busy = response.status === 429 || response.status >= 500;
     if (busy && attempt === 1) {
       await deps.wait(2000);
@@ -251,20 +302,33 @@ export async function sendCategorizeRequest(
 async function readStream(
   response: Response,
   onText: (textSoFar: string) => void,
+  signal: AbortSignal,
+  stillArriving: () => void,
 ): Promise<unknown> {
   const unreadable = () => new AiError('Couldn’t read Claude’s answer. Try again.');
   if (!response.body) throw unreadable();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const aborted = new Promise<never>((_resolve, reject) => {
+    signal.addEventListener('abort', () => {
+      reject(new AiError('Claude took too long. Try again.'));
+      void reader.cancel();
+    });
+  });
+  // Ends quietly if nothing ever waits on it.
+  aborted.catch(() => undefined);
   let buffer = '';
   let text = '';
   let stopReason: unknown = null;
   for (;;) {
     let chunk: ReadableStreamReadResult<string>;
     try {
-      chunk = await reader.read();
+      chunk = await Promise.race([reader.read(), aborted]);
+      stillArriving();
     } catch {
+      if (signal.aborted) throw new AiError('Claude took too long. Try again.');
       throw new AiError('The connection to Claude dropped. Try again.');
     }
+    if (signal.aborted) throw new AiError('Claude took too long. Try again.');
     if (chunk.done) break;
     buffer += chunk.value;
     const events = buffer.split('\n\n');

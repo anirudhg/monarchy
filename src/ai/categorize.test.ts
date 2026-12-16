@@ -81,6 +81,53 @@ describe('buildCategorizeRequest', () => {
     expect(body).toContain('Merchandise');
   });
 
+  it('sends no digits, references or who was paid, whatever cleanup left (audit F1)', () => {
+    const request = buildCategorizeRequest({
+      merchants: [
+        { merchant: 'Zelle Payment to Jane Doe', bankCategory: null },
+        { merchant: 'Corner Store XXXXXX1234 Ref #998877', bankCategory: 'Shopping 2026' },
+        { merchant: 'Costco', bankCategory: null },
+      ],
+      examples: [
+        { merchant: 'Online Transfer to Sav ...4321', subcategoryId: 'sub-shopping' },
+        { merchant: 'Foreign Transaction Fee 2.50', subcategoryId: 'sub-shopping' },
+      ],
+      options: OPTIONS,
+    });
+    const sent = JSON.parse(parsed(request.body).messages[0]?.content ?? '') as unknown;
+    expect(sent).toEqual({
+      examples: [
+        { merchant: 'Online Transfer to Sav', pick: 'shopping' },
+        { merchant: 'Foreign Transaction Fee', pick: 'shopping' },
+      ],
+      merchants: [
+        { i: 0, merchant: 'Zelle payment', bankCategory: null },
+        { i: 1, merchant: 'Corner Store', bankCategory: 'Shopping' },
+        { i: 2, merchant: 'Costco', bankCategory: null },
+      ],
+    });
+    expect([...request.asked]).toEqual([0, 1, 2]);
+  });
+
+  it('offers no transfer sub-categories, so a crafted name can’t hide spending as one (audit F15)', () => {
+    const { body } = buildCategorizeRequest({
+      merchants: [{ merchant: 'Costco', bankCategory: null }],
+      examples: [{ merchant: 'Chase Card Payment', subcategoryId: 'sub-move' }],
+      options: [
+        ...OPTIONS,
+        {
+          id: 'sub-move',
+          key: null,
+          name: 'Card payments',
+          categoryName: 'Transfers',
+          kind: 'transfer',
+        },
+      ],
+    });
+    expect(body).not.toContain('Card payments');
+    expect(body).not.toContain('Chase Card Payment');
+  });
+
   it('uses the cheapest model, no tools, and limits answers to the sub-categories or unsure', () => {
     const { body } = buildCategorizeRequest({
       merchants: [{ merchant: 'Costco', bankCategory: null }],
@@ -141,7 +188,7 @@ describe('readAnswers', () => {
         { i: 2, pick: 'unsure' },
       ]),
       codes,
-      3,
+      new Set([0, 1, 2]),
     );
     expect([...answers]).toEqual([
       [0, 'sub-groceries'],
@@ -159,17 +206,21 @@ describe('readAnswers', () => {
         { i: 1, pick: 'groceries' },
       ]),
       codes,
-      3,
+      new Set([0, 1, 2]),
     );
     expect([...answers]).toEqual([[1, 'sub-shopping']]);
   });
 
   it('fails clearly on a reply it can’t read', () => {
-    expect(() => readAnswers({ stop_reason: 'max_tokens', content: [] }, codes, 3)).toThrow(
-      AiError,
-    );
     expect(() =>
-      readAnswers({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'nope' }] }, codes, 3),
+      readAnswers({ stop_reason: 'max_tokens', content: [] }, codes, new Set([0, 1, 2])),
+    ).toThrow(AiError);
+    expect(() =>
+      readAnswers(
+        { stop_reason: 'end_turn', content: [{ type: 'text', text: 'nope' }] },
+        codes,
+        new Set([0, 1, 2]),
+      ),
     ).toThrow('Couldn’t read Claude’s answer');
   });
 });
@@ -179,6 +230,42 @@ describe('sendCategorizeRequest', () => {
   const ok = () => streamedAnswers([]);
   const noWait = () => Promise.resolve();
   const noProgress = () => undefined;
+
+  it('gives up on a request that never answers (audit F6)', async () => {
+    const fetchFn = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, {
+        fetchFn,
+        wait: noWait,
+        totalMs: 30,
+        idleMs: 1000,
+      }),
+    ).rejects.toThrow('Claude took too long. Try again.');
+  });
+
+  it('gives up on a reply that stops arriving partway (audit F6)', async () => {
+    const stalled = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('event: message_start\n'));
+      },
+    });
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(stalled)));
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, {
+        fetchFn,
+        wait: noWait,
+        totalMs: 5000,
+        idleMs: 30,
+      }),
+    ).rejects.toThrow('Claude took too long. Try again.');
+  });
 
   it('sends to the Anthropic API only, without cookies or a referrer', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(ok()));
