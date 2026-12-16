@@ -301,8 +301,9 @@ and a security audit. No backups (requirement P3 stays).
         is now a runtime dependency: it always shipped); statement files ignored in any case.
   - [x] A tighter CSP (decision 0028): no `data:` images or fonts, and the whole policy
         pinned in `security/csp.test.ts`.
-- [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
-      Wells Fargo download, and Back on an Android phone.
+- [x] Checked on the iPhone (2026-12-16): the Home Screen card in Safari, the Get statements
+      links, a real Wells Fargo download, and the AI offer on Import and Transactions.
+- [ ] **Check on an Android phone:** Back closes the top page.
 
 ## Milestone 5: paycheck breakdown (spec v1.2)
 
