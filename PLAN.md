@@ -283,6 +283,7 @@ and a security audit. No backups (requirement P3 stays).
       removes it, with its transactions and imports.
 - [x] Settings › About has the storage status and version, in place of the footer. The empty
       Accounts screen drops its tagline.
+- [x] Bank logos in front of accounts, in one color; other banks get a letter (decision 0026).
 - [ ] Security audit with Fable: waiting for the user's go (it costs more).
 - [ ] **Check on the phones:** the Home Screen card in Safari, the Get statements links, a real
       Wells Fargo download, and Back on an Android phone.

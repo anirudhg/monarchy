@@ -224,6 +224,7 @@ const NOT_SHOWN = [
   'src/domain/subcategoryDefinitions.ts',
   'src/domain/relatedWords.ts',
   'src/import/brands.ts',
+  'src/app/bankLogos.ts',
 ];
 
 const LABEL_ATTRIBUTES = new Set(['aria-label', 'placeholder', 'title', 'alt', 'label', 'message']);

@@ -4,6 +4,7 @@ import { accountCoverage } from '../import/coverage';
 import { listAccounts } from '../storage/accounts';
 import type { MonarchyDb } from '../storage/schema';
 import { listImports } from '../storage/transactions';
+import { BankLogo } from './BankLogo';
 import { formatDate, formatShortMonth, todayIso } from './format';
 import { useAsync } from './useAsync';
 
@@ -81,6 +82,7 @@ export function AccountsScreen({
                   onOpenAccount(account.id);
                 }}
               >
+                <BankLogo institution={account.institution} name={account.name} />
                 <strong>{account.name}</strong>
                 {coverage.uploadedThrough && (
                   <span className="muted">
