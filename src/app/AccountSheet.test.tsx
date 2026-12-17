@@ -35,7 +35,7 @@ describe('editing an account', () => {
     await user.clear(name);
     await user.type(name, 'chase card ••1234');
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
-    expect(within(sheet).getByRole('alert')).toHaveTextContent(
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
       'There’s already an account called Chase card ••1234.',
     );
     await user.clear(name);
