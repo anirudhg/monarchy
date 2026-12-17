@@ -7,6 +7,7 @@ import { listAccounts } from './accounts';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree } from './households';
 import { cleanUpMerchants } from './merchants';
+import { listPaychecks } from './paychecks';
 import { listRecurringAnswers } from './recurring';
 import { listRules } from './rules';
 import { MIGRATIONS, SCHEMA_VERSION } from './schema';
@@ -88,6 +89,7 @@ describe('upgrading from the first version', () => {
     );
     expect(await listRules(db, id)).toEqual([]);
     expect((await listRecurringAnswers(db, id)).size).toBe(0);
+    expect(await listPaychecks(db, id)).toEqual([]);
     expect(await getSettingsSummary(db, id)).toMatchObject({ aiEnabled: false, keyHint: null });
 
     // And the newest settings save.

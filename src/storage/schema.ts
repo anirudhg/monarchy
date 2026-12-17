@@ -1,4 +1,5 @@
 import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
+import type { PaycheckTemplate } from '../domain/paychecks';
 import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
 import { startCategoriesFresh } from './freshCategories';
@@ -49,6 +50,7 @@ export interface MonarchySchema extends DBSchema {
   settings: { key: Id; value: Settings };
   aiAnswers: { key: [Id, string]; value: AiAnswer };
   recurringAnswers: { key: [Id, string]; value: RecurringAnswer };
+  paychecks: { key: Id; value: PaycheckTemplate; indexes: { householdId: Id } };
 }
 
 /** Whether you said a merchant's charges are recurring (decision 0021). */
@@ -176,6 +178,11 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   // v11: whether a merchant is recurring, as you answered (decision 0021).
   (db) => {
     db.createObjectStore('recurringAnswers', { keyPath: ['householdId', 'merchantKey'] });
+  },
+
+  // v12: paycheck templates, with their share vests and check-ins (decision 0029).
+  (db) => {
+    db.createObjectStore('paychecks', { keyPath: 'id' }).createIndex('householdId', 'householdId');
   },
 ];
 

@@ -17,7 +17,10 @@ export class CategoryChangeError extends Error {
 
 /** Every change here uses one readwrite transaction over these stores, so helpers share a type. */
 function begin(db: MonarchyDb) {
-  return db.transaction(['categories', 'subcategories', 'transactions', 'rules'], 'readwrite');
+  return db.transaction(
+    ['categories', 'subcategories', 'transactions', 'rules', 'paychecks'],
+    'readwrite',
+  );
 }
 type Tx = ReturnType<typeof begin>;
 
@@ -216,6 +219,20 @@ async function deleteAndMove(
     if (!deleting.has(rule.subcategoryId)) continue;
     if (moveTo === null) await rules.delete(rule.id);
     else await rules.put({ ...rule, subcategoryId: moveTo });
+  }
+
+  // Paycheck deductions move with their transactions.
+  const paychecks = tx.objectStore('paychecks');
+  const move = <T extends { subcategoryId: Id | null }>(line: T): T =>
+    line.subcategoryId !== null && deleting.has(line.subcategoryId)
+      ? { ...line, subcategoryId: moveTo }
+      : line;
+  for (const template of await paychecks.index('householdId').getAll(householdId)) {
+    await paychecks.put({
+      ...template,
+      versions: template.versions.map((v) => ({ ...v, lines: v.lines.map(move) })),
+      vests: template.vests.map((v) => ({ ...v, lines: v.lines.map(move) })),
+    });
   }
   return moved;
 }
