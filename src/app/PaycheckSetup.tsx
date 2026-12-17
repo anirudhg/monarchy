@@ -561,11 +561,11 @@ export function PaycheckSetupStep({
             </p>
           ) : (
             <>
+              <p>Enter it once. Monarchy reuses it until your pay changes.</p>
               <ol className="steps">
                 <li>Open 1 regular pay stub, not one for shares vesting.</li>
                 <li>Use the column for this pay period, not year to date.</li>
                 <li>Type each amount as the stub shows it. Monarchy adds them up.</li>
-                <li>You do this once. A check-in every few months keeps it exact.</li>
               </ol>
               <button type="button" onClick={start}>
                 Start

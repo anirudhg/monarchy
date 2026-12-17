@@ -70,6 +70,12 @@ describe('paychecks', () => {
     await user.click(within(await offer()).getByRole('button', { name: 'Set up paycheck' }));
     expect(await step('Set up paycheck')).toBeVisible();
     expect(screen.getByText('Step 1 of 8')).toBeVisible();
+    // Said once, before the steps: no need to repeat it every payday.
+    const once = screen.getByText('Enter it once. Monarchy reuses it until your pay changes.');
+    expect(once.compareDocumentPosition(screen.getByRole('list'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.queryByText(/You do this once/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Start' }));
 
     await step('Your paycheck');

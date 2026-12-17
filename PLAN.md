@@ -325,6 +325,8 @@ and a security audit. No backups (requirement P3 stays).
       everywhere (decision 0030); the Gross pay field and its button stacked, a gap above the
       total; "This doesn’t add up" at the top of the review in plain numbers, and rows that go
       back to their step
+- [x] Feedback from the phone (v0.61.0): the start page says up front that a paycheck is entered
+      once and reused until pay changes
 - [ ] **Check on the iPhone:** set up from a real stub with the keyboard up, check in, and see
       Cash flow
 
