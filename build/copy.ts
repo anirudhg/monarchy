@@ -148,6 +148,8 @@ export const HELPER_TEXT: ReadonlyMap<
   ['No rules yet. Categorize a transaction to make one from it.', 'empty'],
   ['Nothing here yet. Imported transactions will show up here.', 'empty'],
   ['No transactions match.', 'empty'],
+  ['No paychecks yet. Add one from a pay stub to see gross pay and taxes in reports.', 'empty'],
+  ['No deposits yet. Import a checking statement with a paycheck in it.', 'empty'],
 ]);
 
 const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten)\b/i;

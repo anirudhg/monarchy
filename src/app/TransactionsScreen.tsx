@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Household, Transaction } from '../domain/model';
+import type { Household, Id, Transaction } from '../domain/model';
 import { formatMoney } from '../domain/money';
 import {
   applyFilter,
@@ -62,6 +62,8 @@ interface Props {
   onAiNotNow: (() => void) | null;
   /** After a transaction is changed: reloads this list, and screens open underneath it. */
   onEdited: () => void;
+  /** Opens a paycheck's template to update from a deposit. */
+  onUpdatePaycheck?: (templateId: Id, depositId: Id) => void;
 }
 
 export function TransactionsScreen({
@@ -74,6 +76,7 @@ export function TransactionsScreen({
   onTurnOnAi,
   onAiNotNow,
   onEdited,
+  onUpdatePaycheck,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
@@ -296,6 +299,7 @@ export function TransactionsScreen({
             setEditing(null);
             if (changed) onEdited();
           }}
+          onUpdatePaycheck={onUpdatePaycheck}
         />
       )}
     </section>

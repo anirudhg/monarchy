@@ -218,6 +218,25 @@ test.describe('iPhone traps', () => {
     await expect(page.getByText('Added 2 transactions.')).toBeVisible();
   });
 
+  test('the paycheck pages fit the screen, with fingertip-sized controls', async ({ page }) => {
+    await importAll(page);
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Paychecks' }).click();
+    await page.getByRole('button', { name: 'Add paycheck' }).click();
+    await page.getByLabel('Employer').fill('Acme');
+    await page.getByLabel('Gross pay').fill('6000');
+    const line = page.getByRole('group', { name: 'Line 1' });
+    await line.getByLabel('Amount').fill('1500');
+    await line.getByLabel('Name').fill('Federal tax');
+    expect(await measure(page), 'New paycheck').toEqual({ small: [], sideways: 0 });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Acme', level: 1 })).toBeVisible();
+    expect(await measure(page), 'Paycheck').toEqual({ small: [], sideways: 0 });
+    await page.getByRole('button', { name: 'Add share vest' }).click();
+    await expect(page.getByRole('heading', { name: 'Share vest' })).toBeVisible();
+    expect(await measure(page), 'Share vest').toEqual({ small: [], sideways: 0 });
+  });
+
   test('a row’s › isn’t read out as part of its name', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Settings');

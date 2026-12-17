@@ -1607,3 +1607,21 @@ section + .picker-list {
     transition: none;
   }
 }
+
+/* Paychecks: a deduction's name and amount, then its category and Remove, 2 by 2. */
+.pay-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 0 0.75rem;
+}
+
+.pay-line > * {
+  min-width: 0;
+}
+
+.pay-line .link-button {
+  justify-self: end;
+  min-height: 44px;
+  margin: 0.5rem 0;
+}

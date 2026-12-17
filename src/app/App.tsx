@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { PageBoundary } from './PageBoundary';
+import { CheckInForm, PaycheckForm, VestForm } from './PaycheckForms';
+import { PaycheckScreen, PaychecksScreen } from './Paychecks';
 import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary, setAiEnabled } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
@@ -51,6 +53,12 @@ type Page =
   | { kind: 'categories' }
   | { kind: 'rules' }
   | { kind: 'usage' }
+  | { kind: 'paychecks' }
+  | { kind: 'paycheck'; id: Id }
+  // A template, new (id null) or updated from a deposit (null: the newest).
+  | { kind: 'paycheckEdit'; id: Id | null; deposit: Id | null }
+  | { kind: 'vest'; template: Id; id: Id | null }
+  | { kind: 'checkIn'; template: Id; id: Id | null }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
   // `account`: opened from Accounts, so it can be edited and removed.
@@ -62,6 +70,11 @@ const PAGE_TITLE: Record<Page['kind'], string> = {
   categories: 'Categories',
   rules: 'Rules',
   usage: 'Usage',
+  paychecks: 'Paychecks',
+  paycheck: 'Paycheck',
+  paycheckEdit: 'Paycheck',
+  vest: 'Share vest',
+  checkIn: 'Check-in',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
 };
@@ -187,6 +200,11 @@ export function App() {
       if (keyHint === null) openAiSetup(ai.start);
       else ai.start();
     });
+  };
+
+  // "Update template" on a paycheck's sheet: the form, in the tab it was tapped in.
+  const updatePaycheck = (id: Id, deposit: Id) => {
+    open({ kind: 'paycheckEdit', id, deposit });
   };
 
   useEffect(() => {
@@ -328,6 +346,121 @@ export function App() {
                       <RulesScreen db={storage.db} household={storage.household} />
                     </>
                   )}
+                  {page.kind === 'paychecks' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <PaychecksScreen
+                        db={storage.db}
+                        household={storage.household}
+                        dataVersion={dataVersion}
+                        onAdd={() => {
+                          open({ kind: 'paycheckEdit', id: null, deposit: null });
+                        }}
+                        onOpen={(id) => {
+                          open({ kind: 'paycheck', id });
+                        }}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'paycheck' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <PaycheckScreen
+                        db={storage.db}
+                        household={storage.household}
+                        templateId={page.id}
+                        dataVersion={dataVersion}
+                        onUpdate={(deposit) => {
+                          open({ kind: 'paycheckEdit', id: page.id, deposit });
+                        }}
+                        onVest={(id) => {
+                          open({ kind: 'vest', template: page.id, id });
+                        }}
+                        onCheckIn={(id) => {
+                          open({ kind: 'checkIn', template: page.id, id });
+                        }}
+                        onDeleted={() => {
+                          back(owner);
+                          reload();
+                        }}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'paycheckEdit' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <PaycheckForm
+                        db={storage.db}
+                        household={storage.household}
+                        templateId={page.id}
+                        depositId={page.deposit}
+                        dataVersion={dataVersion}
+                        onSaved={(saved) => {
+                          // A new template opens in place of the form.
+                          if (page.id === null) replace({ kind: 'paycheck', id: saved.id });
+                          else back(owner);
+                          reload();
+                        }}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'vest' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <VestForm
+                        db={storage.db}
+                        household={storage.household}
+                        templateId={page.template}
+                        vestId={page.id}
+                        dataVersion={dataVersion}
+                        onSaved={() => {
+                          back(owner);
+                          reload();
+                        }}
+                      />
+                    </>
+                  )}
+                  {page.kind === 'checkIn' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <CheckInForm
+                        db={storage.db}
+                        household={storage.household}
+                        templateId={page.template}
+                        checkInId={page.id}
+                        dataVersion={dataVersion}
+                        onSaved={() => {
+                          back(owner);
+                          reload();
+                        }}
+                      />
+                    </>
+                  )}
                   {page.kind === 'usage' && (
                     <>
                       <BackButton
@@ -381,6 +514,7 @@ export function App() {
                         onTurnOnAi={turnOnAi}
                         onAiNotNow={aiNotNow}
                         onEdited={reload}
+                        onUpdatePaycheck={updatePaycheck}
                       />
                     </>
                   )}
@@ -432,6 +566,7 @@ export function App() {
                 onTurnOnAi={turnOnAi}
                 onAiNotNow={aiNotNow}
                 onEdited={reload}
+                onUpdatePaycheck={updatePaycheck}
               />
             )}
             {tab === 'reports' && (
@@ -442,6 +577,7 @@ export function App() {
                 view={reportView}
                 onViewChange={setReportView}
                 onEdited={reload}
+                onUpdatePaycheck={updatePaycheck}
               />
             )}
             {tab === 'settings' && (
@@ -454,6 +590,9 @@ export function App() {
                 }}
                 onRules={() => {
                   open({ kind: 'rules' });
+                }}
+                onPaychecks={() => {
+                  open({ kind: 'paychecks' });
                 }}
                 onSetUpAi={() => {
                   openAiSetup();

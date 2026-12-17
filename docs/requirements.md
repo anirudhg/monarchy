@@ -34,16 +34,18 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 - D4. Coverage gaps show calmly as "not uploaded yet", never as an error.
 - D5. Income, spending and saving are tracked (for savings rate). Card payments and transfers between
   your own accounts are excluded from all three.
-- D6. RSU sale proceeds land in Chase checking and count as income (sub-category RSU Income).
+- D6. RSU sale proceeds land in Chase checking and count as income (sub-category RSU Income). Shares
+  withheld for taxes at a vest count then, as RSU Income and Taxes of the same amount (decision 0029).
 
 ## Paycheck breakdown (spec v1.2)
 
 - P1. A pay stub template (gross pay plus each deduction: taxes, 401(k), ESPP, FSA, HSA, premiums), entered
-  once from ADP. Each matched payroll deposit shows as gross income minus deductions, never double-counted.
-- P2. A deposit that differs from the template prompts a calm "update?" note.
+  once from a pay stub (decision 0029). Each matched payroll deposit shows as gross income minus deductions, never double-counted.
+- P2. A deposit more than 1% off the template prompts a calm "update?" note; smaller differences go into
+  gross pay.
 - P3. Year-to-date check-in: the user types YTD totals from the latest stub; differences are spread over the
   paychecks since the last check-in, so the year is exact at each check-in. The app never calculates tax.
-- P4. 401(k) and ESPP count as saving; taxes, premiums and FSA as costs.
+- P4. 401(k), ESPP and HSA count as saving; taxes, premiums and FSA as costs.
 
 ## Categorization
 

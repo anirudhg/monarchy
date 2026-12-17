@@ -1,17 +1,27 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
-import { formatMoney, minor } from '../domain/money';
+import { abs, formatMoney, minor } from '../domain/money';
 import { usageForPick, type NewSubcategoryOffer, type PickSource } from '../domain/picker';
+import {
+  checkInAdjustments,
+  needsUpdate,
+  paycheckBreakdown,
+  paycheckDifference,
+  templateOf,
+} from '../domain/paychecks';
 import { suggestRule } from '../domain/rules';
 import type { UsageCounts } from '../domain/usage';
 import { CategoryChangeError } from '../storage/categories';
+import { listPaychecks } from '../storage/paychecks';
 import { loadGuesses, pickCategory } from '../storage/picker';
 import type { MonarchyDb } from '../storage/schema';
+import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { CategoryPicker } from './CategoryPicker';
 import { formatDate } from './format';
 import { NewSubcategorySheet } from './NewSubcategorySheet';
+import { PayLines } from './Paychecks';
 import { RuleSheet } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { Sheet } from './Sheet';
@@ -25,6 +35,8 @@ interface Props {
   transaction: Transaction;
   accountName: string;
   onClose: (changed: boolean) => void;
+  /** Opens a paycheck's template to update from this deposit. Absent: no button. */
+  onUpdatePaycheck?: ((templateId: Id, depositId: Id) => void) | undefined;
 }
 
 /**
@@ -46,6 +58,7 @@ export function TransactionSheet({
   transaction: t,
   accountName,
   onClose,
+  onUpdatePaycheck,
 }: Props) {
   // Grows when a sub-category is made from the picker's search.
   const [tree, setTree] = useState(treeProp);
@@ -63,6 +76,21 @@ export function TransactionSheet({
     () => loadGuesses(db, household.id, t, treeProp),
     [db, household.id, t, treeProp],
   );
+
+  // A paycheck: its gross pay and deductions, as reports count them (decision 0029).
+  const paycheck = useAsync(async () => {
+    if (t.amount <= 0) return null;
+    const templates = await listPaychecks(db, household.id);
+    const template = templateOf(templates, t);
+    if (!template) return null;
+    const deposits = (await listTransactions(db, household.id)).filter(
+      (d) => templateOf(templates, d)?.id === template.id,
+    );
+    return {
+      template,
+      breakdown: paycheckBreakdown(template, t, checkInAdjustments(template, deposits)),
+    };
+  }, [db, household.id, t]);
 
   // With no guess from the search: the category it's in now, else of the first suggestion.
   const guessCategory = (offer: NewSubcategoryOffer): NewSubcategoryOffer => {
@@ -252,6 +280,38 @@ export function TransactionSheet({
             ))}
           </div>
         </div>
+      )}
+      {paycheck.status === 'ready' && paycheck.value && (
+        <section className="sheet-section" aria-label="Paycheck">
+          <PayLines
+            gross={paycheck.value.breakdown.gross}
+            lines={paycheck.value.breakdown.lines}
+            net={paycheck.value.breakdown.takeHome}
+            currency={t.currency}
+            label={`${paycheck.value.template.name} paycheck`}
+          />
+          {needsUpdate(paycheck.value.template, t) && (
+            <div className="card">
+              <p>
+                {formatMoney(abs(paycheckDifference(paycheck.value.template, t)), t.currency)}{' '}
+                {paycheckDifference(paycheck.value.template, t) > 0 ? 'more' : 'less'} than your{' '}
+                {paycheck.value.template.name} template.
+              </p>
+              {onUpdatePaycheck && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = paycheck.value?.template.id;
+                    onClose(false);
+                    if (id) onUpdatePaycheck(id, t.id);
+                  }}
+                >
+                  Update template
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       )}
       {error && (
         <p className="form-error" role="alert">

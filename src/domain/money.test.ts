@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, minor, minorExponent, negate, parseAmount, sum, type Minor } from './money';
+import {
+  amountText,
+  formatMoney,
+  minor,
+  minorExponent,
+  negate,
+  parseAmount,
+  sum,
+  type Minor,
+} from './money';
 
 function parsed(input: string, currency = 'USD'): Minor {
   const result = parseAmount(input, currency);
@@ -71,6 +80,21 @@ describe('arithmetic', () => {
   it('refuses non-integer minor units', () => {
     expect(() => minor(1.5)).toThrow(RangeError);
     expect(() => minor(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  });
+});
+
+describe('amountText', () => {
+  it('writes an amount as it’s typed, and reads back the same', () => {
+    for (const [cents, text] of [
+      [123456, '1234.56'],
+      [-5, '-0.05'],
+      [0, '0.00'],
+      [100, '1.00'],
+    ] as const) {
+      expect(amountText(minor(cents), 'USD')).toBe(text);
+      expect(parseAmount(text, 'USD')).toEqual({ ok: true, value: cents });
+    }
+    expect(amountText(minor(1500), 'JPY')).toBe('1500');
   });
 });
 

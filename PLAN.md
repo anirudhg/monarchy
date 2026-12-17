@@ -305,14 +305,18 @@ and a security audit. No backups (requirement P3 stays).
       links, a real Wells Fargo download, and the AI offer on Import and Transactions.
 - [ ] **Check on an Android phone:** Back closes the top page.
 
-## Milestone 5: paycheck breakdown (spec v1.2)
+## Milestone 5: paycheck breakdown (spec v1.2) ✅
 
 - [x] RSU Income sub-category (in the default list since schema v7)
-- [ ] Pay stub template from ADP: gross pay and each deduction, with saving vs cost categories
-- [ ] Match payroll deposits in checking; show each as gross income minus deductions, so cash
-      flow shows gross pay in, and withheld taxes and 401(k) as Taxes and Savings
-- [ ] Mismatch note when a deposit differs from the template
-- [ ] Year-to-date check-in that spreads differences over paychecks since the last one
+- [x] Paycheck template (decision 0029): Settings → Paychecks, gross pay and each deduction typed
+      from a stub until "Left to match" is $0, each deduction's category guessed from its name
+- [x] Reports count each paycheck as gross pay in and its deductions out (Taxes, Savings, Medical);
+      gross pay is the deposit plus the deductions, so cash matches the bank
+- [x] "Update?" note for a deposit more than 1% off; an update applies from that paycheck on
+- [x] Share vests: withheld shares count at the vest as RSU Income and Taxes of the same amount
+      (changes D6)
+- [x] Year-to-date check-in, spread over the paychecks since the last one
+- [ ] **Check on the iPhone:** type a template from a real stub, add a check-in, and see Cash flow
 
 ## Milestone 6: gentle flags
 

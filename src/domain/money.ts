@@ -113,6 +113,15 @@ export function abs(amount: Minor): Minor {
   return minor(Math.abs(amount));
 }
 
+/** An amount as it's typed into a field ("1234.56", "-0.05"), without going through a float. */
+export function amountText(amount: Minor, currency: CurrencyCode): string {
+  const exponent = minorExponent(currency);
+  const sign = amount < 0 ? '-' : '';
+  const digits = String(Math.abs(amount)).padStart(exponent + 1, '0');
+  if (exponent === 0) return sign + digits;
+  return `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
+}
+
 export interface FormatOptions {
   locale?: string;
   /** Drop the minor digits, e.g. "$1,235" for annual summaries. Rounds half away from zero. */
