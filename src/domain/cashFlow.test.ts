@@ -146,6 +146,27 @@ describe('cashFlow', () => {
     expect(flow.taxes / 100).toBe(-300);
   });
 
+  it('shows income that came out negative on the money-out side', () => {
+    // ESPP took $300 from pay against Equity, with no shares sold this month.
+    const withEquity = [...tree, group('income2', 'Shares', 'income', ['Equity'])];
+    const flow = cashFlow(
+      [tx('Paychecks', 5000), tx('Equity', -300), tx('Rent', -1500)],
+      withEquity,
+    );
+    expect(summary(flow.left)).toEqual([['Paychecks', 5000]]);
+    expect(summary(flow.right)).toEqual([
+      ['Equity', 300],
+      ['Expenses', 1500],
+      ['Left over', 3200],
+    ]);
+    expect(flow.right[0]).toMatchObject({
+      kind: 'income',
+      negative: true,
+      subcategoryIds: ['Equity'],
+    });
+    expect(flow.income).toBe(500000);
+  });
+
   it('balances an overspent period with a deficit', () => {
     const flow = cashFlow([tx('Paychecks', 1000), tx('Rent', -1500)], tree);
     expect(summary(flow.left)).toEqual([

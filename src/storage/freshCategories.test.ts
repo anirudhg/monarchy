@@ -116,7 +116,7 @@ describe('migration v7: start categories fresh', () => {
         }
       }
     }
-    expect(ids.size).toBe(2 * (15 + 54));
+    expect(ids.size).toBe(2 * (15 + 55));
   });
 
   it('leaves every transaction uncategorized and otherwise unchanged', async () => {

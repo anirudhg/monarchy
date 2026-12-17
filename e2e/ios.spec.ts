@@ -223,18 +223,38 @@ test.describe('iPhone traps', () => {
     await tab(page, 'Settings');
     await page.getByRole('button', { name: 'Paychecks' }).click();
     await page.getByRole('button', { name: 'Add paycheck' }).click();
-    await page.getByLabel('Employer').fill('Acme');
-    await page.getByLabel('Gross pay').fill('6000');
-    const line = page.getByRole('group', { name: 'Line 1' });
-    await line.getByLabel('Amount').fill('1500');
-    await line.getByLabel('Name').fill('Federal tax');
-    expect(await measure(page), 'New paycheck').toEqual({ small: [], sideways: 0 });
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('heading', { name: 'Acme', level: 1 })).toBeVisible();
+    const next = () => page.getByRole('button', { name: 'Continue' }).click();
+    const step = (name: string) => page.getByRole('heading', { name, level: 1 });
+    await expect(step('Set up paycheck')).toBeVisible();
+    expect(await measure(page), 'Set up paycheck').toEqual({ small: [], sideways: 0 });
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(step('Your paycheck')).toBeVisible();
+    expect(await measure(page), 'Your paycheck').toEqual({ small: [], sideways: 0 });
+    await next();
+    await page.getByRole('textbox', { name: 'Gross pay' }).fill('6000');
+    await next();
+
+    // Add keeps the keyboard up: the amount field stays focused for the next one.
+    await expect(step('Taxes')).toBeVisible();
+    const amount = page.getByRole('textbox', { name: 'Taxes' });
+    await amount.click();
+    await amount.fill('900');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(amount).toBeFocused();
+    await amount.fill('600');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('button', { name: 'Remove $600.00' })).toBeVisible();
+    expect(await measure(page), 'Taxes').toEqual({ small: [], sideways: 0 });
+    await next();
+    for (const name of ['401(k)', 'HSA', 'ESPP']) {
+      await expect(step(name)).toBeVisible();
+      await next();
+    }
+    await expect(step('Review')).toBeVisible();
+    expect(await measure(page), 'Review').toEqual({ small: [], sideways: 0 });
+    await page.getByRole('button', { name: 'Save paycheck' }).click();
+    await expect(page.getByRole('button', { name: 'Check in' })).toBeVisible();
     expect(await measure(page), 'Paycheck').toEqual({ small: [], sideways: 0 });
-    await page.getByRole('button', { name: 'Add share vest' }).click();
-    await expect(page.getByRole('heading', { name: 'Share vest' })).toBeVisible();
-    expect(await measure(page), 'Share vest').toEqual({ small: [], sideways: 0 });
   });
 
   test('a row’s › isn’t read out as part of its name', async ({ page }) => {

@@ -307,16 +307,22 @@ and a security audit. No backups (requirement P3 stays).
 
 ## Milestone 5: paycheck breakdown (spec v1.2) ✅
 
-- [x] RSU Income sub-category (in the default list since schema v7)
-- [x] Paycheck template (decision 0029): Settings → Paychecks, gross pay and each deduction typed
-      from a stub until "Left to match" is $0, each deduction's category guessed from its name
-- [x] Reports count each paycheck as gross pay in and its deductions out (Taxes, Savings, Medical);
-      gross pay is the deposit plus the deductions, so cash matches the bank
-- [x] "Update?" note for a deposit more than 1% off; an update applies from that paycheck on
-- [x] Share vests: withheld shares count at the vest as RSU Income and Taxes of the same amount
-      (changes D6)
-- [x] Year-to-date check-in, spread over the paychecks since the last one
-- [ ] **Check on the iPhone:** type a template from a real stub, add a check-in, and see Cash flow
+- [x] RSU Income sub-category (in the default list since schema v7), renamed Equity (v0.59.0)
+- [x] v0.58.0: a template typed as free deduction lines, share vests and check-ins. Replaced in
+      v0.59.0 after the user found it hard to use (decision 0029).
+- [x] Set-up a step per page (decision 0029): how it works, deposit and employer, gross pay, then
+      Taxes, 401(k), HSA and ESPP, each added up as typed (the sum field), then a review
+- [x] Offered after an import, on Cash flow (Not now until reopened) and on the deposit's sheet
+- [x] Fixed categories: Taxes, Retirement, Health Savings (new, under Savings), Equity for ESPP,
+      Insurance for Benefits; schema v13 renames RSU Income and converts v0.58.0's templates
+- [x] Reports count each paycheck as gross pay in and its totals out; gross pay is the deposit
+      plus the totals, so cash matches the bank; negative Equity shows on the money-out side
+- [x] "Update?" note for a deposit more than 1% off; Update paycheck reruns the steps from it
+- [x] Check-in, the same steps from the year-to-date column, plus the share line and its offset:
+      taxes paid in shares count as Equity and Taxes (changes D6), and differences are spread
+      over the paychecks since the last check-in
+- [ ] **Check on the iPhone:** set up from a real stub with the keyboard up, check in, and see
+      Cash flow
 
 ## Milestone 6: gentle flags
 

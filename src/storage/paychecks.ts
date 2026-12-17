@@ -1,10 +1,9 @@
 import type { Id } from '../domain/model';
-import type {
-  CheckIn,
-  PayLine,
-  PaycheckTemplate,
-  PayVersion,
-  ShareVest,
+import {
+  benefits,
+  type CheckIn,
+  type PaycheckTemplate,
+  type PayVersion,
 } from '../domain/paychecks';
 import { abortQuietly } from './abort';
 import { defaultDeps, type Deps } from './households';
@@ -16,7 +15,7 @@ export class PaycheckChangeError extends Error {
 }
 
 function begin(db: MonarchyDb) {
-  return db.transaction(['paychecks', 'subcategories'], 'readwrite');
+  return db.transaction('paychecks', 'readwrite');
 }
 type Tx = ReturnType<typeof begin>;
 
@@ -34,21 +33,14 @@ async function templateIn(tx: Tx, householdId: Id, id: Id): Promise<PaycheckTemp
   return template;
 }
 
-/** Trims names and checks every line's sub-category is the household's. */
-async function checkLines(tx: Tx, householdId: Id, lines: readonly PayLine[]): Promise<PayLine[]> {
-  const checked: PayLine[] = [];
-  for (const line of lines) {
-    const name = line.name.trim();
-    if (name === '') throw new PaycheckChangeError('Give every line a name.');
-    if (line.subcategoryId !== null) {
-      const subcategory = await tx.objectStore('subcategories').get(line.subcategoryId);
-      if (subcategory?.householdId !== householdId) {
-        throw new PaycheckChangeError('That sub-category no longer exists.');
-      }
-    }
-    checked.push({ ...line, name });
+/** Checks a version adds up: gross pay covers take home and every total. */
+function checkVersion(version: PayVersion): PayVersion {
+  if (version.gross <= 0) throw new PaycheckChangeError('Gross pay has to be more than $0.');
+  if (version.takeHome <= 0) throw new PaycheckChangeError('Take home has to be more than $0.');
+  if (benefits(version) < 0) {
+    throw new PaycheckChangeError('These add up to more than gross pay.');
   }
-  return checked;
+  return version;
 }
 
 /** Runs a change in one transaction, aborting it on any error. */
@@ -83,10 +75,7 @@ export async function savePaycheck(
   return inTransaction(db, async (tx) => {
     const name = input.name.trim();
     if (name === '') throw new PaycheckChangeError('Give the paycheck a name.');
-    const version = {
-      ...input.version,
-      lines: await checkLines(tx, householdId, input.version.lines),
-    };
+    const version = checkVersion(input.version);
     const before = input.id === null ? null : await templateIn(tx, householdId, input.id);
     const versions = [...(before?.versions ?? []).filter((v) => v.from !== version.from), version];
     versions.sort((a, b) => a.from.localeCompare(b.from));
@@ -96,7 +85,6 @@ export async function savePaycheck(
       name,
       merchantKey: input.merchantKey,
       versions,
-      vests: before?.vests ?? [],
       checkIns: before?.checkIns ?? [],
       createdAt: before?.createdAt ?? deps.clock.now().toISOString(),
     };
@@ -125,40 +113,6 @@ async function change(
   });
 }
 
-/** Saves a share vest, new when its id is null. */
-export async function saveVest(
-  db: MonarchyDb,
-  householdId: Id,
-  templateId: Id,
-  input: Omit<ShareVest, 'id'> & { id: Id | null },
-  deps: Deps = defaultDeps,
-): Promise<ShareVest> {
-  return inTransaction(db, async (tx) => {
-    const template = await templateIn(tx, householdId, templateId);
-    const vest: ShareVest = {
-      id: input.id ?? deps.ids.newId(),
-      date: input.date,
-      lines: await checkLines(tx, householdId, input.lines),
-    };
-    const vests = [...template.vests.filter((v) => v.id !== vest.id), vest];
-    vests.sort((a, b) => a.date.localeCompare(b.date));
-    await tx.objectStore('paychecks').put({ ...template, vests });
-    return vest;
-  });
-}
-
-export async function deleteVest(
-  db: MonarchyDb,
-  householdId: Id,
-  templateId: Id,
-  vestId: Id,
-): Promise<void> {
-  await change(db, householdId, templateId, (template) => ({
-    ...template,
-    vests: template.vests.filter((v) => v.id !== vestId),
-  }));
-}
-
 /** Saves a check-in, new when its id is null. */
 export async function saveCheckIn(
   db: MonarchyDb,
@@ -167,11 +121,7 @@ export async function saveCheckIn(
   input: Omit<CheckIn, 'id'> & { id: Id | null },
   deps: Deps = defaultDeps,
 ): Promise<CheckIn> {
-  const checkIn: CheckIn = {
-    id: input.id ?? deps.ids.newId(),
-    date: input.date,
-    ytd: input.ytd.map((line) => ({ ...line, name: line.name.trim() })),
-  };
+  const checkIn: CheckIn = { ...input, id: input.id ?? deps.ids.newId() };
   await change(db, householdId, templateId, (template) => {
     const checkIns = [...template.checkIns.filter((c) => c.id !== checkIn.id), checkIn];
     checkIns.sort((a, b) => a.date.localeCompare(b.date));

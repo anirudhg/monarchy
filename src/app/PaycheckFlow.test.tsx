@@ -18,6 +18,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const NOVEMBER = 'Chase0001_Activity20261101_20261130_20261209.CSV';
+
 // A later paycheck, $500 more than the first: more than 1% off.
 const RAISE_CSV = `Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #
 CREDIT,12/15/2026,"ACME CORP       PAYROLL                    PPD ID: 1234567890",5000.00,ACH_CREDIT,9682.10,,
@@ -33,95 +35,104 @@ async function importFiles(user: UserEvent, files: File[]) {
   await screen.findByText(/^Added \d+ transactions?\.$/);
 }
 
-async function categorizeAsPaychecks(user: UserEvent) {
-  await user.click(screen.getByRole('button', { name: 'Transactions' }));
-  await user.click(await screen.findByRole('button', { name: /^Acme Corp Payroll/ }));
-  const sheet = screen.getByRole('dialog');
-  await user.click(within(sheet).getByRole('button', { name: 'Category: Uncategorized' }));
-  await user.type(await screen.findByRole('searchbox', { name: 'Search categories' }), 'paychecks');
-  const results = screen.getByRole('list', { name: 'Results' });
-  await user.click(within(results).getAllByRole('button')[0] ?? results);
-  const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
-  await user.click(within(offer).getByRole('button', { name: 'Not now' }));
-  await screen.findByRole('button', { name: /^Acme Corp Payroll.*Paychecks/ });
-}
-
-/** Types a deduction into the last line on the form. */
-async function typeLine(user: UserEvent, name: string, amount: string) {
-  const lines = screen.getAllByRole('group', { name: /^Line \d+$/ });
-  const line = lines.at(-1);
-  if (!line) throw new Error('no line');
-  await user.type(within(line).getByRole('textbox', { name: 'Name' }), name);
-  await user.type(within(line).getByRole('textbox', { name: 'Amount' }), amount);
-}
-
 /** A list of values' rows, as [name, value], on the page showing. */
 const values = (name: string) =>
   [...document.querySelectorAll(`dl[aria-label="${name}"] .value-row`)]
     .filter((row) => row.closest('[hidden]') === null)
     .map((row) => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]);
 
+/** The step showing: its heading. */
+const step = (name: string) => screen.findByRole('heading', { name, level: 1 });
+
+const next = (user: UserEvent) => user.click(screen.getByRole('button', { name: 'Continue' }));
+
+/** On a total's step: types an amount and taps Add (or Subtract). */
+async function add(user: UserEvent, label: string, amount: string, button = 'Add') {
+  await user.type(screen.getByRole('textbox', { name: label }), amount);
+  await user.click(screen.getByRole('button', { name: button }));
+}
+
+/** The offer card, by its question. */
+const offer = async () => {
+  const card = (await screen.findByText('See your whole paycheck?')).closest('.card');
+  if (!(card instanceof HTMLElement)) throw new Error('no offer');
+  return card;
+};
+
 describe('paychecks', () => {
-  it('turns a deposit into gross pay and deductions, with share vests and check-ins', async () => {
+  it('sets up a paycheck from the offer after an import, a step per page', async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('button', { name: 'Import statements' });
-    await importFiles(user, [
-      new File([chaseCheckingCsv], 'Chase0001_Activity20261101_20261130_20261209.CSV'),
-    ]);
-    await categorizeAsPaychecks(user);
+    await importFiles(user, [new File([chaseCheckingCsv], NOVEMBER)]);
 
-    // Settings → Paychecks, empty, then a template from the deposit.
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: 'Paychecks' }));
-    expect(await screen.findByText(/^No paychecks yet\./)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Add paycheck' }));
-    const deposit = await screen.findByRole('combobox', { name: 'Deposit' });
+    // The deposit says payroll, so the import offers it.
+    await user.click(within(await offer()).getByRole('button', { name: 'Set up paycheck' }));
+    expect(await step('Set up paycheck')).toBeVisible();
+    expect(screen.getByText('Step 1 of 8')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+
+    await step('Your paycheck');
+    const deposit = screen.getByRole('combobox', { name: 'Deposit' });
     expect(within(deposit).getAllByRole('option')[0]).toHaveTextContent(
       /\$4,500\.00 · Acme Corp Payroll$/,
     );
-    await user.type(screen.getByRole('textbox', { name: 'Employer' }), 'Acme');
-    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '5000');
-    await typeLine(user, 'Federal tax', '900');
-    // The category follows the name until one's picked.
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveDisplayValue('Taxes');
-    await user.click(screen.getByRole('button', { name: 'Add deduction' }));
-    await typeLine(user, '401k', '450');
-    await user.click(screen.getByRole('button', { name: 'Add deduction' }));
-    await typeLine(user, 'Medical', '150');
-    const categories = screen.getAllByRole<HTMLSelectElement>('combobox', { name: 'Category' });
-    expect(categories.map((c) => c.selectedOptions[0]?.text)).toEqual([
-      'Taxes',
-      'Retirement',
-      'Medical',
-    ]);
+    const employer = screen.getByRole('textbox', { name: 'Employer' });
+    expect(employer).toHaveValue('Acme Corp');
+    await user.clear(employer);
+    await user.type(employer, 'Acme');
+    await next(user);
 
-    // It has to match the deposit.
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'That’s $1,000.00 off the deposit. Check the amounts.',
-    );
-    const gross = screen.getByRole('textbox', { name: 'Gross pay' });
-    await user.clear(gross);
-    await user.type(gross, '6000');
-    expect(values('Take home')).toEqual([
+    await step('Gross pay');
+    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '6200');
+    await next(user);
+
+    // Taxes add up like a calculator; tapping an amount takes it off, and Continue takes one
+    // typed but not added.
+    await step('Taxes');
+    await add(user, 'Taxes', '700');
+    await add(user, 'Taxes', '150');
+    expect(values('Taxes total')).toEqual([['Total', '$850.00']]);
+    await user.click(screen.getByRole('button', { name: 'Remove $150.00' }));
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '200');
+    await next(user);
+
+    await step('401(k)');
+    await add(user, '401(k)', '50');
+    // Back goes a step back, with what was typed there.
+    await user.click(screen.getByRole('button', { name: 'Back to Taxes' }));
+    expect(values('Taxes total')).toEqual([['Total', '$900.00']]);
+    await next(user);
+    await step('401(k)');
+    await user.type(screen.getByRole('textbox', { name: '401(k)' }), '450');
+    await next(user);
+
+    await step('HSA');
+    await next(user);
+
+    await step('ESPP');
+    await add(user, 'ESPP', '300');
+    await add(user, 'ESPP', '100', 'Subtract');
+    expect(values('ESPP total')).toEqual([['Total', '$200.00']]);
+    await next(user);
+
+    // Benefits is the rest, so take home is the deposit.
+    await step('Review');
+    expect(values('Acme paycheck')).toEqual([
+      ['Gross pay', '$6,200.00'],
+      ['Taxes', '-$900.00'],
+      ['401(k)', '-$450.00'],
+      ['ESPP', '-$200.00'],
+      ['Benefits', '-$150.00'],
       ['Take home', '$4,500.00'],
-      ['Deposit', '$4,500.00'],
-      ['Left to match', '$0.00'],
     ]);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save paycheck' }));
 
-    // The template's page, in place of the form.
-    expect(await screen.findByRole('heading', { name: 'Acme', level: 1 })).toBeVisible();
-    expect(values('Template')).toEqual([
-      ['Gross pay', '$6,000.00'],
-      ['Federal tax', '-$900.00'],
-      ['401k', '-$450.00'],
-      ['Medical', '-$150.00'],
-      ['Take home', '$4,500.00'],
-    ]);
+    // Back where it started, without the offer.
+    expect(await step('Import')).toBeVisible();
+    expect(screen.queryByText('See your whole paycheck?')).toBeNull();
 
-    // Cash flow counts gross pay in, and taxes and saving out.
+    // Cash flow counts gross pay in, and taxes, saving and ESPP out.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
     await user.click(screen.getByRole('button', { name: 'Month' }));
@@ -129,69 +140,90 @@ describe('paychecks', () => {
     const boxes = within(screen.getByRole('group', { name: 'Cash flow' }))
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'));
-    expect(boxes[0]).toBe('Paychecks, $6,000, 100%');
+    expect(boxes[0]).toBe('Paychecks, $6,200, 100%');
     expect(boxes).toEqual(expect.arrayContaining(['Taxes, $900, 15%']));
+    expect(boxes.some((b) => b?.startsWith('Equity, -$200'))).toBe(true);
     expect(boxes.some((b) => b?.startsWith('Savings, $450'))).toBe(true);
+    expect(screen.queryByText('See your whole paycheck?')).toBeNull();
 
-    // The deposit's sheet shows the breakdown.
-    await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    await user.click(await screen.findByRole('button', { name: /^Acme Corp Payroll/ }));
-    await waitFor(() => {
-      expect(values('Acme paycheck')[0]).toEqual(['Gross pay', '$6,000.00']);
-    });
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
-
-    // A share vest: the template's tax lines, to fill in.
+    // A check-in: $2,000 of taxes so far, $1,000 of it paid in shares; $900 was recorded.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByRole('button', { name: 'Add share vest' }));
-    expect(await screen.findByRole('heading', { name: 'Share vest' })).toBeVisible();
-    const vestLine = screen.getByRole('group', { name: 'Federal tax' });
-    await user.type(within(vestLine).getByRole('textbox', { name: 'Amount' }), '2000');
-    expect(values('Vest total')).toEqual([['RSU Income', '$2,000.00']]);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('button', { name: 'Dec 12, 2026 · $2,000.00' })).toBeVisible();
-
-    // A check-in: the stub says $3,000 of federal tax so far; $900 + $2,000 was recorded.
-    await user.click(screen.getByRole('button', { name: 'Add check-in' }));
-    expect(await screen.findByRole('heading', { name: 'Check-in' })).toBeVisible();
-    expect(
-      screen.getAllByRole('textbox').map((box) => box.getAttribute('aria-label') ?? ''),
-    ).toHaveLength(3);
-    await user.type(screen.getByRole('textbox', { name: 'Federal tax' }), '3000');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Paychecks' }));
+    await user.click(await screen.findByRole('button', { name: 'Acme' }));
+    await user.click(await screen.findByRole('button', { name: 'Check in' }));
+    await step('Check in');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await step('Stub date');
+    await next(user);
+    await step('Taxes');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '2000');
+    await next(user);
+    for (const name of ['401(k)', 'HSA', 'ESPP']) {
+      await step(name);
+      await next(user);
+    }
+    await step('Shares');
+    await user.type(screen.getByRole('textbox', { name: 'Share income' }), '3000');
+    await user.type(screen.getByRole('textbox', { name: 'Share offset' }), '2000');
+    await next(user);
+    await step('Review');
+    expect(values('Changes')).toEqual([
+      ['Taxes', '+$100.00'],
+      ['Taxes paid in shares', '$1,000.00'],
+    ]);
+    expect(screen.getByText('Spread over 1 paycheck.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save check-in' }));
+    expect(await step('Acme')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Dec 12, 2026' })).toBeVisible();
 
+    // The deposit's sheet shows the paycheck, check-in included.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await user.click(await screen.findByRole('button', { name: /^Acme Corp Payroll/ }));
     await waitFor(() => {
-      expect(values('Acme paycheck')).toHaveLength(5);
+      expect(values('Acme paycheck')[0]).toEqual(['Gross pay', '$6,300.00']);
     });
-    expect(values('Acme paycheck')).toEqual([
-      ['Gross pay', '$6,100.00'],
-      ['Federal tax', '-$1,000.00'],
-      ['401k', '-$450.00'],
-      ['Medical', '-$150.00'],
-      ['Take home', '$4,500.00'],
-    ]);
+    expect(values('Acme paycheck')[1]).toEqual(['Taxes', '-$1,000.00']);
   });
 
-  it('notes a paycheck more than 1% off the template, and updates from it on', async () => {
+  it('offers set-up on Cash flow and the deposit, and updates from a paycheck 1% off', async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('button', { name: 'Import statements' });
-    await importFiles(user, [
-      new File([chaseCheckingCsv], 'Chase0001_Activity20261101_20261130_20261209.CSV'),
-    ]);
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: 'Paychecks' }));
-    await user.click(await screen.findByRole('button', { name: 'Add paycheck' }));
-    await user.type(await screen.findByRole('textbox', { name: 'Employer' }), 'Acme');
-    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '6000');
-    await typeLine(user, 'Federal tax', '1500');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByRole('heading', { name: 'Acme', level: 1 });
-    expect(screen.queryByText(/paycheck was/)).toBeNull();
+    await importFiles(user, [new File([chaseCheckingCsv], NOVEMBER)]);
+    await user.click(within(await offer()).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText('See your whole paycheck?')).toBeNull();
 
+    // Cash flow offers it until Not now.
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Cash flow' }));
+    await user.click(within(await offer()).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText('See your whole paycheck?')).toBeNull();
+
+    // The deposit's sheet offers it too.
+    await user.click(screen.getByRole('button', { name: 'Transactions' }));
+    await user.click(await screen.findByRole('button', { name: /^Acme Corp Payroll/ }));
+    await user.click(
+      await within(screen.getByRole('dialog')).findByRole('button', { name: 'Set up paycheck' }),
+    );
+    await step('Set up paycheck');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await step('Your paycheck');
+    await next(user);
+    await step('Gross pay');
+    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '6000');
+    await next(user);
+    await step('Taxes');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '1500');
+    await next(user);
+    for (const name of ['401(k)', 'HSA', 'ESPP']) {
+      await step(name);
+      await next(user);
+    }
+    await step('Review');
+    await user.click(screen.getByRole('button', { name: 'Save paycheck' }));
+    expect(await step('Transactions')).toBeVisible();
+
+    // A paycheck $500 more: the sheet asks to update, from it on.
     await importFiles(user, [
       new File([RAISE_CSV], 'Chase0001_Activity20261201_20261215_20261216.CSV'),
     ]);
@@ -199,21 +231,38 @@ describe('paychecks', () => {
     const rows = await screen.findAllByRole('button', { name: /^Acme Corp Payroll/ });
     await user.click(rows[0] ?? document.body);
     const sheet = screen.getByRole('dialog');
-    expect(await within(sheet).findByText('$500.00 more than your Acme template.')).toBeVisible();
-    await user.click(within(sheet).getByRole('button', { name: 'Update template' }));
+    expect(
+      await within(sheet).findByText('$500.00 more than your usual Acme Corp paycheck.'),
+    ).toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: 'Update paycheck' }));
 
-    // The form, from that paycheck on.
-    expect(await screen.findByRole('heading', { name: 'Update template' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'From' })).toHaveDisplayValue(/^Dec 15, 2026 · /);
-    const gross = screen.getByRole('textbox', { name: 'Gross pay' });
+    await step('Update paycheck');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await step('Your paycheck');
+    expect(screen.getByRole('combobox', { name: 'Deposit' })).toHaveDisplayValue(
+      /^Dec 15, 2026 · /,
+    );
+    await next(user);
+    const gross = await screen.findByRole('textbox', { name: 'Gross pay' });
+    expect(gross).toHaveValue('6000.00');
     await user.clear(gross);
     await user.type(gross, '6500');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByRole('heading', { name: 'Transactions' });
+    await next(user);
+    await step('Taxes');
+    expect(values('Taxes total')).toEqual([['Total', '$1,500.00']]);
+    for (const name of ['Taxes', '401(k)', 'HSA', 'ESPP']) {
+      await step(name);
+      await next(user);
+    }
+    await step('Review');
+    await user.click(screen.getByRole('button', { name: 'Save paycheck' }));
+    await step('Transactions');
 
-    // The page has no note now, and the older paycheck keeps the first version.
+    // No note now, and the older paycheck keeps the first version.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await screen.findByRole('heading', { name: 'Acme', level: 1 });
+    await user.click(screen.getByRole('button', { name: 'Paychecks' }));
+    await user.click(await screen.findByRole('button', { name: 'Acme Corp' }));
+    await step('Acme Corp');
     expect(screen.queryByText(/paycheck was/)).toBeNull();
     expect(screen.getByRole('heading', { name: 'Since Dec 15, 2026' })).toBeVisible();
   });

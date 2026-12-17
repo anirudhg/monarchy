@@ -62,8 +62,8 @@ interface Props {
   onAiNotNow: (() => void) | null;
   /** After a transaction is changed: reloads this list, and screens open underneath it. */
   onEdited: () => void;
-  /** Opens a paycheck's template to update from a deposit. */
-  onUpdatePaycheck?: (templateId: Id, depositId: Id) => void;
+  /** Sets up a paycheck from a deposit, or updates one (templateId). */
+  onSetUpPaycheck?: (templateId: Id | null, depositId: Id) => void;
 }
 
 export function TransactionsScreen({
@@ -76,7 +76,7 @@ export function TransactionsScreen({
   onTurnOnAi,
   onAiNotNow,
   onEdited,
-  onUpdatePaycheck,
+  onSetUpPaycheck,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
@@ -299,7 +299,7 @@ export function TransactionsScreen({
             setEditing(null);
             if (changed) onEdited();
           }}
-          onUpdatePaycheck={onUpdatePaycheck}
+          onSetUpPaycheck={onSetUpPaycheck}
         />
       )}
     </section>

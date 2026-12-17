@@ -23,7 +23,7 @@ export const SUBCATEGORY_DEFINITIONS: Readonly<Record<string, SubcategoryDefinit
   // Income
   paychecks: d(
     'Salary and wages from an employer (ADP, Gusto, Workday payroll deposits)',
-    'RSU sales → RSU Income',
+    'RSU sales → Equity',
   ),
   interest: d('Interest paid on bank and savings accounts', 'Card cashback → Other Income'),
   'business-income': d(
@@ -202,9 +202,13 @@ export const SUBCATEGORY_DEFINITIONS: Readonly<Record<string, SubcategoryDefinit
     'IRA and other retirement contributions from your bank (Vanguard, Fidelity)',
     '401(k) from paychecks never reaches the bank',
   ),
+  'health-savings': d(
+    'Deposits into a health savings account (HSA) from your bank (HealthEquity, Fidelity HSA)',
+    'Doctor and pharmacy bills paid from it → Medical',
+  ),
   brokerage: d(
     'Deposits into taxable investment accounts (Schwab, Fidelity, Robinhood)',
-    'RSU sale proceeds → RSU Income',
+    'RSU sale proceeds → Equity',
   ),
   'cash-equivalents': d(
     'Money set aside in high-yield savings, money market funds, CDs or Treasury bills (Marcus, Ally, Wealthfront Cash, TreasuryDirect)',

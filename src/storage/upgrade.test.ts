@@ -105,3 +105,89 @@ describe('upgrading from the first version', () => {
     db.close();
   });
 });
+
+// A phone on v0.58.0 (schema v12), with a paycheck template saved as deduction lines.
+describe('upgrading from v12', () => {
+  it('renames RSU Income to Equity, adds Health Savings and converts templates', async () => {
+    const name = 'upgrade-from-v12';
+    const old = await openMonarchyDb(name, MIGRATIONS.slice(0, 12));
+    const household = await ensureHousehold(old);
+    // Set the categories back to how v12 seeded them.
+    const subs = await old.getAll('subcategories');
+    const byKey = (key: string) => {
+      const found = subs.find((s) => s.key === key);
+      if (!found) throw new Error(`no ${key}`);
+      return found;
+    };
+    await old.put('subcategories', { ...byKey('rsu-income'), name: 'RSU Income' });
+    await old.delete('subcategories', byKey('health-savings').id);
+    const v12 = {
+      id: 'p1',
+      householdId: household.id,
+      name: 'Acme',
+      merchantKey: 'acme corp payroll',
+      createdAt: '2026-12-01T00:00:00Z',
+      versions: [
+        {
+          from: '2026-11-30',
+          gross: 600000,
+          lines: [
+            { name: 'Federal', amount: 90000, subcategoryId: byKey('taxes').id },
+            { name: 'State', amount: 30000, subcategoryId: byKey('taxes').id },
+            { name: '401k', amount: 50000, subcategoryId: byKey('retirement').id },
+            { name: 'ESPP', amount: 25000, subcategoryId: byKey('brokerage').id },
+            { name: 'Medical', amount: 15000, subcategoryId: byKey('insurance').id },
+            { name: 'Other', amount: 5000, subcategoryId: null },
+          ],
+        },
+      ],
+      vests: [{ id: 'v1', date: '2026-11-15', lines: [] }],
+      checkIns: [{ id: 'c1', date: '2026-11-30', ytd: [] }],
+    };
+    // Written in the v12 shape, which today's type no longer describes.
+    await old.put('paychecks', v12 as unknown as Awaited<ReturnType<typeof listPaychecks>>[number]);
+    old.close();
+
+    const db = await openMonarchyDb(name);
+    const tree = await listCategoryTree(db, household.id);
+    const names = tree.flatMap((c) => c.subcategories.map((s) => [s.key, s.name]));
+    expect(names).toContainEqual(['rsu-income', 'Equity']);
+    expect(names.filter(([key]) => key === 'health-savings')).toEqual([
+      ['health-savings', 'Health Savings'],
+    ]);
+    expect(await listPaychecks(db, household.id)).toEqual([
+      {
+        id: 'p1',
+        householdId: household.id,
+        name: 'Acme',
+        merchantKey: 'acme corp payroll',
+        createdAt: '2026-12-01T00:00:00Z',
+        checkIns: [],
+        versions: [
+          {
+            from: '2026-11-30',
+            gross: 600000,
+            takeHome: 385000,
+            parts: { taxes: [90000, 30000], retirement: [50000], healthSavings: [], espp: [25000] },
+          },
+        ],
+      },
+    ]);
+    db.close();
+  });
+
+  it('keeps Equity’s name if you renamed it', async () => {
+    const name = 'upgrade-from-v12-renamed';
+    const old = await openMonarchyDb(name, MIGRATIONS.slice(0, 12));
+    const household = await ensureHousehold(old);
+    const equity = (await old.getAll('subcategories')).find((s) => s.key === 'rsu-income');
+    if (!equity) throw new Error('no equity');
+    await old.put('subcategories', { ...equity, name: 'Stock sales' });
+    old.close();
+    const db = await openMonarchyDb(name);
+    const tree = await listCategoryTree(db, household.id);
+    const found = tree.flatMap((c) => c.subcategories).find((s) => s.key === 'rsu-income');
+    expect(found?.name).toBe('Stock sales');
+    db.close();
+  });
+});

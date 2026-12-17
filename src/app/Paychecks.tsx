@@ -1,56 +1,23 @@
 import { useState } from 'react';
 import type { Household, Id, Transaction } from '../domain/model';
-import { abs, formatMoney, minor, negate } from '../domain/money';
+import { abs, formatMoney, minor } from '../domain/money';
 import {
   needsUpdate,
   paycheckDifference,
-  takeHome,
+  paycheckOffers,
   templateOf,
-  type PayLine,
   type PaycheckTemplate,
 } from '../domain/paychecks';
+import { listCategoryTree } from '../storage/households';
 import { deletePaycheck, listPaychecks } from '../storage/paychecks';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { formatDate } from './format';
+import { PayRows, versionLines } from './PaycheckSetup';
 import { Sheet } from './Sheet';
 import { toError, useAsync } from './useAsync';
 
-/** Gross pay, each deduction and what's left, as value rows. */
-export function PayLines({
-  gross,
-  lines,
-  net,
-  currency,
-  label,
-}: {
-  gross: number;
-  lines: readonly PayLine[];
-  net: number;
-  currency: string;
-  label: string;
-}) {
-  return (
-    <dl className="group" aria-label={label}>
-      <div className="value-row">
-        <dt>Gross pay</dt>
-        <dd>{formatMoney(minor(gross), currency)}</dd>
-      </div>
-      {lines.map((line, i) => (
-        <div key={`${line.name}:${String(i)}`} className="value-row">
-          <dt>{line.name}</dt>
-          <dd>{formatMoney(negate(line.amount), currency)}</dd>
-        </div>
-      ))}
-      <div className="value-row">
-        <dt>Take home</dt>
-        <dd>{formatMoney(minor(net), currency)}</dd>
-      </div>
-    </dl>
-  );
-}
-
-/** Settings → Paychecks: a template per employer. */
+/** Settings → Paychecks: one per employer. */
 export function PaychecksScreen({
   db,
   household,
@@ -100,14 +67,14 @@ export function PaychecksScreen({
 }
 
 /** "$12.00 more" or "$12.00 less". */
-function moreOrLess(difference: number, currency: string): string {
+export function moreOrLess(difference: number, currency: string): string {
   const amount = formatMoney(abs(minor(difference)), currency);
   return difference > 0 ? `${amount} more` : `${amount} less`;
 }
 
 /**
- * One employer's paycheck: the template, a note when the latest deposit is more than 1% off it,
- * its share vests and its check-ins.
+ * One employer's paycheck: what each one is made of, a note when the latest deposit is more
+ * than 1% off, and its check-ins.
  */
 export function PaycheckScreen({
   db,
@@ -115,7 +82,6 @@ export function PaycheckScreen({
   templateId,
   dataVersion,
   onUpdate,
-  onVest,
   onCheckIn,
   onDeleted,
 }: {
@@ -123,10 +89,8 @@ export function PaycheckScreen({
   household: Household;
   templateId: Id;
   dataVersion: number;
-  /** Opens the template to update from a deposit (null: the newest). */
+  /** Updates from a deposit on (null: the newest). */
   onUpdate: (depositId: Id | null) => void;
-  /** Opens a share vest; null adds one. */
-  onVest: (vestId: Id | null) => void;
   /** Opens a check-in; null adds one. */
   onCheckIn: (checkInId: Id | null) => void;
   onDeleted: () => void;
@@ -161,7 +125,7 @@ export function PaycheckScreen({
         <div className="card">
           <p>
             Your {formatDate(newest.date)} paycheck was{' '}
-            {moreOrLess(paycheckDifference(template, newest), currency)} than this template.
+            {moreOrLess(paycheckDifference(template, newest), currency)} than usual.
           </p>
           <button
             type="button"
@@ -169,21 +133,21 @@ export function PaycheckScreen({
               onUpdate(newest.id);
             }}
           >
-            Update template
+            Update paycheck
           </button>
         </div>
       )}
       {latest && (
         <>
           <h2 className="section-title">
-            {template.versions.length > 1 ? `Since ${formatDate(latest.from)}` : 'Template'}
+            {template.versions.length > 1 ? `Since ${formatDate(latest.from)}` : 'Each paycheck'}
           </h2>
-          <PayLines
+          <PayRows
             gross={latest.gross}
-            lines={latest.lines}
-            net={takeHome(latest)}
+            lines={versionLines(latest)}
+            takeHome={latest.takeHome}
             currency={currency}
-            label="Template"
+            label="Each paycheck"
           />
         </>
       )}
@@ -195,37 +159,9 @@ export function PaycheckScreen({
             onUpdate(newest?.id ?? null);
           }}
         >
-          Update template
+          Update paycheck
         </button>
       )}
-
-      <h2 className="section-title">Share vests</h2>
-      {template.vests.length > 0 && (
-        <div className="group">
-          {template.vests.map((vest) => (
-            <button
-              key={vest.id}
-              type="button"
-              className="nav-row"
-              onClick={() => {
-                onVest(vest.id);
-              }}
-            >
-              {formatDate(vest.date)} ·{' '}
-              {formatMoney(minor(vest.lines.reduce((sum, l) => sum + l.amount, 0)), currency)}
-            </button>
-          ))}
-        </div>
-      )}
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => {
-          onVest(null);
-        }}
-      >
-        Add share vest
-      </button>
 
       <h2 className="section-title">Check-ins</h2>
       {template.checkIns.length > 0 && (
@@ -251,7 +187,7 @@ export function PaycheckScreen({
           onCheckIn(null);
         }}
       >
-        Add check-in
+        Check in
       </button>
 
       <div>
@@ -322,4 +258,68 @@ function newestDeposit(
     if (!newest || t.date > newest.date) newest = t;
   }
   return newest;
+}
+
+/** The offer to set up a paycheck: after an import, and on Cash flow. */
+export function PaycheckOfferCard({
+  onSetUp,
+  onNotNow,
+}: {
+  onSetUp: () => void;
+  onNotNow: () => void;
+}) {
+  return (
+    <div className="card">
+      <p>
+        <strong>See your whole paycheck?</strong>
+      </p>
+      <p>Gross pay, taxes and savings from 1 pay stub, in your reports.</p>
+      <button type="button" onClick={onSetUp}>
+        Set up paycheck
+      </button>
+      <button type="button" className="secondary" onClick={onNotNow}>
+        Not now
+      </button>
+    </div>
+  );
+}
+
+/** The newest deposit that looks like a paycheck, while nothing's set up for it. */
+export async function paycheckToSetUp(db: MonarchyDb, householdId: Id): Promise<Id | null> {
+  const [templates, transactions, tree] = await Promise.all([
+    listPaychecks(db, householdId),
+    listTransactions(db, householdId),
+    listCategoryTree(db, householdId),
+  ]);
+  if (templates.length > 0) return null;
+  const paychecksId =
+    tree.flatMap((g) => g.subcategories).find((s) => s.key === 'paychecks')?.id ?? null;
+  return paycheckOffers(transactions, templates, paychecksId)[0]?.id ?? null;
+}
+
+/** After an import: the offer, while a paycheck came in and nothing's set up. */
+export function PaycheckOffer({
+  db,
+  household,
+  onSetUp,
+}: {
+  db: MonarchyDb;
+  household: Household;
+  onSetUp: (depositId: Id) => void;
+}) {
+  const [answered, setAnswered] = useState(false);
+  const data = useAsync(() => paycheckToSetUp(db, household.id), [db, household.id]);
+  if (answered || data.status !== 'ready' || data.value === null) return null;
+  const depositId = data.value;
+  return (
+    <PaycheckOfferCard
+      onSetUp={() => {
+        setAnswered(true);
+        onSetUp(depositId);
+      }}
+      onNotNow={() => {
+        setAnswered(true);
+      }}
+    />
+  );
 }

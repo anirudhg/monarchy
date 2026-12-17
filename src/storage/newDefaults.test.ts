@@ -13,6 +13,8 @@ afterEach(() => {
 
 const V9 = MIGRATIONS.slice(0, 9);
 const ADDED = ['cash-equivalents', 'home-maintenance'];
+/** Added later, by v13. */
+const LATER = ['health-savings'];
 
 /**
  * A v9 database with three households seeded with the defaults of that time: h2 made its own
@@ -35,7 +37,7 @@ async function seedV9(name: string): Promise<void> {
       await v9.put('categories', c);
     }
     for (const s of seed.subcategories) {
-      if (ADDED.includes(s.key ?? '')) continue;
+      if ([...ADDED, ...LATER].includes(s.key ?? '')) continue;
       if (h === 'h3' && s.categoryId === housing?.id) continue;
       await v9.put('subcategories', s);
     }
@@ -72,6 +74,7 @@ describe('migration v10: new default sub-categories', () => {
       ['retirement', 'Retirement'],
       ['brokerage', 'Brokerage'],
       ['cash-equivalents', 'Cash & Cash Equivalents'],
+      ['health-savings', 'Health Savings'],
     ]);
     expect((await names(db, 'h1', 'housing'))?.at(-1)).toEqual([
       'home-maintenance',
@@ -90,9 +93,10 @@ describe('migration v10: new default sub-categories', () => {
 
     expect((await names(db, 'h2', 'savings'))?.slice(3)).toEqual([
       [null, 'Cash & cash equivalents'],
+      ['health-savings', 'Health Savings'],
     ]);
     expect((await names(db, 'h2', 'housing'))?.at(-1)?.[0]).toBe('home-maintenance');
     expect(await names(db, 'h3', 'housing')).toBeUndefined();
-    expect((await names(db, 'h3', 'savings'))?.at(-1)?.[0]).toBe('cash-equivalents');
+    expect((await names(db, 'h3', 'savings'))?.at(-2)?.[0]).toBe('cash-equivalents');
   });
 });

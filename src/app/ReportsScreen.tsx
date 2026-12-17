@@ -10,7 +10,12 @@ import {
 import { cashFlow } from '../domain/cashFlow';
 import type { Household, Id, IsoDate, Transaction } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
-import { vestAccountId, withPaychecks } from '../domain/paychecks';
+import {
+  deductionSubcategories,
+  paycheckOffers,
+  vestAccountId,
+  withPaychecks,
+} from '../domain/paychecks';
 import { findRecurring } from '../domain/recurring';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
@@ -28,6 +33,7 @@ import type { MonarchyDb } from '../storage/schema';
 import { listPaychecks } from '../storage/paychecks';
 import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
+import { PaycheckOfferCard } from './Paychecks';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
 import { RecurringReport, type RecurringEvery } from './RecurringReport';
@@ -101,7 +107,8 @@ export function ReportsScreen({
   view,
   onViewChange,
   onEdited,
-  onUpdatePaycheck,
+  onSetUpPaycheck,
+  onPaycheckNotNow,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -110,8 +117,10 @@ export function ReportsScreen({
   onViewChange: (view: ReportView) => void;
   /** After a transaction is changed from a list in a report. */
   onEdited: () => void;
-  /** Opens a paycheck's template to update from a deposit. */
-  onUpdatePaycheck?: (templateId: Id, depositId: Id) => void;
+  /** Sets up a paycheck from a deposit, or updates one (templateId). */
+  onSetUpPaycheck?: (templateId: Id | null, depositId: Id) => void;
+  /** "Not now" on Cash flow's paycheck offer; null once answered, until the app is reopened. */
+  onPaycheckNotNow?: (() => void) | null;
 }) {
   const [filtering, setFiltering] = useState(false);
   // The Trends month tapped, "YYYY-MM".
@@ -158,14 +167,18 @@ export function ReportsScreen({
   const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
   const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
-  // Paychecks count as gross pay and deductions, and share vests as RSU Income and taxes
+  // Paychecks count as gross pay and deductions, and taxes paid in shares as Equity and Taxes
   // (decision 0029); Recurring and the lists of what's behind a row open the real deposits.
-  const rsuIncomeId =
-    tree.flatMap((g) => g.subcategories).find((s) => s.key === 'rsu-income')?.id ?? null;
+  const subs = tree.flatMap((g) => g.subcategories);
   const { flows, sources } = withPaychecks(transactions, paychecks, {
     currency: household.currency,
-    rsuIncomeId,
+    subcategories: deductionSubcategories(subs),
   });
+  const paychecksId = subs.find((s) => s.key === 'paychecks')?.id ?? null;
+  const toSetUp =
+    paychecks.length === 0
+      ? (paycheckOffers(transactions, paychecks, paychecksId)[0] ?? null)
+      : null;
   const byId = new Map(transactions.map((t) => [t.id, t]));
   const openAs = (t: Transaction): Transaction | null => {
     if (!sources.has(t.id)) return t;
@@ -236,7 +249,7 @@ export function ReportsScreen({
       subcategoryName={subcategoryName}
       openAs={openAs}
       onEdited={onEdited}
-      onUpdatePaycheck={onUpdatePaycheck}
+      onSetUpPaycheck={onSetUpPaycheck}
     />
   );
   /** A row's transactions, listed right under it. */
@@ -552,6 +565,14 @@ export function ReportsScreen({
         )
       ) : view.report === 'cashFlow' ? (
         <>
+          {toSetUp && onSetUpPaycheck && onPaycheckNotNow && (
+            <PaycheckOfferCard
+              onSetUp={() => {
+                onSetUpPaycheck(null, toSetUp.id);
+              }}
+              onNotNow={onPaycheckNotNow}
+            />
+          )}
           {flow.left.length === 0 && flow.right.length === 0 ? (
             <p className="muted">Nothing came in or went out in {periodName}.</p>
           ) : (

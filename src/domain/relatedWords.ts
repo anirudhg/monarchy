@@ -13,7 +13,7 @@ export const RELATED_WORDS: Readonly<Record<string, readonly string[]>> = {
   interest: ['savings', 'dividend', 'yield', 'apy', 'hysa'],
   'business-income': ['side gig', 'freelance', 'consulting', 'invoice', 'client', 'sales'],
   'other-income': ['cashback', 'cash back', 'refund', 'rebate', 'reimbursement', 'venmo', 'zelle'],
-  'rsu-income': ['stock', 'shares', 'vest', 'equity', 'espp'],
+  'rsu-income': ['stock', 'shares', 'vest', 'rsu', 'espp'],
   'rental-income': ['tenant', 'rent received', 'airbnb', 'landlord'],
   // Housing
   'mortgage-rent': ['mortgage', 'rent', 'landlord', 'apartment', 'lease', 'housing'],
@@ -173,6 +173,7 @@ export const RELATED_WORDS: Readonly<Record<string, readonly string[]>> = {
   ],
   'college-savings-529': ['529', 'college fund', 'education savings'],
   retirement: ['401k', '401(k)', 'ira', 'roth', 'pension'],
+  'health-savings': ['hsa', 'health savings'],
   brokerage: ['investing', 'investment', 'stocks', 'fidelity', 'vanguard', 'schwab', 'robinhood'],
   'cash-equivalents': [
     'cash',

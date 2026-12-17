@@ -38,6 +38,7 @@ export const RETIRED: readonly (readonly [RegExp, string])[] = [
   [/\bsubmit\b/i, 'say what it does'],
   // The rule sheet's Money field: In or out, In, Out.
   [/\bEither\b/, 'say In or out'],
+  [/\bRSU Income\b/, 'say Equity'],
 ];
 
 /** Filler, hedges and phrases that sound like a chatbot, not a product. */
@@ -150,6 +151,21 @@ export const HELPER_TEXT: ReadonlyMap<
   ['No transactions match.', 'empty'],
   ['No paychecks yet. Add one from a pay stub to see gross pay and taxes in reports.', 'empty'],
   ['No deposits yet. Import a checking statement with a paycheck in it.', 'empty'],
+  // Paycheck set-up and check-ins: a how-to, a step per page (decision 0029).
+  ['Add each tax on the stub, like federal, state, Social Security and Medicare.', 'how-to'],
+  ['Add each 401(k) line, Roth included, or leave it empty.', 'how-to'],
+  ['Add your HSA contribution, or leave it empty.', 'how-to'],
+  ['Add your ESPP contribution and subtract any refund, or leave it empty.', 'how-to'],
+  [
+    'Add each tax’s year-to-date amount, like federal, state, Social Security and Medicare.',
+    'how-to',
+  ],
+  ['Add each 401(k) line’s year-to-date amount, or leave it empty.', 'how-to'],
+  ['Add your HSA year-to-date amount, or leave it empty.', 'how-to'],
+  ['Add your ESPP year-to-date amount and subtract any refund, or leave it empty.', 'how-to'],
+  ['The stock line, like Restrictive or RSU, and its offset. Or leave both empty.', 'how-to'],
+  ['Spread over {…} {…}.', 'result'],
+  ['Your paychecks already match the stub.', 'result'],
 ]);
 
 const NUMBER_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten)\b/i;

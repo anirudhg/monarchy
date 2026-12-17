@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
-import { abs, formatMoney, minor } from '../domain/money';
+import { formatMoney, minor } from '../domain/money';
 import { usageForPick, type NewSubcategoryOffer, type PickSource } from '../domain/picker';
 import {
   checkInAdjustments,
+  deductionSubcategories,
   needsUpdate,
   paycheckBreakdown,
   paycheckDifference,
+  paycheckOffers,
   templateOf,
 } from '../domain/paychecks';
 import { suggestRule } from '../domain/rules';
@@ -21,7 +23,8 @@ import { addUsage } from '../storage/usage';
 import { CategoryPicker } from './CategoryPicker';
 import { formatDate } from './format';
 import { NewSubcategorySheet } from './NewSubcategorySheet';
-import { PayLines } from './Paychecks';
+import { moreOrLess } from './Paychecks';
+import { PayRows } from './PaycheckSetup';
 import { RuleSheet } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { Sheet } from './Sheet';
@@ -35,8 +38,8 @@ interface Props {
   transaction: Transaction;
   accountName: string;
   onClose: (changed: boolean) => void;
-  /** Opens a paycheck's template to update from this deposit. Absent: no button. */
-  onUpdatePaycheck?: ((templateId: Id, depositId: Id) => void) | undefined;
+  /** Sets up a paycheck from this deposit, or updates its own (templateId). Absent: no button. */
+  onSetUpPaycheck?: ((templateId: Id | null, depositId: Id) => void) | undefined;
 }
 
 /**
@@ -58,7 +61,7 @@ export function TransactionSheet({
   transaction: t,
   accountName,
   onClose,
-  onUpdatePaycheck,
+  onSetUpPaycheck,
 }: Props) {
   // Grows when a sub-category is made from the picker's search.
   const [tree, setTree] = useState(treeProp);
@@ -77,20 +80,30 @@ export function TransactionSheet({
     [db, household.id, t, treeProp],
   );
 
-  // A paycheck: its gross pay and deductions, as reports count them (decision 0029).
+  // A paycheck: its gross pay and deductions, as reports count them (decision 0029); or a
+  // deposit that looks like one, with nothing set up.
   const paycheck = useAsync(async () => {
     if (t.amount <= 0) return null;
     const templates = await listPaychecks(db, household.id);
     const template = templateOf(templates, t);
-    if (!template) return null;
+    const subs = treeProp.flatMap((g) => g.subcategories);
+    if (!template) {
+      const paychecksId = subs.find((s) => s.key === 'paychecks')?.id ?? null;
+      return { template: null, offer: paycheckOffers([t], templates, paychecksId).length > 0 };
+    }
     const deposits = (await listTransactions(db, household.id)).filter(
       (d) => templateOf(templates, d)?.id === template.id,
     );
     return {
       template,
-      breakdown: paycheckBreakdown(template, t, checkInAdjustments(template, deposits)),
+      breakdown: paycheckBreakdown(
+        template,
+        t,
+        checkInAdjustments(template, deposits),
+        deductionSubcategories(subs),
+      ),
     };
-  }, [db, household.id, t]);
+  }, [db, household.id, t, treeProp]);
 
   // With no guess from the search: the category it's in now, else of the first suggestion.
   const guessCategory = (offer: NewSubcategoryOffer): NewSubcategoryOffer => {
@@ -281,37 +294,50 @@ export function TransactionSheet({
           </div>
         </div>
       )}
-      {paycheck.status === 'ready' && paycheck.value && (
+      {paycheck.status === 'ready' && paycheck.value?.template && (
         <section className="sheet-section" aria-label="Paycheck">
-          <PayLines
+          <PayRows
             gross={paycheck.value.breakdown.gross}
             lines={paycheck.value.breakdown.lines}
-            net={paycheck.value.breakdown.takeHome}
+            takeHome={paycheck.value.breakdown.takeHome}
             currency={t.currency}
             label={`${paycheck.value.template.name} paycheck`}
           />
           {needsUpdate(paycheck.value.template, t) && (
             <div className="card">
               <p>
-                {formatMoney(abs(paycheckDifference(paycheck.value.template, t)), t.currency)}{' '}
-                {paycheckDifference(paycheck.value.template, t) > 0 ? 'more' : 'less'} than your{' '}
-                {paycheck.value.template.name} template.
+                {moreOrLess(paycheckDifference(paycheck.value.template, t), t.currency)} than your
+                usual {paycheck.value.template.name} paycheck.
               </p>
-              {onUpdatePaycheck && (
+              {onSetUpPaycheck && (
                 <button
                   type="button"
                   onClick={() => {
-                    const id = paycheck.value?.template.id;
+                    const id = paycheck.value?.template?.id;
                     onClose(false);
-                    if (id) onUpdatePaycheck(id, t.id);
+                    if (id) onSetUpPaycheck(id, t.id);
                   }}
                 >
-                  Update template
+                  Update paycheck
                 </button>
               )}
             </div>
           )}
         </section>
+      )}
+      {paycheck.status === 'ready' && paycheck.value?.offer && onSetUpPaycheck && (
+        <div className="card">
+          <p>See this paycheck’s gross pay, taxes and savings in your reports.</p>
+          <button
+            type="button"
+            onClick={() => {
+              onClose(false);
+              onSetUpPaycheck(null, t.id);
+            }}
+          >
+            Set up paycheck
+          </button>
+        </div>
       )}
       {error && (
         <p className="form-error" role="alert">

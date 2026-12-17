@@ -28,6 +28,7 @@ import {
 import { AiOffer } from './AiOffer';
 import { ColumnsCard } from './ColumnsCard';
 import { formatDate } from './format';
+import { PaycheckOffer } from './Paychecks';
 
 interface Props {
   db: MonarchyDb;
@@ -40,6 +41,8 @@ interface Props {
   onGuide: () => void;
   /** Starts AI categorizing (app-wide). */
   onStartAi: () => void;
+  /** Sets up a paycheck from a deposit. */
+  onSetUpPaycheck: (depositId: Id) => void;
 }
 
 /** Statements are a few hundred kilobytes; anything over 10 MB isn’t one, and reading it could freeze the app (audit F5). */
@@ -72,6 +75,7 @@ export function ImportScreen({
   onSetUpAi,
   onGuide,
   onStartAi,
+  onSetUpPaycheck,
 }: Props) {
   const [stage, setStage] = useState<Stage>({ name: 'pick' });
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -265,6 +269,7 @@ export function ImportScreen({
         )}
       </div>
       <AiOffer db={db} household={household} onStart={onStartAi} onSetUpAi={onSetUpAi} />
+      <PaycheckOffer db={db} household={household} onSetUp={onSetUpPaycheck} />
       <button type="button" onClick={onDone}>
         See transactions
       </button>

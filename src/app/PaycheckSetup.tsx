@@ -1,0 +1,1066 @@
+import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { merchantKey } from '../domain/merchantKey';
+import type { Household, Id, IsoDate, Transaction } from '../domain/model';
+import {
+  abs,
+  amountText,
+  formatMoney,
+  minor,
+  negate,
+  parseAmount,
+  type Minor,
+} from '../domain/money';
+import {
+  amountsOf,
+  checkInChanges,
+  DEDUCTIONS,
+  DEDUCTION_NAME,
+  noParts,
+  setupDeposits,
+  TOTALS,
+  templateOf,
+  versionFor,
+  type CheckIn,
+  type Parts,
+  type PaycheckTemplate,
+  type PayVersion,
+  type Total,
+} from '../domain/paychecks';
+import { listCategoryTree } from '../storage/households';
+import {
+  deleteCheckIn,
+  listPaychecks,
+  PaycheckChangeError,
+  saveCheckIn,
+  savePaycheck,
+} from '../storage/paychecks';
+import type { MonarchyDb } from '../storage/schema';
+import { listTransactions } from '../storage/transactions';
+import { formatDate, todayIso } from './format';
+import { toError, useAsync } from './useAsync';
+
+/**
+ * Setting up a paycheck, and checking in on it, one question per page (decision 0029), as
+ * GOV.UK's question pages do: each step is its own page, so back and swipe back go a step
+ * back. The pages of one flow share a draft.
+ */
+
+/** What the pages of one flow have typed so far. */
+export class Draft<T> {
+  private listeners = new Set<() => void>();
+  constructor(private value: T) {}
+  get = (): T => this.value;
+  set = (change: Partial<T>): void => {
+    this.value = { ...this.value, ...change };
+    for (const listener of this.listeners) listener();
+  };
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+}
+
+function useDraft<T>(draft: Draft<T>): T {
+  return useSyncExternalStore(draft.subscribe, draft.get);
+}
+
+const copyParts = (parts: Parts): Parts => ({
+  taxes: [...parts.taxes],
+  retirement: [...parts.retirement],
+  healthSavings: [...parts.healthSavings],
+  espp: [...parts.espp],
+});
+
+// ---------------------------------------------------------------------------------------------
+// Set-up
+
+export const SETUP_STEPS = [
+  'start',
+  'deposit',
+  'gross',
+  'taxes',
+  'retirement',
+  'healthSavings',
+  'espp',
+  'review',
+] as const;
+
+interface SetupDraft {
+  started: boolean;
+  depositId: Id | null;
+  name: string;
+  gross: string;
+  parts: Parts;
+}
+
+export interface SetupFlow {
+  kind: 'setup';
+  /** Null for a new paycheck. */
+  templateId: Id | null;
+  /** The deposit to start from; null for the newest. */
+  depositId: Id | null;
+  draft: Draft<SetupDraft>;
+}
+
+export function setupFlow(templateId: Id | null, depositId: Id | null): SetupFlow {
+  return {
+    kind: 'setup',
+    templateId,
+    depositId,
+    draft: new Draft<SetupDraft>({
+      started: false,
+      depositId: null,
+      name: '',
+      gross: '',
+      parts: noParts(),
+    }),
+  };
+}
+
+const SETUP_TITLE: Record<(typeof SETUP_STEPS)[number], string> = {
+  start: 'Set up paycheck',
+  deposit: 'Your paycheck',
+  gross: 'Gross pay',
+  taxes: DEDUCTION_NAME.taxes,
+  retirement: DEDUCTION_NAME.retirement,
+  healthSavings: DEDUCTION_NAME.healthSavings,
+  espp: DEDUCTION_NAME.espp,
+  review: 'Review',
+};
+
+export function setupTitle(flow: SetupFlow, step: number): string {
+  const name = SETUP_STEPS[step] ?? 'review';
+  return name === 'start' && flow.templateId ? 'Update paycheck' : SETUP_TITLE[name];
+}
+
+interface Loaded {
+  templates: PaycheckTemplate[];
+  transactions: Transaction[];
+  paychecksId: Id | null;
+}
+
+function usePaycheckData(db: MonarchyDb, householdId: Id, dataVersion: number) {
+  return useAsync<Loaded>(async () => {
+    const [templates, transactions, tree] = await Promise.all([
+      listPaychecks(db, householdId),
+      listTransactions(db, householdId),
+      listCategoryTree(db, householdId),
+    ]);
+    const paychecksId =
+      tree.flatMap((g) => g.subcategories).find((s) => s.key === 'paychecks')?.id ?? null;
+    return { templates, transactions, paychecksId };
+  }, [db, householdId, dataVersion]);
+}
+
+/** A merchant like "Acme Corp Payroll" as an employer's name: "Acme Corp". */
+function employerName(merchant: string): string {
+  const name = merchant.replace(/\b(?:payroll|payrl|direct dep(?:osit)?|salary)\b.*$/i, '').trim();
+  return name === '' ? merchant : name;
+}
+
+const failure = (e: unknown) => {
+  if (!(e instanceof PaycheckChangeError)) console.error(e);
+  return e instanceof PaycheckChangeError ? e.message : 'Couldn’t save. Try again.';
+};
+
+function FormError({ error }: { error: string | null }) {
+  return (
+    error && (
+      <p className="form-error" role="alert">
+        {error}
+      </p>
+    )
+  );
+}
+
+/** One question: a step count, the question as the heading, its answer and Continue. */
+function StepPage({
+  title,
+  step,
+  steps,
+  children,
+}: {
+  title: string;
+  step: number;
+  steps: number;
+  children: (titleId: string) => ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId}>
+      <p className="small">
+        Step {step + 1} of {steps}
+      </p>
+      <h1 id={titleId}>{title}</h1>
+      {children(titleId)}
+    </section>
+  );
+}
+
+type Read = { ok: true; value: Minor | null } | { ok: false };
+
+/** A typed amount, as a positive number of cents: null when left empty. */
+function readAmount(text: string, currency: string): Read {
+  if (text.trim() === '') return { ok: true, value: null };
+  const parsed = parseAmount(text, currency);
+  return parsed.ok ? { ok: true, value: abs(parsed.value) } : { ok: false };
+}
+
+const AMOUNT_ERROR = 'Check the amount, like 1,234.56.';
+
+/**
+ * Amounts to add up, like a calculator: type one, tap Add, type the next. Add keeps the
+ * keyboard up. Tapping an amount takes it off. ESPP can subtract a refund.
+ */
+function SumField({
+  labelledBy,
+  totalLabel,
+  entries,
+  text,
+  currency,
+  subtract,
+  onText,
+  onEntries,
+}: {
+  labelledBy: string;
+  totalLabel: string;
+  entries: readonly Minor[];
+  text: string;
+  currency: string;
+  subtract: boolean;
+  onText: (text: string) => void;
+  onEntries: (entries: Minor[]) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const add = (sign: 1 | -1) => {
+    const read = readAmount(text, currency);
+    if (!read.ok) {
+      setError(AMOUNT_ERROR);
+      return;
+    }
+    setError(null);
+    if (read.value === null || read.value === 0) return;
+    onEntries([...entries, sign === 1 ? read.value : negate(read.value)]);
+    onText('');
+  };
+  // A button tapped with the keyboard up keeps the field focused, so the keyboard stays.
+  const keepFocus = (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+  };
+  const sum = minor(entries.reduce((s, a) => s + a, 0));
+  return (
+    <div className="sum-field">
+      <div className="sum-input">
+        <input
+          aria-labelledby={labelledBy}
+          inputMode="decimal"
+          autoComplete="off"
+          enterKeyHint="done"
+          value={text}
+          onChange={(e) => {
+            onText(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add(1);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="secondary"
+          onPointerDown={keepFocus}
+          onClick={() => {
+            add(1);
+          }}
+        >
+          Add
+        </button>
+        {subtract && (
+          <button
+            type="button"
+            className="secondary"
+            onPointerDown={keepFocus}
+            onClick={() => {
+              add(-1);
+            }}
+          >
+            Subtract
+          </button>
+        )}
+      </div>
+      <FormError error={error} />
+      {entries.length > 0 && (
+        <ul className="sum-entries" aria-label="Amounts">
+          {entries.map((amount, i) => (
+            <li key={`${String(i)}:${String(amount)}`}>
+              <button
+                type="button"
+                className="sum-entry"
+                aria-label={`Remove ${formatMoney(amount, currency)}`}
+                onClick={() => {
+                  onEntries(entries.filter((_, j) => j !== i));
+                }}
+              >
+                {formatMoney(amount, currency)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="group" aria-label={totalLabel}>
+        <div className="value-row">
+          <dt>Total</dt>
+          <dd>{formatMoney(sum, currency)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+/** What each total's page says to add, from this period's column or the year to date. */
+const ADD_HINT: Record<'period' | 'ytd', Record<Total, ReactNode>> = {
+  period: {
+    taxes: (
+      <p className="muted">
+        Add each tax on the stub, like federal, state, Social Security and Medicare.
+      </p>
+    ),
+    retirement: <p className="muted">Add each 401(k) line, Roth included, or leave it empty.</p>,
+    healthSavings: <p className="muted">Add your HSA contribution, or leave it empty.</p>,
+    espp: (
+      <p className="muted">
+        Add your ESPP contribution and subtract any refund, or leave it empty.
+      </p>
+    ),
+  },
+  ytd: {
+    taxes: (
+      <p className="muted">
+        Add each tax’s year-to-date amount, like federal, state, Social Security and Medicare.
+      </p>
+    ),
+    retirement: (
+      <p className="muted">Add each 401(k) line’s year-to-date amount, or leave it empty.</p>
+    ),
+    healthSavings: <p className="muted">Add your HSA year-to-date amount, or leave it empty.</p>,
+    espp: (
+      <p className="muted">
+        Add your ESPP year-to-date amount and subtract any refund, or leave it empty.
+      </p>
+    ),
+  },
+};
+
+/** A total's page: its amounts, added up; Continue takes an amount typed but not added. */
+function TotalStep({
+  title,
+  step,
+  steps,
+  total,
+  column,
+  entries,
+  currency,
+  onDone,
+}: {
+  title: string;
+  step: number;
+  steps: number;
+  total: Total;
+  column: 'period' | 'ytd';
+  entries: readonly Minor[];
+  currency: string;
+  onDone: (entries: Minor[]) => void;
+}) {
+  const [list, setList] = useState<Minor[]>([...entries]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <StepPage title={title} step={step} steps={steps}>
+      {(titleId) => (
+        <>
+          {ADD_HINT[column][total]}
+          <SumField
+            labelledBy={titleId}
+            totalLabel={`${title} total`}
+            entries={list}
+            text={text}
+            currency={currency}
+            subtract={total === 'espp'}
+            onText={setText}
+            onEntries={setList}
+          />
+          <FormError error={error} />
+          <button
+            type="button"
+            onClick={() => {
+              const read = readAmount(text, currency);
+              if (!read.ok) {
+                setError(AMOUNT_ERROR);
+                return;
+              }
+              setError(null);
+              const all = read.value ? [...list, read.value] : list;
+              setList(all);
+              setText('');
+              onDone(all);
+            }}
+          >
+            Continue
+          </button>
+        </>
+      )}
+    </StepPage>
+  );
+}
+
+/** A version's lines as value rows: gross pay, each deduction that isn't $0, take home. */
+export function PayRows({
+  gross,
+  lines,
+  takeHome,
+  currency,
+  label,
+}: {
+  gross: Minor;
+  lines: readonly { name: string; amount: Minor }[];
+  takeHome: Minor;
+  currency: string;
+  label: string;
+}) {
+  return (
+    <dl className="group" aria-label={label}>
+      <div className="value-row">
+        <dt>Gross pay</dt>
+        <dd>{formatMoney(gross, currency)}</dd>
+      </div>
+      {lines.map((line) => (
+        <div key={line.name} className="value-row">
+          <dt>{line.name}</dt>
+          <dd>{formatMoney(negate(line.amount), currency)}</dd>
+        </div>
+      ))}
+      <div className="value-row">
+        <dt>Take home</dt>
+        <dd>{formatMoney(takeHome, currency)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** A version's deductions, by name, leaving out those that are $0. */
+export function versionLines(version: PayVersion): { name: string; amount: Minor }[] {
+  const amounts = amountsOf(version);
+  return DEDUCTIONS.filter((d) => amounts[d] !== 0).map((d) => ({
+    name: DEDUCTION_NAME[d],
+    amount: amounts[d],
+  }));
+}
+
+const gone = <p role="alert">That paycheck no longer exists.</p>;
+
+/** One page of setting up a paycheck, or updating it from a deposit on. */
+export function PaycheckSetupStep({
+  db,
+  household,
+  flow,
+  step,
+  dataVersion,
+  onNext,
+  onSaved,
+}: {
+  db: MonarchyDb;
+  household: Household;
+  flow: SetupFlow;
+  step: number;
+  dataVersion: number;
+  onNext: () => void;
+  onSaved: (template: PaycheckTemplate) => void;
+}) {
+  const draft = useDraft(flow.draft);
+  const data = usePaycheckData(db, household.id, dataVersion);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (data.status === 'error') throw toError(data.error);
+  if (data.status !== 'ready') return null;
+  const { templates, transactions, paychecksId } = data.value;
+  const template = flow.templateId
+    ? (templates.find((p) => p.id === flow.templateId) ?? null)
+    : null;
+  if (flow.templateId && !template) return gone;
+  const { currency } = household;
+  const choices = setupDeposits(transactions, templates, template, paychecksId).slice(0, 40);
+  const deposit = choices.find((t) => t.id === draft.depositId) ?? null;
+  const name = SETUP_STEPS[step] ?? 'review';
+  const steps = SETUP_STEPS.length;
+  const title = setupTitle(flow, step);
+
+  if (name === 'start') {
+    const start = () => {
+      if (!draft.started) {
+        const from = choices.find((t) => t.id === flow.depositId) ?? choices[0];
+        if (!from) return;
+        const version = template && versionFor(template, from.date);
+        flow.draft.set({
+          started: true,
+          depositId: from.id,
+          name: template?.name ?? employerName(from.merchant),
+          gross: version ? amountText(version.gross, currency) : '',
+          parts: version ? copyParts(version.parts) : noParts(),
+        });
+      }
+      onNext();
+    };
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {() =>
+          choices.length === 0 ? (
+            <p className="muted">
+              No deposits yet. Import a checking statement with a paycheck in it.
+            </p>
+          ) : (
+            <>
+              <ol className="steps">
+                <li>Open 1 regular pay stub, not one for shares vesting.</li>
+                <li>Use the column for this pay period, not year to date.</li>
+                <li>Type each amount as the stub shows it. Monarchy adds them up.</li>
+                <li>You do this once. A check-in every few months keeps it exact.</li>
+              </ol>
+              <button type="button" onClick={start}>
+                Start
+              </button>
+            </>
+          )
+        }
+      </StepPage>
+    );
+  }
+
+  if (!deposit) {
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {() => <p role="alert">That deposit no longer exists.</p>}
+      </StepPage>
+    );
+  }
+
+  if (name === 'deposit') {
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {() => (
+          <>
+            <label className="field">
+              <span className="muted small">Deposit</span>
+              <select
+                value={deposit.id}
+                onChange={(e) => {
+                  flow.draft.set({ depositId: e.target.value });
+                }}
+              >
+                {choices.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {formatDate(t.date)} · {formatMoney(t.amount, currency)} · {t.merchant}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="muted small">Employer</span>
+              <input
+                value={draft.name}
+                autoComplete="off"
+                placeholder="Like Acme"
+                onChange={(e) => {
+                  flow.draft.set({ name: e.target.value });
+                }}
+              />
+            </label>
+            <FormError error={error} />
+            <button
+              type="button"
+              onClick={() => {
+                if (draft.name.trim() === '') {
+                  setError('Type the employer’s name.');
+                  return;
+                }
+                setError(null);
+                onNext();
+              }}
+            >
+              Continue
+            </button>
+          </>
+        )}
+      </StepPage>
+    );
+  }
+
+  if (name === 'gross') {
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {(titleId) => (
+          <>
+            <input
+              aria-labelledby={titleId}
+              inputMode="decimal"
+              autoComplete="off"
+              value={draft.gross}
+              onChange={(e) => {
+                flow.draft.set({ gross: e.target.value });
+              }}
+            />
+            <FormError error={error} />
+            <button
+              type="button"
+              onClick={() => {
+                const read = readAmount(draft.gross, currency);
+                if (!read.ok || read.value === null || read.value === 0) {
+                  setError('Type the gross pay from the stub, like 5,000.00.');
+                  return;
+                }
+                if (read.value < deposit.amount) {
+                  setError(
+                    `That’s less than the deposit of ${formatMoney(deposit.amount, currency)}. Check the stub.`,
+                  );
+                  return;
+                }
+                setError(null);
+                onNext();
+              }}
+            >
+              Continue
+            </button>
+          </>
+        )}
+      </StepPage>
+    );
+  }
+
+  if (name !== 'review') {
+    return (
+      <TotalStep
+        title={title}
+        step={step}
+        steps={steps}
+        total={name}
+        column="period"
+        entries={draft.parts[name]}
+        currency={currency}
+        onDone={(entries) => {
+          flow.draft.set({ parts: { ...draft.parts, [name]: entries } });
+          onNext();
+        }}
+      />
+    );
+  }
+
+  const gross = readAmount(draft.gross, currency);
+  const version: PayVersion | null =
+    gross.ok && gross.value
+      ? { from: deposit.date, gross: gross.value, takeHome: deposit.amount, parts: draft.parts }
+      : null;
+  const over = version !== null && amountsOf(version).benefits < 0;
+
+  async function save() {
+    if (!version || !deposit) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await savePaycheck(db, household.id, {
+        id: template?.id ?? null,
+        name: draft.name,
+        merchantKey: template?.merchantKey ?? merchantKey(deposit.merchant),
+        version,
+      });
+      onSaved(saved);
+    } catch (e) {
+      setError(failure(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StepPage title={title} step={step} steps={steps}>
+      {() => (
+        <>
+          {version && (
+            <PayRows
+              gross={version.gross}
+              lines={versionLines(version)}
+              takeHome={version.takeHome}
+              currency={currency}
+              label={`${draft.name.trim()} paycheck`}
+            />
+          )}
+          {over ? (
+            <p className="form-error" role="alert">
+              These add up to more than gross pay less the deposit. Go back and check the amounts.
+            </p>
+          ) : (
+            <FormError error={error} />
+          )}
+          {!over && version && (
+            <button type="button" disabled={busy} onClick={() => void save()}>
+              Save paycheck
+            </button>
+          )}
+        </>
+      )}
+    </StepPage>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Check-in
+
+export const CHECK_IN_STEPS = [
+  'start',
+  'date',
+  'taxes',
+  'retirement',
+  'healthSavings',
+  'espp',
+  'shares',
+  'review',
+] as const;
+
+interface CheckInDraft {
+  started: boolean;
+  date: IsoDate;
+  ytd: Parts;
+  restrictive: string;
+  offset: string;
+}
+
+export interface CheckInFlow {
+  kind: 'checkIn';
+  templateId: Id;
+  /** Null for a new check-in. */
+  checkInId: Id | null;
+  draft: Draft<CheckInDraft>;
+}
+
+export function checkInFlow(templateId: Id, checkInId: Id | null): CheckInFlow {
+  return {
+    kind: 'checkIn',
+    templateId,
+    checkInId,
+    draft: new Draft<CheckInDraft>({
+      started: false,
+      date: todayIso(),
+      ytd: noParts(),
+      restrictive: '',
+      offset: '',
+    }),
+  };
+}
+
+const CHECK_IN_TITLE: Record<(typeof CHECK_IN_STEPS)[number], string> = {
+  start: 'Check in',
+  date: 'Stub date',
+  taxes: DEDUCTION_NAME.taxes,
+  retirement: DEDUCTION_NAME.retirement,
+  healthSavings: DEDUCTION_NAME.healthSavings,
+  espp: DEDUCTION_NAME.espp,
+  shares: 'Shares',
+  review: 'Review',
+};
+
+export function checkInTitle(step: number): string {
+  return CHECK_IN_TITLE[CHECK_IN_STEPS[step] ?? 'review'];
+}
+
+/** The check-in typed so far, as it would be saved; null while an amount can't be read. */
+function draftCheckIn(draft: CheckInDraft, id: Id, currency: string): CheckIn | null {
+  const ytd: CheckIn['ytd'] = {};
+  for (const key of TOTALS) {
+    const entries = draft.ytd[key];
+    if (entries.length > 0) ytd[key] = minor(entries.reduce((s, a) => s + a, 0));
+  }
+  const restrictive = readAmount(draft.restrictive, currency);
+  const offset = readAmount(draft.offset, currency);
+  if (!restrictive.ok || !offset.ok) return null;
+  return { id, date: draft.date, ytd, restrictive: restrictive.value, offset: offset.value };
+}
+
+/** One page of a check-in: a recent stub's year to date, which corrects the paychecks so far. */
+export function CheckInStep({
+  db,
+  household,
+  flow,
+  step,
+  dataVersion,
+  onNext,
+  onSaved,
+}: {
+  db: MonarchyDb;
+  household: Household;
+  flow: CheckInFlow;
+  step: number;
+  dataVersion: number;
+  onNext: () => void;
+  onSaved: () => void;
+}) {
+  const draft = useDraft(flow.draft);
+  const data = usePaycheckData(db, household.id, dataVersion);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (data.status === 'error') throw toError(data.error);
+  if (data.status !== 'ready') return null;
+  const template = data.value.templates.find((p) => p.id === flow.templateId);
+  if (!template) return gone;
+  const { currency } = household;
+  const name = CHECK_IN_STEPS[step] ?? 'review';
+  const steps = CHECK_IN_STEPS.length;
+  const title = checkInTitle(step);
+  const existing = template.checkIns.find((c) => c.id === flow.checkInId) ?? null;
+
+  if (name === 'start') {
+    const start = () => {
+      if (!draft.started) {
+        const ytd = noParts();
+        for (const key of TOTALS) {
+          const amount = existing?.ytd[key];
+          if (amount !== undefined) ytd[key] = [amount];
+        }
+        const text = (amount: Minor | null | undefined) =>
+          amount === null || amount === undefined ? '' : amountText(amount, currency);
+        flow.draft.set({
+          started: true,
+          date: existing?.date ?? todayIso(),
+          ytd,
+          restrictive: text(existing?.restrictive),
+          offset: text(existing?.offset),
+        });
+      }
+      onNext();
+    };
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {() => (
+          <>
+            <ol className="steps">
+              <li>Open your latest regular pay stub, not one for shares vesting.</li>
+              <li>Use the year-to-date column.</li>
+              <li>Check in every few months, and with the last stub of the year.</li>
+            </ol>
+            <button type="button" onClick={start}>
+              Start
+            </button>
+          </>
+        )}
+      </StepPage>
+    );
+  }
+
+  if (name === 'date') {
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {(titleId) => (
+          <>
+            <input
+              type="date"
+              aria-labelledby={titleId}
+              value={draft.date}
+              onChange={(e) => {
+                flow.draft.set({ date: e.target.value });
+              }}
+            />
+            <FormError error={error} />
+            <button
+              type="button"
+              onClick={() => {
+                if (draft.date === '') {
+                  setError('Choose the date of the stub.');
+                  return;
+                }
+                setError(null);
+                onNext();
+              }}
+            >
+              Continue
+            </button>
+          </>
+        )}
+      </StepPage>
+    );
+  }
+
+  if (name === 'shares') {
+    return (
+      <StepPage title={title} step={step} steps={steps}>
+        {() => (
+          <>
+            <p className="muted">
+              The stock line, like Restrictive or RSU, and its offset. Or leave both empty.
+            </p>
+            <label className="field">
+              <span className="muted small">Share income</span>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.restrictive}
+                onChange={(e) => {
+                  flow.draft.set({ restrictive: e.target.value });
+                }}
+              />
+            </label>
+            <label className="field">
+              <span className="muted small">Share offset</span>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.offset}
+                onChange={(e) => {
+                  flow.draft.set({ offset: e.target.value });
+                }}
+              />
+            </label>
+            <FormError error={error} />
+            <button
+              type="button"
+              onClick={() => {
+                const restrictive = readAmount(draft.restrictive, currency);
+                const offset = readAmount(draft.offset, currency);
+                if (!restrictive.ok || !offset.ok) {
+                  setError(AMOUNT_ERROR);
+                  return;
+                }
+                if ((restrictive.value === null) !== (offset.value === null)) {
+                  setError('Type both amounts, or neither.');
+                  return;
+                }
+                if (restrictive.value !== null && offset.value !== null) {
+                  if (offset.value > restrictive.value) {
+                    setError('The offset is more than the share income. Check the stub.');
+                    return;
+                  }
+                }
+                setError(null);
+                onNext();
+              }}
+            >
+              Continue
+            </button>
+          </>
+        )}
+      </StepPage>
+    );
+  }
+
+  if (name !== 'review') {
+    return (
+      <TotalStep
+        title={title}
+        step={step}
+        steps={steps}
+        total={name}
+        column="ytd"
+        entries={draft.ytd[name]}
+        currency={currency}
+        onDone={(entries) => {
+          flow.draft.set({ ytd: { ...draft.ytd, [name]: entries } });
+          onNext();
+        }}
+      />
+    );
+  }
+
+  const checkIn = draftCheckIn(draft, existing?.id ?? 'draft', currency);
+  const deposits = data.value.transactions.filter(
+    (t) => templateOf(data.value.templates, t)?.id === template.id,
+  );
+  const changes = checkIn && checkInChanges(template, deposits, checkIn);
+  const changed: Total[] = changes
+    ? TOTALS.filter((key) => (changes.differences[key] ?? 0) !== 0)
+    : [];
+  const asked = checkIn ? TOTALS.some((key) => checkIn.ytd[key] !== undefined) : false;
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      onSaved();
+    } catch (e) {
+      setError(failure(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StepPage title={title} step={step} steps={steps}>
+      {() => (
+        <>
+          {changes && (changed.length > 0 || changes.shareTaxes !== 0) ? (
+            <>
+              <dl className="group" aria-label="Changes">
+                {changed.map((key) => (
+                  <div key={key} className="value-row">
+                    <dt>{DEDUCTION_NAME[key]}</dt>
+                    <dd>
+                      {formatMoney(minor(changes.differences[key] ?? 0), currency, {
+                        signed: true,
+                      })}
+                    </dd>
+                  </div>
+                ))}
+                {changes.shareTaxes !== 0 && (
+                  <div className="value-row">
+                    <dt>Taxes paid in shares</dt>
+                    <dd>{formatMoney(minor(changes.shareTaxes), currency)}</dd>
+                  </div>
+                )}
+              </dl>
+              {changed.length > 0 && (
+                <p className="muted">
+                  Spread over {changes.paychecks}{' '}
+                  {changes.paychecks === 1 ? 'paycheck' : 'paychecks'}.
+                </p>
+              )}
+            </>
+          ) : (
+            changes && <p className="muted">Your paychecks already match the stub.</p>
+          )}
+          {!asked && !(changes && changes.shareTaxes !== 0) && (
+            <p className="form-error" role="alert">
+              Nothing typed yet. Go back and add a year-to-date total.
+            </p>
+          )}
+          <FormError error={error} />
+          {checkIn && (asked || (changes && changes.shareTaxes !== 0)) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(() =>
+                  saveCheckIn(db, household.id, template.id, {
+                    ...checkIn,
+                    id: existing?.id ?? null,
+                  }),
+                )
+              }
+            >
+              Save check-in
+            </button>
+          )}
+          {existing && (
+            <button
+              type="button"
+              className="link-button danger"
+              disabled={busy}
+              onClick={() =>
+                void run(() => deleteCheckIn(db, household.id, template.id, existing.id))
+              }
+            >
+              Delete check-in
+            </button>
+          )}
+        </>
+      )}
+    </StepPage>
+  );
+}

@@ -24,7 +24,7 @@ export function TransactionList({
   subcategoryName,
   openAs = (t) => t,
   onEdited,
-  onUpdatePaycheck,
+  onSetUpPaycheck,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -40,7 +40,7 @@ export function TransactionList({
    */
   openAs?: (t: Transaction) => Transaction | null;
   onEdited: () => void;
-  onUpdatePaycheck?: ((templateId: Id, depositId: Id) => void) | undefined;
+  onSetUpPaycheck?: ((templateId: Id | null, depositId: Id) => void) | undefined;
 }) {
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -103,7 +103,7 @@ export function TransactionList({
             setEditing(null);
             if (changed) onEdited();
           }}
-          onUpdatePaycheck={onUpdatePaycheck}
+          onSetUpPaycheck={onSetUpPaycheck}
         />
       )}
     </>

@@ -4,6 +4,7 @@ import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
 import { startCategoriesFresh } from './freshCategories';
 import { addNewDefaults } from './newDefaults';
+import { convertPaychecks, renameEquity } from './paycheckUpgrade';
 import type {
   Account,
   Category,
@@ -183,6 +184,14 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
   // v12: paycheck templates, with their share vests and check-ins (decision 0029).
   (db) => {
     db.createObjectStore('paychecks', { keyPath: 'id' }).createIndex('householdId', 'householdId');
+  },
+
+  // v13: RSU Income is Equity, HSA gets Health Savings, and paycheck templates keep fixed
+  // totals instead of lines (decision 0029).
+  async (_db, tx) => {
+    await renameEquity(tx);
+    await addNewDefaults(tx, ['health-savings']);
+    await convertPaychecks(tx);
   },
 ];
 

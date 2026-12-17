@@ -102,7 +102,16 @@ export function cashFlow(
   const negatives: FlowNode[] = [];
   const flip = (n: FlowNode): FlowNode => ({ ...n, amount: negate(n.amount), negative: true });
 
+  // And negative income on the money-out side: Equity in a month ESPP took more from pay
+  // than shares sold for (decision 0029).
   const right: FlowNode[] = [];
+  for (const group of tree) {
+    if (group.category.kind !== 'income') continue;
+    for (const sub of group.subcategories) {
+      const cents = incomeBySub.get(sub.id) ?? 0;
+      if (cents < 0) right.push(flip(node(`in:${sub.id}`, sub.name, 'income', cents, [sub.id])));
+    }
+  }
   const taxes = node('taxes', 'Taxes', 'tax', taxCents, [...taxIds]);
   if (taxCents > 0) right.push(taxes);
   else if (taxCents < 0) negatives.push(flip(taxes));

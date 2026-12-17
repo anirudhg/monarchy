@@ -2,35 +2,46 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from './model';
 import { minor } from './money';
 import {
+  benefits,
   checkInAdjustments,
-  guessLineKey,
+  checkInChanges,
   needsUpdate,
+  noParts,
   paycheckBreakdown,
   paycheckDifference,
-  takeHome,
+  paycheckOffers,
+  setupDeposits,
+  shareTaxes,
+  total,
   versionFor,
   withPaychecks,
+  type CheckIn,
+  type DeductionSubcategories,
   type PaycheckTemplate,
+  type PayVersion,
 } from './paychecks';
 
-// Made-up pay: $5,000 gross, $1,500 out, $3,500 take home.
-const SUB = {
-  pay: 'sub-pay',
-  tax: 'sub-tax',
-  retire: 'sub-401k',
-  medical: 'sub-med',
-  rsu: 'sub-rsu',
+const SUBS: DeductionSubcategories = {
+  gross: 'sub-pay',
+  taxes: 'sub-tax',
+  retirement: 'sub-401k',
+  healthSavings: 'sub-hsa',
+  espp: 'sub-equity',
+  benefits: 'sub-insurance',
 };
 
-const FIRST = {
+// Made-up pay: $6,000 gross; $1,200 tax, $500 401(k), $100 HSA, $200 ESPP; $3,800 take home,
+// so $200 of benefits.
+const FIRST: PayVersion = {
   from: '2026-01-15',
-  gross: minor(500000),
-  lines: [
-    { name: 'Federal tax', amount: minor(80000), subcategoryId: SUB.tax },
-    { name: 'Social Security', amount: minor(31000), subcategoryId: SUB.tax },
-    { name: '401k', amount: minor(30000), subcategoryId: SUB.retire },
-    { name: 'Medical', amount: minor(9000), subcategoryId: SUB.medical },
-  ],
+  gross: minor(600000),
+  takeHome: minor(380000),
+  parts: {
+    taxes: [minor(90000), minor(30000)],
+    retirement: [minor(50000)],
+    healthSavings: [minor(10000)],
+    espp: [minor(25000), minor(-5000)],
+  },
 };
 
 function template(overrides: Partial<PaycheckTemplate> = {}): PaycheckTemplate {
@@ -39,19 +50,7 @@ function template(overrides: Partial<PaycheckTemplate> = {}): PaycheckTemplate {
     householdId: 'h1',
     name: 'Example Co',
     merchantKey: 'example co payroll',
-    versions: [
-      {
-        from: '2026-01-15',
-        gross: minor(500000),
-        lines: [
-          { name: 'Federal tax', amount: minor(80000), subcategoryId: SUB.tax },
-          { name: 'Social Security', amount: minor(31000), subcategoryId: SUB.tax },
-          { name: '401k', amount: minor(30000), subcategoryId: SUB.retire },
-          { name: 'Medical', amount: minor(9000), subcategoryId: SUB.medical },
-        ],
-      },
-    ],
-    vests: [],
+    versions: [FIRST],
     checkIns: [],
     createdAt: '2026-01-01T00:00:00Z',
     ...overrides,
@@ -72,7 +71,7 @@ function deposit(date: string, cents: number, merchant = 'Example Co Payroll'): 
     description: merchant.toUpperCase(),
     merchant,
     bankCategory: null,
-    subcategoryId: SUB.pay,
+    subcategoryId: 'sub-pay',
     categorySource: 'rule',
     oneOff: false,
     note: null,
@@ -81,230 +80,268 @@ function deposit(date: string, cents: number, merchant = 'Example Co Payroll'): 
   };
 }
 
-const sum = (flows: readonly Transaction[]) => flows.reduce((total, t) => total + t.amount, 0);
+const sum = (flows: readonly { amount: number }[]) => flows.reduce((t, f) => t + f.amount, 0);
+const checkIn = (date: string, values: Partial<CheckIn>): CheckIn => ({
+  id: `c-${date}`,
+  date,
+  ytd: {},
+  restrictive: null,
+  offset: null,
+  ...values,
+});
 
 describe('templates', () => {
-  it('takes the deductions from gross pay', () => {
-    expect(takeHome(FIRST)).toBe(350000);
+  it('adds up each total, and works out benefits as the rest', () => {
+    expect(total(FIRST.parts.taxes)).toBe(120000);
+    expect(total(FIRST.parts.espp)).toBe(20000);
+    expect(benefits(FIRST)).toBe(20000);
+    expect(total(noParts().taxes)).toBe(0);
   });
 
   it('uses the newest version from before the paycheck, and the first for older ones', () => {
-    const raised = {
-      from: '2026-07-15',
-      gross: minor(520000),
-      lines: FIRST.lines,
-    };
+    const raised = { ...FIRST, from: '2026-07-15', gross: minor(620000) };
     const p = template({ versions: [FIRST, raised] });
-    expect(versionFor(p, '2026-07-15').gross).toBe(520000);
-    expect(versionFor(p, '2026-07-14').gross).toBe(500000);
-    expect(versionFor(p, '2025-12-31').gross).toBe(500000);
+    expect(versionFor(p, '2026-07-15').gross).toBe(620000);
+    expect(versionFor(p, '2026-07-14').gross).toBe(600000);
+    expect(versionFor(p, '2025-12-31').gross).toBe(600000);
   });
 });
 
 describe('differences', () => {
   it('lets a deposit within 1% of take home pass without a note', () => {
     const p = template();
-    expect(paycheckDifference(p, deposit('2026-02-15', 350012))).toBe(12);
-    expect(needsUpdate(p, deposit('2026-02-15', 350012))).toBe(false);
-    expect(needsUpdate(p, deposit('2026-02-15', 353500))).toBe(false);
-    expect(needsUpdate(p, deposit('2026-02-15', 346500))).toBe(false);
+    expect(paycheckDifference(p, deposit('2026-02-15', 380012))).toBe(12);
+    expect(needsUpdate(p, deposit('2026-02-15', 383800))).toBe(false);
+    expect(needsUpdate(p, deposit('2026-02-15', 376200))).toBe(false);
   });
 
   it('asks to update when a deposit is more than 1% off', () => {
     const p = template();
-    expect(needsUpdate(p, deposit('2026-11-15', 353501))).toBe(true);
-    expect(needsUpdate(p, deposit('2026-11-15', 340000))).toBe(true);
+    expect(needsUpdate(p, deposit('2026-11-15', 383801))).toBe(true);
+    expect(needsUpdate(p, deposit('2026-11-15', 370000))).toBe(true);
   });
 });
 
 describe('withPaychecks', () => {
-  it('shows a paycheck as gross pay in and each deduction out, adding up to the deposit', () => {
-    const pay = deposit('2026-02-15', 350000);
+  it('shows a paycheck as gross pay in and each total out, adding up to the deposit', () => {
+    const pay = deposit('2026-02-15', 380000);
     const coffee = { ...deposit('2026-02-16', -450, 'Blue Bottle'), subcategoryId: 'sub-coffee' };
     const { flows, sources } = withPaychecks([pay, coffee], [template()], {
       currency: 'USD',
-      rsuIncomeId: SUB.rsu,
+      subcategories: SUBS,
     });
     expect(flows.map((t) => [t.merchant, t.amount, t.subcategoryId])).toEqual([
-      ['Example Co Payroll', 500000, SUB.pay],
-      ['Federal tax', -80000, SUB.tax],
-      ['Social Security', -31000, SUB.tax],
-      ['401k', -30000, SUB.retire],
-      ['Medical', -9000, SUB.medical],
+      ['Example Co Payroll', 600000, 'sub-pay'],
+      ['Taxes', -120000, SUBS.taxes],
+      ['401(k)', -50000, SUBS.retirement],
+      ['HSA', -10000, SUBS.healthSavings],
+      ['ESPP', -20000, SUBS.espp],
+      ['Benefits', -20000, SUBS.benefits],
       ['Blue Bottle', -450, 'sub-coffee'],
     ]);
     expect(sum(flows.filter((t) => sources.get(t.id) === pay.id))).toBe(pay.amount);
-    // Real transactions keep their own id and aren't in `sources`.
-    expect(flows.at(-1)?.id).toBe(coffee.id);
+    expect(flows.at(-1)).toBe(coffee);
     expect(sources.has(coffee.id)).toBe(false);
-    expect(flows.every((t) => t.date === pay.date || t.id === coffee.id)).toBe(true);
+  });
+
+  it('counts gross pay as Paychecks when the deposit is uncategorized', () => {
+    const pay = { ...deposit('2026-02-15', 380000), subcategoryId: null };
+    const income = { ...deposit('2026-02-28', 380000), subcategoryId: 'sub-bonus' };
+    const { flows } = withPaychecks([pay, income], [template()], {
+      currency: 'USD',
+      subcategories: { ...SUBS, gross: 'sub-paychecks' },
+    });
+    expect(flows.filter((t) => t.id.endsWith('#gross')).map((t) => t.subcategoryId)).toEqual([
+      'sub-paychecks',
+      'sub-bonus',
+    ]);
   });
 
   it('puts a small difference into gross pay, so every paycheck shows the same deductions', () => {
-    const { flows } = withPaychecks([deposit('2026-02-15', 350037)], [template()], {
+    const { flows } = withPaychecks([deposit('2026-02-15', 380037)], [template()], {
       currency: 'USD',
-      rsuIncomeId: SUB.rsu,
+      subcategories: SUBS,
     });
-    expect(flows[0]?.amount).toBe(500037);
-    expect(flows.slice(1).map((t) => t.amount)).toEqual([-80000, -31000, -30000, -9000]);
-    expect(sum(flows)).toBe(350037);
+    expect(flows[0]?.amount).toBe(600037);
+    expect(flows.slice(1).map((t) => t.amount)).toEqual([-120000, -50000, -10000, -20000, -20000]);
+  });
+
+  it('leaves out totals that are $0', () => {
+    const lean: PayVersion = {
+      ...FIRST,
+      takeHome: minor(410000),
+      parts: { ...noParts(), taxes: [minor(120000)], retirement: [minor(50000)] },
+      gross: minor(600000),
+    };
+    const { flows } = withPaychecks(
+      [deposit('2026-02-15', 410000)],
+      [template({ versions: [lean] })],
+      {
+        currency: 'USD',
+        subcategories: SUBS,
+      },
+    );
+    expect(flows.map((t) => t.merchant)).toEqual([
+      'Example Co Payroll',
+      'Taxes',
+      '401(k)',
+      'Benefits',
+    ]);
   });
 
   it('leaves money out, and other merchants, as they are', () => {
     const refund = deposit('2026-02-15', -2000);
-    const other = deposit('2026-02-15', 350000, 'Other Payroll');
+    const other = deposit('2026-02-15', 380000, 'Other Payroll');
     const { flows } = withPaychecks([refund, other], [template()], {
       currency: 'USD',
-      rsuIncomeId: SUB.rsu,
+      subcategories: SUBS,
     });
     expect(flows).toEqual([refund, other]);
   });
 
-  it('counts shares withheld for taxes as RSU Income and Taxes of the same amount', () => {
+  it('counts taxes paid in shares as Equity and Taxes of the same amount, at the check-in', () => {
     const p = template({
-      vests: [
-        {
-          id: 'v1',
-          date: '2026-03-01',
-          lines: [
-            { name: 'Federal tax', amount: minor(220000), subcategoryId: SUB.tax },
-            { name: 'Medicare', amount: minor(14500), subcategoryId: SUB.tax },
-          ],
-        },
-      ],
+      checkIns: [checkIn('2026-06-30', { restrictive: minor(1000000), offset: minor(600000) })],
     });
-    const { flows, sources } = withPaychecks([], [p], { currency: 'USD', rsuIncomeId: SUB.rsu });
+    const { flows, sources } = withPaychecks([], [p], { currency: 'USD', subcategories: SUBS });
     expect(flows.map((t) => [t.merchant, t.amount, t.subcategoryId, t.date])).toEqual([
-      ['Share vest', 234500, SUB.rsu, '2026-03-01'],
-      ['Federal tax', -220000, SUB.tax, '2026-03-01'],
-      ['Medicare', -14500, SUB.tax, '2026-03-01'],
+      ['Shares for taxes', 400000, SUBS.espp, '2026-06-30'],
+      ['Taxes', -400000, SUBS.taxes, '2026-06-30'],
     ]);
     expect(sum(flows)).toBe(0);
-    expect([...sources.values()]).toEqual([null, null, null]);
-    expect(flows.every((t) => t.accountId === 'paycheck:p1' && t.householdId === 'h1')).toBe(true);
+    expect([...sources.values()]).toEqual([null, null]);
+    expect(flows.every((t) => t.accountId === 'paycheck:p1')).toBe(true);
   });
 });
 
 describe('check-ins', () => {
   const year = ['2026-01-15', '2026-01-31', '2026-02-15', '2026-02-28'];
+  const taxesOf = (p: PaycheckTemplate, deposits: Transaction[]) => {
+    const adjustments = checkInAdjustments(p, deposits);
+    return deposits.map((d) => adjustments.get(d.id)?.taxes ?? 0);
+  };
 
   it('spreads a difference over the paychecks since the start of the year, to the cent', () => {
-    const deposits = year.map((date) => deposit(date, 350000));
-    // 4 paychecks recorded $3,200 of federal tax; the stub says $3,200.10.
-    const p = template({
-      checkIns: [
-        { id: 'c1', date: '2026-02-28', ytd: [{ name: 'Federal tax', amount: minor(320010) }] },
-      ],
-    });
-    const adjustments = checkInAdjustments(p, deposits);
-    expect(deposits.map((d) => adjustments.get(d.id)?.get('federal tax') ?? 0)).toEqual([
-      3, 3, 2, 2,
-    ]);
-    const { flows } = withPaychecks(deposits, [p], { currency: 'USD', rsuIncomeId: SUB.rsu });
-    const federal = flows.filter((t) => t.merchant === 'Federal tax');
-    expect(sum(federal)).toBe(-320010);
-    // Cash still matches the deposits.
-    expect(sum(flows)).toBe(4 * 350000);
+    const deposits = year.map((date) => deposit(date, 380000));
+    // 4 paychecks recorded $4,800 of tax; the stub says $4,800.10.
+    const p = template({ checkIns: [checkIn('2026-02-28', { ytd: { taxes: minor(480010) } })] });
+    expect(taxesOf(p, deposits)).toEqual([3, 3, 2, 2]);
+    const { flows } = withPaychecks(deposits, [p], { currency: 'USD', subcategories: SUBS });
+    expect(sum(flows.filter((t) => t.merchant === 'Taxes'))).toBe(-480010);
+    expect(sum(flows)).toBe(4 * 380000);
   });
 
   it('spreads a later check-in only over the paychecks since the one before', () => {
-    const deposits = year.map((date) => deposit(date, 350000));
+    const deposits = year.map((date) => deposit(date, 380000));
     const p = template({
       checkIns: [
-        { id: 'c2', date: '2026-02-28', ytd: [{ name: 'Federal tax', amount: minor(321000) }] },
-        { id: 'c1', date: '2026-01-31', ytd: [{ name: 'Federal tax', amount: minor(160400) }] },
+        checkIn('2026-02-28', { ytd: { taxes: minor(481000) } }),
+        checkIn('2026-01-31', { ytd: { taxes: minor(240400) } }),
       ],
     });
-    const adjustments = checkInAdjustments(p, deposits);
-    // Jan: +$4 over 2 paychecks. Feb: the year to date is $10 more than recorded, over Feb's 2.
-    expect(deposits.map((d) => adjustments.get(d.id)?.get('federal tax') ?? 0)).toEqual([
-      200, 200, 300, 300,
+    expect(taxesOf(p, deposits)).toEqual([200, 200, 300, 300]);
+  });
+
+  it('takes taxes paid in shares out of the year’s taxes', () => {
+    const deposits = year.map((date) => deposit(date, 380000));
+    const p = template({
+      checkIns: [
+        checkIn('2026-02-28', {
+          ytd: { taxes: minor(880000) },
+          restrictive: minor(1000000),
+          offset: minor(600000),
+        }),
+      ],
+    });
+    expect(taxesOf(p, deposits)).toEqual([0, 0, 0, 0]);
+    expect(shareTaxes(p)).toEqual([{ date: '2026-02-28', amount: 400000 }]);
+  });
+
+  it('counts only what vested since the last check-in that year', () => {
+    const p = template({
+      checkIns: [
+        checkIn('2025-12-31', { restrictive: minor(900000), offset: minor(500000) }),
+        checkIn('2026-03-31', { restrictive: minor(1000000), offset: minor(600000) }),
+        checkIn('2026-06-30', { restrictive: minor(2000000), offset: minor(1200000) }),
+      ],
+    });
+    expect(shareTaxes(p)).toEqual([
+      { date: '2025-12-31', amount: 400000 },
+      { date: '2026-03-31', amount: 400000 },
+      { date: '2026-06-30', amount: 400000 },
     ]);
   });
 
-  it('counts share vest taxes as already paid', () => {
-    const deposits = year.map((date) => deposit(date, 350000));
-    const p = template({
-      vests: [
-        {
-          id: 'v1',
-          date: '2026-02-01',
-          lines: [{ name: 'Federal tax', amount: minor(220000), subcategoryId: SUB.tax }],
-        },
-      ],
-      checkIns: [
-        { id: 'c1', date: '2026-02-28', ytd: [{ name: 'Federal tax', amount: minor(540000) }] },
-      ],
-    });
-    const adjustments = checkInAdjustments(p, deposits);
-    expect(deposits.every((d) => !adjustments.get(d.id)?.get('federal tax'))).toBe(true);
-  });
-
-  it('adds a line a paycheck doesn’t have, with the category it has elsewhere', () => {
-    const deposits = year.slice(0, 2).map((date) => deposit(date, 350000));
-    const p = template({
-      vests: [
-        {
-          id: 'v1',
-          date: '2026-01-20',
-          lines: [{ name: 'City tax', amount: minor(10000), subcategoryId: SUB.tax }],
-        },
-      ],
-      checkIns: [
-        { id: 'c1', date: '2026-01-31', ytd: [{ name: 'City tax', amount: minor(14000) }] },
-      ],
-    });
-    const [first] = deposits;
-    if (!first) throw new Error('no deposit');
-    const breakdown = paycheckBreakdown(p, first, checkInAdjustments(p, deposits));
-    expect(breakdown.lines.at(-1)).toEqual({
-      name: 'City tax',
-      amount: 2000,
-      subcategoryId: SUB.tax,
-    });
-    expect(breakdown.gross).toBe(500000 + 2000);
-  });
-
-  it('leaves other years, and paychecks after the check-in, alone', () => {
+  it('checks only what the stub was asked for, and leaves other years and later paychecks', () => {
     const deposits = [
-      deposit('2025-12-31', 350000),
-      ...year.map((date) => deposit(date, 350000)),
-      deposit('2026-03-15', 350000),
+      deposit('2025-12-31', 380000),
+      ...year.map((date) => deposit(date, 380000)),
+      deposit('2026-03-15', 380000),
     ];
     const p = template({
-      checkIns: [
-        { id: 'c1', date: '2026-02-28', ytd: [{ name: 'Federal tax', amount: minor(330000) }] },
-      ],
+      checkIns: [checkIn('2026-02-28', { ytd: { retirement: minor(210000) } })],
     });
     const adjustments = checkInAdjustments(p, deposits);
-    expect(deposits.map((d) => adjustments.get(d.id)?.get('federal tax') ?? 0)).toEqual([
+    expect(deposits.map((d) => adjustments.get(d.id)?.retirement ?? 0)).toEqual([
       0, 2500, 2500, 2500, 2500, 0,
     ]);
+    expect(deposits.every((d) => adjustments.get(d.id)?.taxes === undefined)).toBe(true);
+    const breakdown = paycheckBreakdown(p, deposits[1] ?? deposit('x', 0), adjustments, SUBS);
+    expect(breakdown.gross).toBe(600000 + 2500);
+  });
+
+  it('says what a check-in would change before it’s saved', () => {
+    const deposits = year.map((date) => deposit(date, 380000));
+    const draft = checkIn('2026-02-28', {
+      ytd: { taxes: minor(890000), retirement: minor(200000) },
+      restrictive: minor(1000000),
+      offset: minor(600000),
+    });
+    expect(checkInChanges(template(), deposits, draft)).toEqual({
+      paychecks: 4,
+      differences: { taxes: 10000 },
+      shareTaxes: 400000,
+    });
   });
 });
 
-describe('guessLineKey', () => {
-  it.each([
-    ['Federal Withholding', 'taxes'],
-    ['State Tax - CA', 'taxes'],
-    ['OASDI', 'taxes'],
-    ['Medicare', 'taxes'],
-    ['Social Security', 'taxes'],
-    ['CA SDI', 'taxes'],
-    ['Paid Family Leave', 'taxes'],
-    ['*EE - Medical Pretax', 'medical'],
-    ['*EE - Dental Pretax', 'medical'],
-    ['Vision', 'medical'],
-    ['FSA', 'medical'],
-    ['*401k', 'retirement'],
-    ['Roth 401(k)', 'retirement'],
-    ['HSA', 'retirement'],
-    ['ESPP March to September', 'brokerage'],
-    ['ESPP Refund', 'brokerage'],
-    ['Voluntary Employee Life AD&D', 'insurance'],
-    ['Long term disability', 'insurance'],
-    ['Gym', 'miscellaneous'],
-  ])('%s → %s', (name, key) => {
-    expect(guessLineKey(name)).toBe(key);
+describe('finding paychecks to set up', () => {
+  const other = (date: string, cents: number, merchant: string, subcategoryId: string | null) => ({
+    ...deposit(date, cents, merchant),
+    subcategoryId,
+  });
+
+  it('offers set-up for deposits in Paychecks, or that say payroll, without a template', () => {
+    const inPaychecks = other('2026-11-30', 380000, 'Acme', 'sub-pay');
+    const sayPayroll = other('2026-11-15', 380000, 'Example Co Payroll', null);
+    const notPay = other('2026-11-20', 5000, 'Venmo', 'sub-other');
+    const spent = other('2026-11-21', -5000, 'Payroll Cafe', 'sub-pay');
+    const transactions = [inPaychecks, sayPayroll, notPay, spent];
+    expect(paycheckOffers(transactions, [], 'sub-pay').map((t) => t.id)).toEqual([
+      inPaychecks.id,
+      sayPayroll.id,
+    ]);
+    // Example Co is set up: its deposits aren't offered.
+    expect(paycheckOffers(transactions, [template()], 'sub-pay').map((t) => t.id)).toEqual([
+      inPaychecks.id,
+    ]);
+  });
+
+  it('lists deposits to set up from: paychecks first, newest first, then other money in', () => {
+    const older = other('2026-11-15', 380000, 'Acme', 'sub-pay');
+    const newer = other('2026-11-30', 380000, 'Acme', 'sub-pay');
+    const refund = other('2026-12-01', 2000, 'Shop', null);
+    const set = deposit('2026-12-02', 380000);
+    const spent = other('2026-12-03', -100, 'Shop', null);
+    const all = [older, refund, newer, set, spent];
+    expect(setupDeposits(all, [template()], null, 'sub-pay').map((t) => t.id)).toEqual([
+      newer.id,
+      older.id,
+      refund.id,
+    ]);
+    // Updating a template: only its own deposits.
+    expect(setupDeposits(all, [template()], template(), 'sub-pay').map((t) => t.id)).toEqual([
+      set.id,
+    ]);
   });
 });

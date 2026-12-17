@@ -34,23 +34,28 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 - D4. Coverage gaps show calmly as "not uploaded yet", never as an error.
 - D5. Income, spending and saving are tracked (for savings rate). Card payments and transfers between
   your own accounts are excluded from all three.
-- D6. RSU sale proceeds land in Chase checking and count as income (sub-category RSU Income). Shares
-  withheld for taxes at a vest count then, as RSU Income and Taxes of the same amount (decision 0029).
+- D6. RSU sale proceeds land in Chase checking and count as income (sub-category Equity, renamed
+  from RSU Income). Shares withheld for taxes count as Equity and Taxes of the same amount, read from
+  a year-to-date check-in (decision 0029).
 
 ## Paycheck breakdown (spec v1.2)
 
-- P1. A pay stub template (gross pay plus each deduction: taxes, 401(k), ESPP, FSA, HSA, premiums), entered
-  once from a pay stub (decision 0029). Each matched payroll deposit shows as gross income minus deductions, never double-counted.
+- P1. A paycheck set up once from a pay stub, a step at a time (decision 0029): gross pay, then Taxes,
+  401(k), HSA and ESPP, each typed as the stub's lines and added up; Benefits (premiums, FSA) is the rest.
+  Offered after an import, on Cash flow and on the deposit. Each matched payroll deposit shows as gross
+  income minus deductions, never double-counted.
 - P2. A deposit more than 1% off the template prompts a calm "update?" note; smaller differences go into
   gross pay.
 - P3. Year-to-date check-in: the user types YTD totals from the latest stub; differences are spread over the
   paychecks since the last check-in, so the year is exact at each check-in. The app never calculates tax.
-- P4. 401(k), ESPP and HSA count as saving; taxes, premiums and FSA as costs.
+- P4. 401(k) counts as saving (Retirement), HSA as saving (Health Savings), ESPP against Equity; taxes,
+  premiums and FSA as costs.
 
 ## Categorization
 
 - C1. Two levels: categories and sub-categories. The default list (`src/domain/defaultCategories.ts`)
-  started from Monarch's and was trimmed to 15 categories and 52 sub-categories (decision 0013).
+  started from Monarch's and was trimmed to 15 categories and 52 sub-categories (decision 0013); 55 since
+  Cash & Cash Equivalents, Home Maintenance and Health Savings were added.
   Each category has a type: Income, Spending, Saving or Other.
 - C1a. Users can create their own categories and sub-categories, and rename, archive or delete any
   category or sub-category, built-ins included. Archiving hides it from pickers but keeps its

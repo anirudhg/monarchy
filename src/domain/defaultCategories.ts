@@ -32,7 +32,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
       ['interest', 'Interest'],
       ['business-income', 'Business Income'],
       ['other-income', 'Other Income'],
-      ['rsu-income', 'RSU Income'],
+      ['rsu-income', 'Equity'],
       ['rental-income', 'Rental Income'],
     ],
   },
@@ -177,6 +177,7 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     subcategories: [
       ['college-savings-529', 'College Savings (529)'],
       ['retirement', 'Retirement'],
+      ['health-savings', 'Health Savings'],
       ['brokerage', 'Brokerage'],
       ['cash-equivalents', 'Cash & Cash Equivalents'],
     ],

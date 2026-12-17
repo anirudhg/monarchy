@@ -2,7 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { PageBoundary } from './PageBoundary';
-import { CheckInForm, PaycheckForm, VestForm } from './PaycheckForms';
+import {
+  checkInFlow,
+  CheckInStep,
+  checkInTitle,
+  PaycheckSetupStep,
+  setupFlow,
+  setupTitle,
+  type CheckInFlow,
+  type SetupFlow,
+} from './PaycheckSetup';
 import { PaycheckScreen, PaychecksScreen } from './Paychecks';
 import { MigrationFailedError } from '../storage/db';
 import { getSettingsSummary, setAiEnabled } from '../storage/settings';
@@ -55,10 +64,10 @@ type Page =
   | { kind: 'usage' }
   | { kind: 'paychecks' }
   | { kind: 'paycheck'; id: Id }
-  // A template, new (id null) or updated from a deposit (null: the newest).
-  | { kind: 'paycheckEdit'; id: Id | null; deposit: Id | null }
-  | { kind: 'vest'; template: Id; id: Id | null }
-  | { kind: 'checkIn'; template: Id; id: Id | null }
+  // One step of setting up a paycheck, or of a check-in: a page each, sharing the flow's draft.
+  // `then`: the paycheck's page opens in place of the steps once saved.
+  | { kind: 'paycheckSetup'; flow: SetupFlow; step: number; then: 'paycheck' | null }
+  | { kind: 'checkIn'; flow: CheckInFlow; step: number }
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
   // `account`: opened from Accounts, so it can be edited and removed.
@@ -72,12 +81,18 @@ const PAGE_TITLE: Record<Page['kind'], string> = {
   usage: 'Usage',
   paychecks: 'Paychecks',
   paycheck: 'Paycheck',
-  paycheckEdit: 'Paycheck',
-  vest: 'Share vest',
-  checkIn: 'Check-in',
+  paycheckSetup: 'Set up paycheck',
+  checkIn: 'Check in',
   aiSetup: 'Set up AI',
   transactions: 'Transactions',
 };
+
+/** A page's name, for the back link above the page on top of it. */
+function pageTitle(page: Page): string {
+  if (page.kind === 'paycheckSetup') return setupTitle(page.flow, page.step);
+  if (page.kind === 'checkIn') return checkInTitle(page.step);
+  return PAGE_TITLE[page.kind];
+}
 
 /** A page, and where the screen under it was scrolled to, for going back. */
 interface Layer {
@@ -158,9 +173,7 @@ export function App() {
   // The label of the back link on page `index` of a tab: whatever is underneath it.
   const backLabel = (owner: Tab, index: number): string => {
     const below = stacks[owner][index - 1];
-    return below
-      ? PAGE_TITLE[below.page.kind]
-      : (TABS.find(([value]) => value === owner)?.[1] ?? '');
+    return below ? pageTitle(below.page) : (TABS.find(([value]) => value === owner)?.[1] ?? '');
   };
   // The Transactions filter and sort, kept across tabs while the app is open.
   const [transactionView, setTransactionView] = useState<TransactionView>(DEFAULT_VIEW);
@@ -202,10 +215,21 @@ export function App() {
     });
   };
 
-  // "Update template" on a paycheck's sheet: the form, in the tab it was tapped in.
-  const updatePaycheck = (id: Id, deposit: Id) => {
-    open({ kind: 'paycheckEdit', id, deposit });
+  // Setting up a paycheck from a deposit, or updating one, in the tab it was started in.
+  const setUpPaycheck = (id: Id | null, deposit: Id | null, then: 'paycheck' | null = null) => {
+    open({ kind: 'paycheckSetup', flow: setupFlow(id, deposit), step: 0, then });
   };
+  // Closes every step of a flow, back to the page it started from, with `then` on top.
+  const finishFlow = (owner: Tab, flow: object, then: Page | null) => {
+    const stack = stacks[owner];
+    const first = stack.findIndex((l) => 'flow' in l.page && l.page.flow === flow);
+    const kept = first < 0 ? stack : stack.slice(0, first);
+    if (owner === tab) pendingScroll.current = then ? 0 : (stack[first]?.returnY ?? 0);
+    setPagesOf(owner, () => (then ? [...kept, { page: then, returnY: 0 }] : kept));
+    reload();
+  };
+  // "Not now" on Cash flow's paycheck offer: until the app is reopened.
+  const [paycheckLater, setPaycheckLater] = useState(false);
 
   useEffect(() => {
     void requestPersistentStorage().then(setPersistence);
@@ -317,6 +341,9 @@ export function App() {
                           open({ kind: 'statements' });
                         }}
                         onStartAi={ai.start}
+                        onSetUpPaycheck={(deposit) => {
+                          setUpPaycheck(null, deposit);
+                        }}
                         onDone={() => {
                           back(owner);
                           setTab('transactions');
@@ -359,7 +386,7 @@ export function App() {
                         household={storage.household}
                         dataVersion={dataVersion}
                         onAdd={() => {
-                          open({ kind: 'paycheckEdit', id: null, deposit: null });
+                          setUpPaycheck(null, null, 'paycheck');
                         }}
                         onOpen={(id) => {
                           open({ kind: 'paycheck', id });
@@ -381,13 +408,10 @@ export function App() {
                         templateId={page.id}
                         dataVersion={dataVersion}
                         onUpdate={(deposit) => {
-                          open({ kind: 'paycheckEdit', id: page.id, deposit });
-                        }}
-                        onVest={(id) => {
-                          open({ kind: 'vest', template: page.id, id });
+                          setUpPaycheck(page.id, deposit);
                         }}
                         onCheckIn={(id) => {
-                          open({ kind: 'checkIn', template: page.id, id });
+                          open({ kind: 'checkIn', flow: checkInFlow(page.id, id), step: 0 });
                         }}
                         onDeleted={() => {
                           back(owner);
@@ -396,7 +420,7 @@ export function App() {
                       />
                     </>
                   )}
-                  {page.kind === 'paycheckEdit' && (
+                  {page.kind === 'paycheckSetup' && (
                     <>
                       <BackButton
                         label={backLabel(owner, index)}
@@ -404,38 +428,21 @@ export function App() {
                           back(owner);
                         }}
                       />
-                      <PaycheckForm
+                      <PaycheckSetupStep
                         db={storage.db}
                         household={storage.household}
-                        templateId={page.id}
-                        depositId={page.deposit}
+                        flow={page.flow}
+                        step={page.step}
                         dataVersion={dataVersion}
+                        onNext={() => {
+                          open({ ...page, step: page.step + 1 });
+                        }}
                         onSaved={(saved) => {
-                          // A new template opens in place of the form.
-                          if (page.id === null) replace({ kind: 'paycheck', id: saved.id });
-                          else back(owner);
-                          reload();
-                        }}
-                      />
-                    </>
-                  )}
-                  {page.kind === 'vest' && (
-                    <>
-                      <BackButton
-                        label={backLabel(owner, index)}
-                        onBack={() => {
-                          back(owner);
-                        }}
-                      />
-                      <VestForm
-                        db={storage.db}
-                        household={storage.household}
-                        templateId={page.template}
-                        vestId={page.id}
-                        dataVersion={dataVersion}
-                        onSaved={() => {
-                          back(owner);
-                          reload();
+                          finishFlow(
+                            owner,
+                            page.flow,
+                            page.then === 'paycheck' ? { kind: 'paycheck', id: saved.id } : null,
+                          );
                         }}
                       />
                     </>
@@ -448,15 +455,17 @@ export function App() {
                           back(owner);
                         }}
                       />
-                      <CheckInForm
+                      <CheckInStep
                         db={storage.db}
                         household={storage.household}
-                        templateId={page.template}
-                        checkInId={page.id}
+                        flow={page.flow}
+                        step={page.step}
                         dataVersion={dataVersion}
+                        onNext={() => {
+                          open({ ...page, step: page.step + 1 });
+                        }}
                         onSaved={() => {
-                          back(owner);
-                          reload();
+                          finishFlow(owner, page.flow, null);
                         }}
                       />
                     </>
@@ -514,7 +523,7 @@ export function App() {
                         onTurnOnAi={turnOnAi}
                         onAiNotNow={aiNotNow}
                         onEdited={reload}
-                        onUpdatePaycheck={updatePaycheck}
+                        onSetUpPaycheck={setUpPaycheck}
                       />
                     </>
                   )}
@@ -566,7 +575,7 @@ export function App() {
                 onTurnOnAi={turnOnAi}
                 onAiNotNow={aiNotNow}
                 onEdited={reload}
-                onUpdatePaycheck={updatePaycheck}
+                onSetUpPaycheck={setUpPaycheck}
               />
             )}
             {tab === 'reports' && (
@@ -577,7 +586,14 @@ export function App() {
                 view={reportView}
                 onViewChange={setReportView}
                 onEdited={reload}
-                onUpdatePaycheck={updatePaycheck}
+                onSetUpPaycheck={setUpPaycheck}
+                onPaycheckNotNow={
+                  paycheckLater
+                    ? null
+                    : () => {
+                        setPaycheckLater(true);
+                      }
+                }
               />
             )}
             {tab === 'settings' && (
