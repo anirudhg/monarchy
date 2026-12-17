@@ -22,7 +22,9 @@ export function TransactionList({
   transactions,
   accountName,
   subcategoryName,
+  openAs = (t) => t,
   onEdited,
+  onUpdatePaycheck,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -32,7 +34,13 @@ export function TransactionList({
   transactions: readonly Transaction[];
   accountName: ReadonlyMap<Id, string>;
   subcategoryName: ReadonlyMap<Id, string>;
+  /**
+   * The transaction a row opens: a paycheck's deduction opens the deposit itself. Null: the row
+   * doesn't open, like a share vest's, which no bank account has.
+   */
+  openAs?: (t: Transaction) => Transaction | null;
   onEdited: () => void;
+  onUpdatePaycheck?: ((templateId: Id, depositId: Id) => void) | undefined;
 }) {
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -48,21 +56,27 @@ export function TransactionList({
           {/* Under the report's own heading. */}
           <h3 className="section-title">{formatMonth(month)}</h3>
           <ul className="plain-list transactions" aria-label="Transactions">
-            {rows.map((t) => (
-              <TransactionRow
-                key={t.id}
-                transaction={t}
-                accountName={accountName.get(t.accountId) ?? 'Account'}
-                categoryName={
-                  t.subcategoryId
-                    ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
-                    : 'Uncategorized'
-                }
-                onOpen={() => {
-                  setEditing(t);
-                }}
-              />
-            ))}
+            {rows.map((t) => {
+              const opens = openAs(t);
+              return (
+                <TransactionRow
+                  key={t.id}
+                  transaction={t}
+                  accountName={accountName.get(t.accountId) ?? 'Account'}
+                  categoryName={
+                    t.subcategoryId
+                      ? (subcategoryName.get(t.subcategoryId) ?? 'Category')
+                      : 'Uncategorized'
+                  }
+                  onOpen={
+                    opens &&
+                    (() => {
+                      setEditing(opens);
+                    })
+                  }
+                />
+              );
+            })}
           </ul>
         </div>
       ))}
@@ -89,6 +103,7 @@ export function TransactionList({
             setEditing(null);
             if (changed) onEdited();
           }}
+          onUpdatePaycheck={onUpdatePaycheck}
         />
       )}
     </>

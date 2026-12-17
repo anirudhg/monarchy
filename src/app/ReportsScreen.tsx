@@ -8,8 +8,9 @@ import {
   type Period,
 } from '../domain/breakdown';
 import { cashFlow } from '../domain/cashFlow';
-import type { Household, Id, IsoDate } from '../domain/model';
+import type { Household, Id, IsoDate, Transaction } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
+import { vestAccountId, withPaychecks } from '../domain/paychecks';
 import { findRecurring } from '../domain/recurring';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
@@ -24,6 +25,7 @@ import { listCategoryTree } from '../storage/households';
 import { listRecurringAnswers, listRecurringNames } from '../storage/recurring';
 import { listRules } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
+import { listPaychecks } from '../storage/paychecks';
 import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { describeFilter } from './filterText';
@@ -99,6 +101,7 @@ export function ReportsScreen({
   view,
   onViewChange,
   onEdited,
+  onUpdatePaycheck,
 }: {
   db: MonarchyDb;
   household: Household;
@@ -107,6 +110,8 @@ export function ReportsScreen({
   onViewChange: (view: ReportView) => void;
   /** After a transaction is changed from a list in a report. */
   onEdited: () => void;
+  /** Opens a paycheck's template to update from a deposit. */
+  onUpdatePaycheck?: (templateId: Id, depositId: Id) => void;
 }) {
   const [filtering, setFiltering] = useState(false);
   // The Trends month tapped, "YYYY-MM".
@@ -116,15 +121,16 @@ export function ReportsScreen({
   const [listed, setListed] = useState<string | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules, answers, names] = await Promise.all([
+      const [transactions, accounts, tree, rules, answers, names, paychecks] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
         listRecurringAnswers(db, household.id),
         listRecurringNames(db, household.id),
+        listPaychecks(db, household.id),
       ]);
-      return { transactions, accounts, tree, rules, answers, names };
+      return { transactions, accounts, tree, rules, answers, names, paychecks };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
@@ -133,7 +139,7 @@ export function ReportsScreen({
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
-  const { transactions, accounts, tree, rules, answers, names } = data.value;
+  const { transactions, accounts, tree, rules, answers, names, paychecks } = data.value;
   if (transactions.length === 0) {
     return (
       <section>
@@ -152,7 +158,21 @@ export function ReportsScreen({
   const { from, to } = periodRange(period, anchor);
   const isCurrent = to >= today;
   const periodName = period === 'month' ? formatMonth(anchor.slice(0, 7)) : anchor.slice(0, 4);
-  const inPeriod = applyFilter(transactions, { ...NO_FILTER, from, to });
+  // Paychecks count as gross pay and deductions, and share vests as RSU Income and taxes
+  // (decision 0029); Recurring and the lists of what's behind a row open the real deposits.
+  const rsuIncomeId =
+    tree.flatMap((g) => g.subcategories).find((s) => s.key === 'rsu-income')?.id ?? null;
+  const { flows, sources } = withPaychecks(transactions, paychecks, {
+    currency: household.currency,
+    rsuIncomeId,
+  });
+  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const openAs = (t: Transaction): Transaction | null => {
+    if (!sources.has(t.id)) return t;
+    const source = sources.get(t.id);
+    return source ? (byId.get(source) ?? null) : null;
+  };
+  const inPeriod = applyFilter(flows, { ...NO_FILTER, from, to });
   const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
   const flow = cashFlow(shown, tree, { open: view.flowExpanded });
@@ -197,7 +217,10 @@ export function ReportsScreen({
   const subcategoryName = new Map(
     tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
   );
-  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const accountName = new Map([
+    ...accounts.map((a) => [a.id, a.name] as const),
+    ...paychecks.map((p) => [vestAccountId(p.id), p.name] as const),
+  ]);
   /** These sub-categories' transactions (null: uncategorized), newest first, opening in place. */
   const transactionsOf = (ids: readonly (Id | null)[], from = shown) => (
     <TransactionList
@@ -211,7 +234,9 @@ export function ReportsScreen({
       )}
       accountName={accountName}
       subcategoryName={subcategoryName}
+      openAs={openAs}
       onEdited={onEdited}
+      onUpdatePaycheck={onUpdatePaycheck}
     />
   );
   /** A row's transactions, listed right under it. */
