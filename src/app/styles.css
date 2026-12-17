@@ -5,6 +5,7 @@
   --muted: #9aa0a6;
   --accent: #8ab4f8;
   --surface: #1a1d21;
+  --warn: #fbbc04;
   font-family:
     system-ui,
     -apple-system,
@@ -24,6 +25,7 @@
     --muted: #5f6368;
     --accent: #1a73e8;
     --surface: #f1f3f4;
+    --warn: #b06000;
   }
 }
 
@@ -238,6 +240,11 @@ button {
 
 .card.notice {
   border-left: 3px solid var(--muted);
+}
+
+/* Something to fix before going on: in the warning colour, where the eye lands first. */
+.card.notice[role='alert'] {
+  border-left: 4px solid var(--warn);
 }
 
 button {
@@ -1096,6 +1103,11 @@ section + .picker-list {
   text-align: left;
 }
 
+.nav-row .count {
+  margin: 0 0.5rem 0 auto;
+  padding-left: 1rem;
+}
+
 .nav-row::after {
   content: '›' / '';
   color: var(--muted);
@@ -1633,6 +1645,10 @@ section + .picker-list {
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+.sum-field > .group {
+  margin-top: 0.75rem;
 }
 
 button.sum-entry {

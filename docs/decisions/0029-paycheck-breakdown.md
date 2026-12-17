@@ -38,7 +38,10 @@ Patterns followed:
   check in every few months), the deposit and employer, gross pay, Taxes, 401(k), HSA, ESPP, then
   a review. Each step is its own page, so back and swipe back go a step back. Each total is
   typed as the stub's lines, added up as they go; ESPP can subtract a refund. A step can be left
-  empty.
+  empty. Amounts fill from the right (decision 0030). On the review, each row goes back to its
+  step, like GOV.UK's [check answers](https://design-system.service.gov.uk/patterns/check-answers);
+  when the totals are more than gross pay less take home, a card at the top says so in the
+  user's numbers, and there's no Save until it's fixed.
 - **Fixed totals, fixed categories:** Taxes → Taxes; 401(k) → Retirement; HSA → Health Savings, a
   new sub-category under Savings; ESPP → Equity (its own line, apart from RSUs); and Benefits, the
   rest of gross pay less take home (premiums, life insurance, FSA), → Insurance. Take home is

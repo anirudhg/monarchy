@@ -228,6 +228,16 @@ export function App() {
     setPagesOf(owner, () => (then ? [...kept, { page: then, returnY: 0 }] : kept));
     reload();
   };
+  // Goes back to an earlier step of a flow, closing the steps after it.
+  const backToStep = (owner: Tab, flow: object, step: number) => {
+    const stack = stacks[owner];
+    const at = stack.findIndex(
+      (l) => 'flow' in l.page && l.page.flow === flow && 'step' in l.page && l.page.step === step,
+    );
+    if (at < 0) return;
+    if (owner === tab) pendingScroll.current = stack[at + 1]?.returnY ?? 0;
+    setPagesOf(owner, () => stack.slice(0, at + 1));
+  };
   // "Not now" on Cash flow's paycheck offer: until the app is reopened.
   const [paycheckLater, setPaycheckLater] = useState(false);
 
@@ -436,6 +446,9 @@ export function App() {
                         dataVersion={dataVersion}
                         onNext={() => {
                           open({ ...page, step: page.step + 1 });
+                        }}
+                        onGoTo={(step) => {
+                          backToStep(owner, page.flow, step);
                         }}
                         onSaved={(saved) => {
                           finishFlow(

@@ -2,7 +2,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { amountCondition, amountRange, type AmountCondition } from '../domain/amountCondition';
 import type { CategoryTree } from '../domain/categories';
 import type { Household, Id, Rule, RuleCriteria, RuleDirection, TextMatch } from '../domain/model';
-import { formatMoney, parseAmount, type Minor } from '../domain/money';
+import { abs, type Minor } from '../domain/money';
 import {
   checkCriteria,
   defaultChoice,
@@ -21,6 +21,7 @@ import { deleteRule, RuleChangeError, saveRule } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
+import { AmountField } from './AmountField';
 import { CategorySelect } from './CategorySelect';
 import { describeCriteria, FIELD_LABEL, MATCH_LABEL } from './ruleText';
 import { Sheet } from './Sheet';
@@ -67,31 +68,18 @@ type Step =
 
 const FAILED = 'Something went wrong. Nothing was changed.';
 
-function amountInput(amount: Minor | null, currency: string): string {
-  return amount === null ? '' : formatMoney(amount, currency);
-}
-
 /** The two amount boxes for a condition (the second is only for "between"). */
-function amountTexts(c: AmountCondition, fill: Minor | undefined, currency: string) {
+function amountsOf(c: AmountCondition, fill: Minor | undefined) {
   switch (c.kind) {
     case 'any':
-      return [amountInput(fill ?? null, currency), ''] as const;
+      return [fill === undefined ? null : abs(fill), null] as const;
     case 'between':
-      return [amountInput(c.low, currency), amountInput(c.high, currency)] as const;
+      return [c.low, c.high] as const;
     case 'is':
     case 'moreThan':
     case 'lessThan':
-      return [amountInput(c.amount, currency), ''] as const;
+      return [c.amount, null] as const;
   }
-}
-
-/** A positive amount (no minus sign), or why not. */
-function parseSize(text: string, currency: string): Minor | string {
-  if (text.trim() === '') return 'Enter an amount.';
-  const parsed = parseAmount(text, currency);
-  if (!parsed.ok) return 'Enter amounts like 25 or 25.50.';
-  if (parsed.value < 0) return 'Enter amounts without a minus sign.';
-  return parsed.value;
 }
 
 /** Create or edit a rule: the form, then a summary of what it would change. */
@@ -104,18 +92,17 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   const [match, setMatch] = useState<TextMatch>(initial.match);
   const [text, setText] = useState(initial.text);
   const initialAmount = amountCondition(initial.minAmount, initial.maxAmount);
-  const [initialFirst, initialSecond] = amountTexts(
+  const [initialFirst, initialSecond] = amountsOf(
     initialAmount,
     task.kind === 'new' ? task.amount : undefined,
-    currency,
   );
   // Amount is a section you open; open means the rule checks the amount.
   const [amountOn, setAmountOn] = useState(initialAmount.kind !== 'any');
   const [amountKind, setAmountKind] = useState<AmountKind>(
     initialAmount.kind === 'any' ? 'is' : initialAmount.kind,
   );
-  const [firstText, setFirstText] = useState(initialFirst);
-  const [secondText, setSecondText] = useState(initialSecond);
+  const [first, setFirst] = useState<Minor | null>(initialFirst);
+  const [second, setSecond] = useState<Minor | null>(initialSecond);
   const [direction, setDirection] = useState<RuleDirection | null>(initial.direction ?? null);
   const [fromDate, setFromDate] = useState(initial.fromDate ?? '');
   const [toDate, setToDate] = useState(initial.toDate ?? '');
@@ -154,11 +141,9 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   /** The amount condition from the form, or what's wrong with it. */
   const readAmount = (): AmountCondition | string => {
     if (!amountOn) return { kind: 'any' };
-    const first = parseSize(firstText, currency);
-    if (typeof first === 'string') return first;
+    if (first === null) return 'Enter an amount.';
     if (amountKind !== 'between') return { kind: amountKind, amount: first };
-    const second = parseSize(secondText, currency);
-    if (typeof second === 'string') return second;
+    if (second === null) return 'Enter an amount.';
     return { kind: 'between', low: first, high: second };
   };
 
@@ -483,25 +468,21 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
                 </option>
               ))}
             </select>
-            <input
+            <AmountField
               aria-label={amountKind === 'between' ? 'From' : 'Value'}
-              inputMode="decimal"
-              value={firstText}
-              onChange={(e) => {
-                setFirstText(e.target.value);
-              }}
+              value={first}
+              currency={currency}
+              onChange={setFirst}
             />
           </div>
           {amountKind === 'between' && (
             <label className="amount-row">
               <span className="amount-and">and</span>
-              <input
+              <AmountField
                 aria-label="To"
-                inputMode="decimal"
-                value={secondText}
-                onChange={(e) => {
-                  setSecondText(e.target.value);
-                }}
+                value={second}
+                currency={currency}
+                onChange={setSecond}
               />
             </label>
           )}

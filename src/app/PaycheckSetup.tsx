@@ -1,15 +1,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { merchantKey } from '../domain/merchantKey';
 import type { Household, Id, IsoDate, Transaction } from '../domain/model';
-import {
-  abs,
-  amountText,
-  formatMoney,
-  minor,
-  negate,
-  parseAmount,
-  type Minor,
-} from '../domain/money';
+import { formatMoney, minor, negate, type Minor } from '../domain/money';
 import {
   amountsOf,
   checkInChanges,
@@ -37,6 +29,7 @@ import {
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
 import { formatDate, todayIso } from './format';
+import { AmountField } from './AmountField';
 import { toError, useAsync } from './useAsync';
 
 /**
@@ -91,7 +84,7 @@ interface SetupDraft {
   started: boolean;
   depositId: Id | null;
   name: string;
-  gross: string;
+  gross: Minor | null;
   parts: Parts;
 }
 
@@ -113,7 +106,7 @@ export function setupFlow(templateId: Id | null, depositId: Id | null): SetupFlo
       started: false,
       depositId: null,
       name: '',
-      gross: '',
+      gross: null,
       parts: noParts(),
     }),
   };
@@ -199,17 +192,6 @@ function StepPage({
   );
 }
 
-type Read = { ok: true; value: Minor | null } | { ok: false };
-
-/** A typed amount, as a positive number of cents: null when left empty. */
-function readAmount(text: string, currency: string): Read {
-  if (text.trim() === '') return { ok: true, value: null };
-  const parsed = parseAmount(text, currency);
-  return parsed.ok ? { ok: true, value: abs(parsed.value) } : { ok: false };
-}
-
-const AMOUNT_ERROR = 'Check the amount, like 1,234.56.';
-
 /**
  * Amounts to add up, like a calculator: type one, tap Add, type the next. Add keeps the
  * keyboard up. Tapping an amount takes it off. ESPP can subtract a refund.
@@ -218,32 +200,26 @@ function SumField({
   labelledBy,
   totalLabel,
   entries,
-  text,
+  pending,
   currency,
   subtract,
-  onText,
+  onPending,
   onEntries,
 }: {
   labelledBy: string;
   totalLabel: string;
   entries: readonly Minor[];
-  text: string;
+  /** Typed, not added yet. */
+  pending: Minor | null;
   currency: string;
   subtract: boolean;
-  onText: (text: string) => void;
+  onPending: (amount: Minor | null) => void;
   onEntries: (entries: Minor[]) => void;
 }) {
-  const [error, setError] = useState<string | null>(null);
   const add = (sign: 1 | -1) => {
-    const read = readAmount(text, currency);
-    if (!read.ok) {
-      setError(AMOUNT_ERROR);
-      return;
-    }
-    setError(null);
-    if (read.value === null || read.value === 0) return;
-    onEntries([...entries, sign === 1 ? read.value : negate(read.value)]);
-    onText('');
+    if (pending === null) return;
+    onEntries([...entries, sign === 1 ? pending : negate(pending)]);
+    onPending(null);
   };
   // A button tapped with the keyboard up keeps the field focused, so the keyboard stays.
   const keepFocus = (e: { preventDefault: () => void }) => {
@@ -253,15 +229,12 @@ function SumField({
   return (
     <div className="sum-field">
       <div className="sum-input">
-        <input
+        <AmountField
           aria-labelledby={labelledBy}
-          inputMode="decimal"
-          autoComplete="off"
           enterKeyHint="done"
-          value={text}
-          onChange={(e) => {
-            onText(e.target.value);
-          }}
+          value={pending}
+          currency={currency}
+          onChange={onPending}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -292,7 +265,6 @@ function SumField({
           </button>
         )}
       </div>
-      <FormError error={error} />
       {entries.length > 0 && (
         <ul className="sum-entries" aria-label="Amounts">
           {entries.map((amount, i) => (
@@ -376,8 +348,7 @@ function TotalStep({
   onDone: (entries: Minor[]) => void;
 }) {
   const [list, setList] = useState<Minor[]>([...entries]);
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Minor | null>(null);
   return (
     <StepPage title={title} step={step} steps={steps}>
       {(titleId) => (
@@ -387,25 +358,18 @@ function TotalStep({
             labelledBy={titleId}
             totalLabel={`${title} total`}
             entries={list}
-            text={text}
+            pending={pending}
             currency={currency}
             subtract={total === 'espp'}
-            onText={setText}
+            onPending={setPending}
             onEntries={setList}
           />
-          <FormError error={error} />
           <button
             type="button"
             onClick={() => {
-              const read = readAmount(text, currency);
-              if (!read.ok) {
-                setError(AMOUNT_ERROR);
-                return;
-              }
-              setError(null);
-              const all = read.value ? [...list, read.value] : list;
+              const all = pending === null ? list : [...list, pending];
               setList(all);
-              setText('');
+              setPending(null);
               onDone(all);
             }}
           >
@@ -460,6 +424,77 @@ export function versionLines(version: PayVersion): { name: string; amount: Minor
   }));
 }
 
+/**
+ * When the totals come to more than gross pay less take home, why, in the user's numbers, at
+ * the top of the review.
+ */
+function Mismatch({ version, currency }: { version: PayVersion; currency: string }) {
+  const money = (amount: number) => formatMoney(minor(amount), currency);
+  const amounts = amountsOf(version);
+  const typed = TOTALS.reduce((sum, key) => sum + amounts[key], 0);
+  const room = version.gross - version.takeHome;
+  return (
+    <div className="card notice" role="alert">
+      <p>
+        <strong>This doesn’t add up</strong>
+      </p>
+      <p>
+        Gross pay {money(version.gross)} minus take home {money(version.takeHome)} leaves{' '}
+        {money(room)} for deductions.
+      </p>
+      <p>
+        You entered {money(typed)}, {money(typed - room)} too much. Tap a row to change it.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The answers to check, like GOV.UK's check answers: each row goes back to its step. Benefits
+ * is worked out, so it only shows, and only when it isn't negative.
+ */
+function ReviewRows({
+  version,
+  currency,
+  label,
+  onChange,
+}: {
+  version: PayVersion;
+  currency: string;
+  label: string;
+  onChange: (step: (typeof SETUP_STEPS)[number]) => void;
+}) {
+  const amounts = amountsOf(version);
+  const row = (name: string, amount: Minor, to: (typeof SETUP_STEPS)[number]) => (
+    <button
+      key={to}
+      type="button"
+      className="nav-row"
+      onClick={() => {
+        onChange(to);
+      }}
+    >
+      <span>{name}</span>
+      <span className="count">{formatMoney(amount, currency)}</span>
+    </button>
+  );
+  return (
+    <div className="group" role="group" aria-label={label}>
+      {row('Gross pay', version.gross, 'gross')}
+      {TOTALS.map((key) =>
+        row(DEDUCTION_NAME[key], amounts[key] === 0 ? amounts[key] : negate(amounts[key]), key),
+      )}
+      {amounts.benefits >= 0 && (
+        <div className="value-row">
+          <span>{DEDUCTION_NAME.benefits}</span>
+          <span className="count">{formatMoney(negate(amounts.benefits), currency)}</span>
+        </div>
+      )}
+      {row('Take home', version.takeHome, 'deposit')}
+    </div>
+  );
+}
+
 const gone = <p role="alert">That paycheck no longer exists.</p>;
 
 /** One page of setting up a paycheck, or updating it from a deposit on. */
@@ -470,6 +505,7 @@ export function PaycheckSetupStep({
   step,
   dataVersion,
   onNext,
+  onGoTo,
   onSaved,
 }: {
   db: MonarchyDb;
@@ -478,6 +514,8 @@ export function PaycheckSetupStep({
   step: number;
   dataVersion: number;
   onNext: () => void;
+  /** Goes back to an earlier step, to change it. */
+  onGoTo: (step: number) => void;
   onSaved: (template: PaycheckTemplate) => void;
 }) {
   const draft = useDraft(flow.draft);
@@ -508,7 +546,7 @@ export function PaycheckSetupStep({
           started: true,
           depositId: from.id,
           name: template?.name ?? employerName(from.merchant),
-          gross: version ? amountText(version.gross, currency) : '',
+          gross: version ? version.gross : null,
           parts: version ? copyParts(version.parts) : noParts(),
         });
       }
@@ -603,25 +641,25 @@ export function PaycheckSetupStep({
       <StepPage title={title} step={step} steps={steps}>
         {(titleId) => (
           <>
-            <input
-              aria-labelledby={titleId}
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.gross}
-              onChange={(e) => {
-                flow.draft.set({ gross: e.target.value });
-              }}
-            />
+            <div className="field">
+              <AmountField
+                aria-labelledby={titleId}
+                value={draft.gross}
+                currency={currency}
+                onChange={(gross) => {
+                  flow.draft.set({ gross });
+                }}
+              />
+            </div>
             <FormError error={error} />
             <button
               type="button"
               onClick={() => {
-                const read = readAmount(draft.gross, currency);
-                if (!read.ok || read.value === null || read.value === 0) {
-                  setError('Type the gross pay from the stub, like 5,000.00.');
+                if (draft.gross === null) {
+                  setError('Type the gross pay from the stub.');
                   return;
                 }
-                if (read.value < deposit.amount) {
+                if (draft.gross < deposit.amount) {
                   setError(
                     `That’s less than the deposit of ${formatMoney(deposit.amount, currency)}. Check the stub.`,
                   );
@@ -657,11 +695,10 @@ export function PaycheckSetupStep({
     );
   }
 
-  const gross = readAmount(draft.gross, currency);
   const version: PayVersion | null =
-    gross.ok && gross.value
-      ? { from: deposit.date, gross: gross.value, takeHome: deposit.amount, parts: draft.parts }
-      : null;
+    draft.gross === null
+      ? null
+      : { from: deposit.date, gross: draft.gross, takeHome: deposit.amount, parts: draft.parts };
   const over = version !== null && amountsOf(version).benefits < 0;
 
   async function save() {
@@ -686,22 +723,18 @@ export function PaycheckSetupStep({
     <StepPage title={title} step={step} steps={steps}>
       {() => (
         <>
+          {version && over && <Mismatch version={version} currency={currency} />}
           {version && (
-            <PayRows
-              gross={version.gross}
-              lines={versionLines(version)}
-              takeHome={version.takeHome}
+            <ReviewRows
+              version={version}
               currency={currency}
               label={`${draft.name.trim()} paycheck`}
+              onChange={(to) => {
+                onGoTo(SETUP_STEPS.indexOf(to));
+              }}
             />
           )}
-          {over ? (
-            <p className="form-error" role="alert">
-              These add up to more than gross pay less the deposit. Go back and check the amounts.
-            </p>
-          ) : (
-            <FormError error={error} />
-          )}
+          <FormError error={error} />
           {!over && version && (
             <button type="button" disabled={busy} onClick={() => void save()}>
               Save paycheck
@@ -731,8 +764,8 @@ interface CheckInDraft {
   started: boolean;
   date: IsoDate;
   ytd: Parts;
-  restrictive: string;
-  offset: string;
+  restrictive: Minor | null;
+  offset: Minor | null;
 }
 
 export interface CheckInFlow {
@@ -752,8 +785,8 @@ export function checkInFlow(templateId: Id, checkInId: Id | null): CheckInFlow {
       started: false,
       date: todayIso(),
       ytd: noParts(),
-      restrictive: '',
-      offset: '',
+      restrictive: null,
+      offset: null,
     }),
   };
 }
@@ -774,16 +807,13 @@ export function checkInTitle(step: number): string {
 }
 
 /** The check-in typed so far, as it would be saved; null while an amount can't be read. */
-function draftCheckIn(draft: CheckInDraft, id: Id, currency: string): CheckIn | null {
+function draftCheckIn(draft: CheckInDraft, id: Id): CheckIn {
   const ytd: CheckIn['ytd'] = {};
   for (const key of TOTALS) {
     const entries = draft.ytd[key];
     if (entries.length > 0) ytd[key] = minor(entries.reduce((s, a) => s + a, 0));
   }
-  const restrictive = readAmount(draft.restrictive, currency);
-  const offset = readAmount(draft.offset, currency);
-  if (!restrictive.ok || !offset.ok) return null;
-  return { id, date: draft.date, ytd, restrictive: restrictive.value, offset: offset.value };
+  return { id, date: draft.date, ytd, restrictive: draft.restrictive, offset: draft.offset };
 }
 
 /** One page of a check-in: a recent stub's year to date, which corrects the paychecks so far. */
@@ -826,14 +856,12 @@ export function CheckInStep({
           const amount = existing?.ytd[key];
           if (amount !== undefined) ytd[key] = [amount];
         }
-        const text = (amount: Minor | null | undefined) =>
-          amount === null || amount === undefined ? '' : amountText(amount, currency);
         flow.draft.set({
           started: true,
           date: existing?.date ?? todayIso(),
           ytd,
-          restrictive: text(existing?.restrictive),
-          offset: text(existing?.offset),
+          restrictive: existing?.restrictive ?? null,
+          offset: existing?.offset ?? null,
         });
       }
       onNext();
@@ -899,23 +927,21 @@ export function CheckInStep({
             </p>
             <label className="field">
               <span className="muted small">Share income</span>
-              <input
-                inputMode="decimal"
-                autoComplete="off"
+              <AmountField
                 value={draft.restrictive}
-                onChange={(e) => {
-                  flow.draft.set({ restrictive: e.target.value });
+                currency={currency}
+                onChange={(restrictive) => {
+                  flow.draft.set({ restrictive });
                 }}
               />
             </label>
             <label className="field">
               <span className="muted small">Share offset</span>
-              <input
-                inputMode="decimal"
-                autoComplete="off"
+              <AmountField
                 value={draft.offset}
-                onChange={(e) => {
-                  flow.draft.set({ offset: e.target.value });
+                currency={currency}
+                onChange={(offset) => {
+                  flow.draft.set({ offset });
                 }}
               />
             </label>
@@ -923,18 +949,13 @@ export function CheckInStep({
             <button
               type="button"
               onClick={() => {
-                const restrictive = readAmount(draft.restrictive, currency);
-                const offset = readAmount(draft.offset, currency);
-                if (!restrictive.ok || !offset.ok) {
-                  setError(AMOUNT_ERROR);
-                  return;
-                }
-                if ((restrictive.value === null) !== (offset.value === null)) {
+                const { restrictive, offset } = draft;
+                if ((restrictive === null) !== (offset === null)) {
                   setError('Type both amounts, or neither.');
                   return;
                 }
-                if (restrictive.value !== null && offset.value !== null) {
-                  if (offset.value > restrictive.value) {
+                if (restrictive !== null && offset !== null) {
+                  if (offset > restrictive) {
                     setError('The offset is more than the share income. Check the stub.');
                     return;
                   }
@@ -969,15 +990,14 @@ export function CheckInStep({
     );
   }
 
-  const checkIn = draftCheckIn(draft, existing?.id ?? 'draft', currency);
+  const checkIn = draftCheckIn(draft, existing?.id ?? 'draft');
   const deposits = data.value.transactions.filter(
     (t) => templateOf(data.value.templates, t)?.id === template.id,
   );
-  const changes = checkIn && checkInChanges(template, deposits, checkIn);
-  const changed: Total[] = changes
-    ? TOTALS.filter((key) => (changes.differences[key] ?? 0) !== 0)
-    : [];
-  const asked = checkIn ? TOTALS.some((key) => checkIn.ytd[key] !== undefined) : false;
+  const changes = checkInChanges(template, deposits, checkIn);
+  const changed = TOTALS.filter((key) => (changes.differences[key] ?? 0) !== 0);
+  const asked = TOTALS.some((key) => checkIn.ytd[key] !== undefined);
+  const saveable = asked || changes.shareTaxes !== 0;
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -995,7 +1015,15 @@ export function CheckInStep({
     <StepPage title={title} step={step} steps={steps}>
       {() => (
         <>
-          {changes && (changed.length > 0 || changes.shareTaxes !== 0) ? (
+          {!saveable && (
+            <div className="card notice" role="alert">
+              <p>
+                <strong>Nothing to check yet</strong>
+              </p>
+              <p>Go back and add at least 1 year-to-date total from the stub.</p>
+            </div>
+          )}
+          {changed.length > 0 || changes.shareTaxes !== 0 ? (
             <>
               <dl className="group" aria-label="Changes">
                 {changed.map((key) => (
@@ -1023,15 +1051,10 @@ export function CheckInStep({
               )}
             </>
           ) : (
-            changes && <p className="muted">Your paychecks already match the stub.</p>
-          )}
-          {!asked && !(changes && changes.shareTaxes !== 0) && (
-            <p className="form-error" role="alert">
-              Nothing typed yet. Go back and add a year-to-date total.
-            </p>
+            saveable && <p className="muted">Your paychecks already match the stub.</p>
           )}
           <FormError error={error} />
-          {checkIn && (asked || (changes && changes.shareTaxes !== 0)) && (
+          {saveable && (
             <button
               type="button"
               disabled={busy}

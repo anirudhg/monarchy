@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   amountText,
+  typedAmount,
   formatMoney,
   minor,
   minorExponent,
@@ -95,6 +96,38 @@ describe('amountText', () => {
       expect(parseAmount(text, 'USD')).toEqual({ ok: true, value: cents });
     }
     expect(amountText(minor(1500), 'JPY')).toBe('1500');
+  });
+});
+
+describe('typedAmount', () => {
+  it('fills from the right, like a cash machine: the last 2 digits are cents', () => {
+    expect(typedAmount('2')).toBe(2);
+    expect(typedAmount('20')).toBe(20);
+    expect(typedAmount('220')).toBe(220);
+    expect(typedAmount('123456')).toBe(123456);
+  });
+
+  it('reads the digits of what the field shows, so typing and deleting work on it', () => {
+    // $2.20 with a 5 typed after it, then with the last character deleted.
+    expect(typedAmount('$2.205')).toBe(2205);
+    expect(typedAmount('$2.2')).toBe(22);
+    expect(typedAmount('$1,234.56')).toBe(123456);
+    expect(typedAmount('$0.05')).toBe(5);
+  });
+
+  it('is empty with no digits, and ignores leading zeros', () => {
+    expect(typedAmount('')).toBeNull();
+    expect(typedAmount('$')).toBeNull();
+    expect(typedAmount('$0.0')).toBeNull();
+    expect(typedAmount('007')).toBe(7);
+  });
+
+  it('stops at a dozen digits, so it stays a safe whole number', () => {
+    expect(typedAmount('1'.repeat(20))).toBe(111111111111);
+  });
+
+  it('uses whole units for currencies without cents', () => {
+    expect(typedAmount('¥1,500')).toBe(1500);
   });
 });
 

@@ -37,9 +37,9 @@ async function importFiles(user: UserEvent, files: File[]) {
 
 /** A list of values' rows, as [name, value], on the page showing. */
 const values = (name: string) =>
-  [...document.querySelectorAll(`dl[aria-label="${name}"] .value-row`)]
+  [...document.querySelectorAll(`[aria-label="${name}"] :is(.value-row, .nav-row)`)]
     .filter((row) => row.closest('[hidden]') === null)
-    .map((row) => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]);
+    .map((row) => [row.firstElementChild?.textContent, row.lastElementChild?.textContent]);
 
 /** The step showing: its heading. */
 const step = (name: string) => screen.findByRole('heading', { name, level: 1 });
@@ -84,35 +84,35 @@ describe('paychecks', () => {
     await next(user);
 
     await step('Gross pay');
-    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '6200');
+    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '620000');
     await next(user);
 
     // Taxes add up like a calculator; tapping an amount takes it off, and Continue takes one
     // typed but not added.
     await step('Taxes');
-    await add(user, 'Taxes', '700');
-    await add(user, 'Taxes', '150');
+    await add(user, 'Taxes', '70000');
+    await add(user, 'Taxes', '15000');
     expect(values('Taxes total')).toEqual([['Total', '$850.00']]);
     await user.click(screen.getByRole('button', { name: 'Remove $150.00' }));
-    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '200');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '20000');
     await next(user);
 
     await step('401(k)');
-    await add(user, '401(k)', '50');
+    await add(user, '401(k)', '5000');
     // Back goes a step back, with what was typed there.
     await user.click(screen.getByRole('button', { name: 'Back to Taxes' }));
     expect(values('Taxes total')).toEqual([['Total', '$900.00']]);
     await next(user);
     await step('401(k)');
-    await user.type(screen.getByRole('textbox', { name: '401(k)' }), '450');
+    await user.type(screen.getByRole('textbox', { name: '401(k)' }), '45000');
     await next(user);
 
     await step('HSA');
     await next(user);
 
     await step('ESPP');
-    await add(user, 'ESPP', '300');
-    await add(user, 'ESPP', '100', 'Subtract');
+    await add(user, 'ESPP', '30000');
+    await add(user, 'ESPP', '10000', 'Subtract');
     expect(values('ESPP total')).toEqual([['Total', '$200.00']]);
     await next(user);
 
@@ -122,6 +122,7 @@ describe('paychecks', () => {
       ['Gross pay', '$6,200.00'],
       ['Taxes', '-$900.00'],
       ['401(k)', '-$450.00'],
+      ['HSA', '$0.00'],
       ['ESPP', '-$200.00'],
       ['Benefits', '-$150.00'],
       ['Take home', '$4,500.00'],
@@ -156,15 +157,15 @@ describe('paychecks', () => {
     await step('Stub date');
     await next(user);
     await step('Taxes');
-    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '2000');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '200000');
     await next(user);
     for (const name of ['401(k)', 'HSA', 'ESPP']) {
       await step(name);
       await next(user);
     }
     await step('Shares');
-    await user.type(screen.getByRole('textbox', { name: 'Share income' }), '3000');
-    await user.type(screen.getByRole('textbox', { name: 'Share offset' }), '2000');
+    await user.type(screen.getByRole('textbox', { name: 'Share income' }), '300000');
+    await user.type(screen.getByRole('textbox', { name: 'Share offset' }), '200000');
     await next(user);
     await step('Review');
     expect(values('Changes')).toEqual([
@@ -210,10 +211,10 @@ describe('paychecks', () => {
     await step('Your paycheck');
     await next(user);
     await step('Gross pay');
-    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '6000');
+    await user.type(screen.getByRole('textbox', { name: 'Gross pay' }), '600000');
     await next(user);
     await step('Taxes');
-    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '1500');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '150000');
     await next(user);
     for (const name of ['401(k)', 'HSA', 'ESPP']) {
       await step(name);
@@ -244,9 +245,9 @@ describe('paychecks', () => {
     );
     await next(user);
     const gross = await screen.findByRole('textbox', { name: 'Gross pay' });
-    expect(gross).toHaveValue('6000.00');
+    expect(gross).toHaveValue('$6,000.00');
     await user.clear(gross);
-    await user.type(gross, '6500');
+    await user.type(gross, '650000');
     await next(user);
     await step('Taxes');
     expect(values('Taxes total')).toEqual([['Total', '$1,500.00']]);
@@ -265,5 +266,63 @@ describe('paychecks', () => {
     await step('Acme Corp');
     expect(screen.queryByText(/paycheck was/)).toBeNull();
     expect(screen.getByRole('heading', { name: 'Since Dec 15, 2026' })).toBeVisible();
+  });
+
+  it('says at the top of the review when the numbers don’t add up, and goes back to fix them', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('button', { name: 'Import statements' });
+    await importFiles(user, [new File([chaseCheckingCsv], NOVEMBER)]);
+    await user.click(within(await offer()).getByRole('button', { name: 'Set up paycheck' }));
+    await user.click(await screen.findByRole('button', { name: 'Start' }));
+    await step('Your paycheck');
+    await next(user);
+
+    // Amounts fill from the right, with commas: 5, 0, 0, 0, 0, 0 is $5,000.00.
+    await step('Gross pay');
+    const gross = screen.getByRole('textbox', { name: 'Gross pay' });
+    await user.type(gross, '5');
+    expect(gross).toHaveValue('$0.05');
+    await user.type(gross, '00000');
+    expect(gross).toHaveValue('$5,000.00');
+    await next(user);
+    await step('Taxes');
+    await user.type(screen.getByRole('textbox', { name: 'Taxes' }), '100000');
+    await next(user);
+    for (const name of ['401(k)', 'HSA', 'ESPP']) {
+      await step(name);
+      await next(user);
+    }
+
+    // $5,000 less the $4,500 deposit leaves $500, and $1,000 of taxes is $500 too much.
+    await step('Review');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('This doesn’t add up');
+    expect(alert).toHaveTextContent(
+      'Gross pay $5,000.00 minus take home $4,500.00 leaves $500.00 for deductions.',
+    );
+    expect(alert).toHaveTextContent('You entered $1,000.00, $500.00 too much.');
+    // Above the rows, with no Benefits row and no Save.
+    const rows = screen.getByRole('group', { name: 'Acme Corp paycheck' });
+    expect(alert.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(values('Acme Corp paycheck').map(([name]) => name)).not.toContain('Benefits');
+    expect(screen.queryByRole('button', { name: 'Save paycheck' })).toBeNull();
+
+    // Tapping Gross pay goes back to it; the steps after it keep what was typed.
+    await user.click(within(rows).getByRole('button', { name: /^Gross pay/ }));
+    await step('Gross pay');
+    const fix = screen.getByRole('textbox', { name: 'Gross pay' });
+    await user.clear(fix);
+    await user.type(fix, '600000');
+    await next(user);
+    await step('Taxes');
+    expect(values('Taxes total')).toEqual([['Total', '$1,000.00']]);
+    for (const name of ['Taxes', '401(k)', 'HSA', 'ESPP']) {
+      await step(name);
+      await next(user);
+    }
+    await step('Review');
+    expect(screen.queryByText('This doesn’t add up')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save paycheck' })).toBeVisible();
   });
 });

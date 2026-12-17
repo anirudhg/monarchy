@@ -122,6 +122,19 @@ export function amountText(amount: Minor, currency: CurrencyCode): string {
   return `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }
 
+/** The most digits an amount field takes: up to $9,999,999,999.99, a safe whole number. */
+const MAX_TYPED_DIGITS = 12;
+
+/**
+ * An amount typed into a field that fills from the right, like a cash machine: the digits are
+ * minor units in every currency, so typing 2, 2, 0 is $2.20. Reads the digits of whatever the field shows, so a
+ * digit typed or deleted at the end works on the amount. Null when there's nothing, or only 0.
+ */
+export function typedAmount(text: string): Minor | null {
+  const digits = text.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_TYPED_DIGITS);
+  return digits === '' ? null : minor(Number(digits));
+}
+
 export interface FormatOptions {
   locale?: string;
   /** Drop the minor digits, e.g. "$1,235" for annual summaries. Rounds half away from zero. */

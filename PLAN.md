@@ -321,6 +321,10 @@ and a security audit. No backups (requirement P3 stays).
 - [x] Check-in, the same steps from the year-to-date column, plus the share line and its offset:
       taxes paid in shares count as Equity and Taxes (changes D6), and differences are spread
       over the paychecks since the last check-in
+- [x] Feedback from the phone (v0.60.0): amounts fill from the right with cents and commas,
+      everywhere (decision 0030); the Gross pay field and its button stacked, a gap above the
+      total; "This doesn’t add up" at the top of the review in plain numbers, and rows that go
+      back to their step
 - [ ] **Check on the iPhone:** set up from a real stub with the keyboard up, check in, and see
       Cash flow
 

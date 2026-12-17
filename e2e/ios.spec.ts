@@ -231,19 +231,31 @@ test.describe('iPhone traps', () => {
     await expect(step('Your paycheck')).toBeVisible();
     expect(await measure(page), 'Your paycheck').toEqual({ small: [], sideways: 0 });
     await next();
-    await page.getByRole('textbox', { name: 'Gross pay' }).fill('6000');
+    // The amount sits on its own line, with Continue under it.
+    const gross = page.getByRole('textbox', { name: 'Gross pay' });
+    await gross.click();
+    await page.keyboard.type('600000');
+    await expect(gross).toHaveValue('$6,000.00');
+    const field = await gross.boundingBox();
+    const go = await page.getByRole('button', { name: 'Continue' }).boundingBox();
+    expect(go && field && go.y >= field.y + field.height).toBe(true);
     await next();
 
     // Add keeps the keyboard up: the amount field stays focused for the next one.
     await expect(step('Taxes')).toBeVisible();
     const amount = page.getByRole('textbox', { name: 'Taxes' });
     await amount.click();
-    await amount.fill('900');
+    await page.keyboard.type('90000');
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(amount).toBeFocused();
-    await amount.fill('600');
+    await page.keyboard.type('60000');
     await page.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByRole('button', { name: 'Remove $600.00' })).toBeVisible();
+    const added = page.getByRole('button', { name: 'Remove $600.00' });
+    await expect(added).toBeVisible();
+    // A gap between the amounts and the total.
+    const chip = await added.boundingBox();
+    const sum = await page.locator('[aria-label="Taxes total"]').boundingBox();
+    expect(chip && sum && sum.y - (chip.y + chip.height)).toBeGreaterThanOrEqual(8);
     expect(await measure(page), 'Taxes').toEqual({ small: [], sideways: 0 });
     await next();
     for (const name of ['401(k)', 'HSA', 'ESPP']) {

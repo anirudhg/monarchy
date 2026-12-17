@@ -144,7 +144,8 @@ describe('rules', () => {
     // Between asks for two amounts.
     await user.selectOptions(how, 'between');
     expect(within(sheet()).getByLabelText('From')).toHaveValue('$15.49');
-    await user.type(within(sheet()).getByLabelText('To'), '20');
+    // Amounts fill from the right: 2, 0, 0, 0 is $20.00.
+    await user.type(within(sheet()).getByLabelText('To'), '2000');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(
       await within(sheet()).findByText(/amount between \$15\.49 and \$20\.00 → Entertainment/),
@@ -155,7 +156,8 @@ describe('rules', () => {
     await user.selectOptions(within(sheet()).getByLabelText('Amount'), 'more than');
     const value = within(sheet()).getByLabelText('Value');
     await user.clear(value);
-    await user.type(value, '10');
+    await user.type(value, '1000');
+    expect(value).toHaveValue('$10.00');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText(/amount more than \$10\.00/)).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
@@ -165,12 +167,13 @@ describe('rules', () => {
     expect(within(sheet()).getByLabelText('Amount')).toHaveDisplayValue('more than');
     expect(within(sheet()).getByLabelText('Value')).toHaveValue('$10.00');
 
-    // Less than 0 can't match anything.
+    // An amount has to be there; a 0 typed alone stays empty.
     await user.selectOptions(within(sheet()).getByLabelText('Amount'), 'less than');
     await user.clear(within(sheet()).getByLabelText('Value'));
     await user.type(within(sheet()).getByLabelText('Value'), '0');
+    expect(within(sheet()).getByLabelText('Value')).toHaveValue('');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    expect(within(sheet()).getByRole('alert')).toHaveTextContent('Less than 0 matches nothing');
+    expect(within(sheet()).getByRole('alert')).toHaveTextContent('Enter an amount.');
   });
 
   it('renames what a rule matches', async () => {
