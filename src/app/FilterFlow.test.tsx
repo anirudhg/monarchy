@@ -140,14 +140,14 @@ describe('filtering and sorting transactions', () => {
     expect(merchants()).toHaveLength(11);
 
     // Sorted by amount: one list, no months.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'Largest amount');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'Largest');
     expect(merchants().slice(0, 3)).toEqual([
       'Automatic Payment - Thank',
       'Autopay Payment - Thank You',
       'Delta Air Lines',
     ]);
     expect(screen.queryByRole('heading', { name: 'December 2026' })).toBeNull();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'Oldest first');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'Oldest');
     expect(merchants()[0]).toBe('Target');
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeVisible();
   });

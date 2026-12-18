@@ -42,8 +42,8 @@ Spec: see `docs/requirements.md`.
       Decision 0013.
 - [x] Bank category → sub-category mapping: a fixed table inside the app, not shown or editable
       (`src/domain/bankCategories.ts`, Chase's categories and Amex's detailed ones; vague ones like
-      "Bills & Utilities" are left out). Used only when AI is off at the time of import, after
-      rules; it never overwrites. For people without AI on (not the main user, but kept on
+      "Bills & Utilities" are left out). After rules, it fills where AI won't (off, unsure, or a
+      name that can't be sent; since v0.68); it never overwrites. For people without AI on (not the main user, but kept on
       purpose).
 - [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
       "Make a rule from this?" (merchant and category filled in; since v0.65 a card in the
@@ -300,6 +300,14 @@ Spec: see `docs/requirements.md`.
       decision 0025).
 - [x] Settings in headed groups: Organize (Categories, Rules, Tags) and Income (Paychecks) (user
       feedback, Dec 2026).
+- [x] The bank's category fills where AI won't: AI unsure, a name that can't be sent, or AI off;
+      AI still decides first and rules come before both. Schema v15 filled what was already
+      uncategorized once (user feedback, Dec 2026: a Chase "Travel" charge stayed uncategorized;
+      decision 0011).
+- [x] Rule sheet: Categorize as is a box with its label inside, like Tags, opening the category
+      picker with search (user feedback, Dec 2026; decision 0011).
+- [x] Sort is Newest, Oldest, Largest or Smallest, so Filter, Sort and Select fit one row on an
+      iPhone SE; Clear on Transactions is 44px wide (user feedback, Dec 2026).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

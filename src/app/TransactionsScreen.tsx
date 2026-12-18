@@ -46,10 +46,10 @@ export interface TransactionView {
 export const DEFAULT_VIEW: TransactionView = { filter: NO_FILTER, sort: 'newest', search: '' };
 
 const SORTS: readonly (readonly [TransactionSort, string])[] = [
-  ['newest', 'Newest first'],
-  ['oldest', 'Oldest first'],
-  ['largest', 'Largest amount'],
-  ['smallest', 'Smallest amount'],
+  ['newest', 'Newest'],
+  ['oldest', 'Oldest'],
+  ['largest', 'Largest'],
+  ['smallest', 'Smallest'],
 ];
 
 interface Props {

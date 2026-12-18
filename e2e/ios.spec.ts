@@ -267,6 +267,45 @@ test.describe('iPhone traps', () => {
     }
   });
 
+  test('Transactions’ Filter, Sort and Select share one row, with Sort’s choice in full', async ({
+    page,
+  }) => {
+    await importAll(page);
+    await tab(page, 'Transactions');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter' });
+    await sheet.getByRole('button', { name: /^Accounts/ }).click();
+    await sheet.getByRole('checkbox', { name: 'Amex card' }).click();
+    await sheet.getByRole('button', { name: /^Show \d+ transactions?$/ }).click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const row = page.locator('.list-controls');
+    await expect(row.getByRole('button', { name: 'Filter · 2' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Select' })).toBeVisible();
+    const sort = row.getByRole('combobox', { name: 'Sort' });
+    const tops = await row
+      .locator('button, select')
+      .evaluateAll((controls) => controls.map((c) => Math.round(c.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'one row on an iPhone SE').toBe(1);
+    // Each choice fits the box: its text, the side padding and room for the arrow.
+    for (const label of ['Newest', 'Oldest', 'Largest', 'Smallest']) {
+      await sort.selectOption({ label });
+      const room = await sort.evaluate((select: HTMLSelectElement) => {
+        const style = getComputedStyle(select);
+        const probe = document.createElement('span');
+        probe.style.font = style.font;
+        probe.style.position = 'absolute';
+        probe.textContent = select.selectedOptions[0]?.text ?? '';
+        document.body.append(probe);
+        const text = probe.getBoundingClientRect().width;
+        probe.remove();
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        return select.clientWidth - padding - text;
+      });
+      expect(room, label).toBeGreaterThanOrEqual(20);
+    }
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+  });
+
   test('Recurring fits the screen, with four reports to switch between', async ({ page }) => {
     await importAll(page);
     await tab(page, 'Reports');
