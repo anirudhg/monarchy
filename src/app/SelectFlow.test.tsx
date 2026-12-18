@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,9 +29,6 @@ async function importAmex() {
 }
 
 const bar = () => screen.getByRole('region', { name: 'Selected transactions' });
-/** The bar's line, once it's back from a sheet. */
-const said = async (text: string) =>
-  within(await screen.findByRole('region', { name: 'Selected transactions' })).findByText(text);
 const tick = (user: UserEvent, merchant: string) =>
   user.click(screen.getByRole('checkbox', { name: new RegExp(`^${merchant}`) }));
 
@@ -65,8 +62,9 @@ describe('selecting transactions', () => {
     expect(within(bar()).getByRole('status')).toHaveTextContent('2 selected');
 
     await categorize(user, 'shopping', 'Shopping');
-    expect(await said('Categorized 2')).toBeVisible();
+    // The rows show the category; the bar still counts what's ticked.
     expect(await screen.findByRole('checkbox', { name: /^Uber.*· Shopping$/ })).toBeVisible();
+    expect(within(bar()).getByRole('status')).toHaveTextContent('2 selected');
     expect(screen.getByRole('checkbox', { name: /^Delta.*· Shopping$/ })).toBeVisible();
 
     // Tags: ticking one gives it to all of them.
@@ -119,7 +117,8 @@ describe('selecting transactions', () => {
     await tick(user, 'Uber');
     await tick(user, 'Whole Foods');
     await categorize(user, 'groceries', 'Groceries');
-    expect(await said('Categorized 2')).toBeVisible();
+    expect(await screen.findByRole('checkbox', { name: /^Uber.*· Groceries$/ })).toBeVisible();
+    expect(within(bar()).getByRole('status')).toHaveTextContent('2 selected');
     await user.click(within(bar()).getByRole('button', { name: 'Done' }));
 
     // A report's list selects in place.
@@ -133,6 +132,10 @@ describe('selecting transactions', () => {
     await user.click(within(list).getByRole('button', { name: 'Select' }));
     await user.click(within(list).getByRole('checkbox', { name: /^Uber/ }));
     await categorize(user, 'taxi', 'Taxi & Ride Shares');
-    expect(await said('Categorized 1')).toBeVisible();
+    // It leaves Groceries, so nothing ticked is left in the list.
+    await waitFor(() => {
+      expect(within(list).queryByRole('checkbox', { name: /^Uber/ })).toBeNull();
+    });
+    expect(within(bar()).getByRole('status')).toHaveTextContent('0 selected');
   });
 });

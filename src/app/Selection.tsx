@@ -19,8 +19,6 @@ export interface Selection {
   picked: Transaction[];
   /** How many can be picked. */
   pickable: number;
-  /** Goes up whenever the ticks change, so a result line can step aside. */
-  version: number;
   start: () => void;
   stop: () => void;
   toggleAll: () => void;
@@ -32,21 +30,19 @@ export interface Selection {
 export interface SelectionState {
   on: boolean;
   ids: ReadonlySet<Id>;
-  version: number;
   set: (on: boolean, ids: ReadonlySet<Id>) => void;
 }
 
 /** Ticking transactions in a list, to categorize or tag them together (decision 0033). */
 export function useSelection(): SelectionState {
-  const [state, setState] = useState<{ on: boolean; ids: ReadonlySet<Id>; version: number }>({
+  const [state, setState] = useState<{ on: boolean; ids: ReadonlySet<Id> }>({
     on: false,
     ids: new Set(),
-    version: 0,
   });
   return {
     ...state,
     set: (on, ids) => {
-      setState((before) => ({ on, ids, version: before.version + 1 }));
+      setState({ on, ids });
     },
   };
 }
@@ -60,14 +56,13 @@ export function selecting(
   shown: readonly Transaction[],
   canPick: (t: Transaction) => boolean = () => true,
 ): Selection {
-  const { on, ids, version, set } = state;
+  const { on, ids, set } = state;
   const pickable = shown.filter(canPick);
   const picked = pickable.filter((t) => ids.has(t.id));
   return {
     on,
     picked,
     pickable: pickable.length,
-    version,
     start: () => {
       set(true, new Set());
     },
@@ -134,8 +129,6 @@ export function SelectBar({
   const [step, setStep] = useState<Step>({ kind: 'bar' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A result, until the ticks change.
-  const [result, setResult] = useState<{ version: number; text: string } | null>(null);
   const [grown, setGrown] = useState<readonly CategoryTree[] | null>(null);
   const categories = grown ?? tree;
   const loadedTags = useAsync(() => listTags(db, household.id), [db, household.id]);
@@ -157,13 +150,8 @@ export function SelectBar({
     setBusy(true);
     setError(null);
     try {
+      // The rows show the category; the bar keeps counting what's ticked.
       await pickCategoryForAll(db, household.id, ids, choice);
-      // Short, to fit the bar on one line; the rows show the category.
-      const n = ids.length.toLocaleString();
-      setResult({
-        version: selection.version,
-        text: choice === null ? `Uncategorized ${n}` : `Categorized ${n}`,
-      });
       onEdited();
     } catch (e) {
       fail(e);
@@ -264,7 +252,6 @@ export function SelectBar({
     );
   }
 
-  const shownResult = result?.version === selection.version ? result.text : null;
   return (
     <div className="select-bar" role="region" aria-label="Selected transactions">
       {/* A text button, as iOS's Done is, leaving room for the count on an iPhone SE. */}
@@ -277,7 +264,7 @@ export function SelectBar({
         </p>
       ) : (
         <p className="select-count" role="status">
-          {shownResult ?? `${picked.length.toLocaleString()} selected`}
+          {`${picked.length.toLocaleString()} selected`}
         </p>
       )}
       <button

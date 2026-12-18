@@ -175,7 +175,10 @@ test.describe('iPhone traps', () => {
     await bar.getByRole('button', { name: 'Category' }).click();
     await page.getByRole('searchbox', { name: 'Search categories' }).fill('shopping');
     await page.getByRole('list', { name: 'Results' }).getByRole('button').first().click();
-    await expect(bar.getByRole('status')).toHaveText('Categorized 1');
+    await expect(
+      page.getByRole('checkbox', { name: /^Blue Bottle Coffee.*· Shopping$/ }),
+    ).toBeVisible();
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
     expect(await lines()).toBe(1);
     await bar.getByRole('button', { name: 'Done' }).click();
     await expect(bar).toHaveCount(0);

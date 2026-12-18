@@ -25,8 +25,9 @@ bottom ([Apple](https://developer.apple.com/documentation/uikit/selecting-multip
   down to an iPhone SE. Done was at the top at first (v0.64.0), which meant scrolling back up
   after tagging (user feedback, Dec 2026); iOS Mail keeps its actions together at the bottom.
 - **Category** opens the usual picker; a pick categorizes them all by hand, as one pick, and the
-  bar says "Categorized 3" until the ticks change (the rows show the category). There's no offer to
-  make a rule: the merchants usually differ.
+  rows show the category. The bar always says "3 selected", as it does after tags (it said
+  "Categorized 3" until v0.65; the user wanted the two to match). There's no offer to make a
+  rule: the merchants usually differ.
 - **Tags** opens the tag picker: a tick where all of them have the tag, a dash where some do
   ([PatternFly](https://www.patternfly.org/patterns/bulk-selection/)). Ticking an empty or
   dashed tag gives it to all of them; unticking takes it off all. Each tap saves at once.
