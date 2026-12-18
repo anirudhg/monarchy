@@ -1,6 +1,6 @@
 import { useState, type SyntheticEvent } from 'react';
 import type { Household } from '../domain/model';
-import { checkApiKey } from '../domain/settings';
+import { checkApiKey, type AiProvider } from '../domain/settings';
 import type { MonarchyDb } from '../storage/schema';
 import { saveApiKey, SettingsError } from '../storage/settings';
 import { BackButton } from './BackButton';
@@ -9,10 +9,15 @@ import { SiteLink } from './SiteLink';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
 
+const PROVIDERS: readonly (readonly [AiProvider, string])[] = [
+  ['anthropic', 'Claude'],
+  ['openai', 'OpenAI'],
+];
+
 /**
- * "Set up AI": getting a Claude API key, with every step on one page so it's still
- * in view when you come back from the Console. Its own page, so it can be opened
- * from Settings or after an import, and goes back there when done. The key is
+ * "Set up AI": getting a Claude or OpenAI API key (decision 0034), with every step on one
+ * page so it's still in view when you come back from the provider's site. Its own page, so it
+ * can be opened from Settings or after an import, and goes back there when done. The key is
  * never shown once saved (decision 0008).
  */
 export function AiSetupScreen({
@@ -36,6 +41,7 @@ export function AiSetupScreen({
   device?: DeviceInfo;
 }) {
   const inSafari = isAppleMobile(device);
+  const [provider, setProvider] = useState<AiProvider>('anthropic');
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +50,7 @@ export function AiSetupScreen({
     setBusy(true);
     setError(null);
     try {
-      await saveApiKey(db, household.id, await getKey());
+      await saveApiKey(db, household.id, await getKey(), provider);
       onSaved();
     } catch (e) {
       setError(e instanceof SettingsError ? e.message : 'Couldn’t save. Try again.');
@@ -60,10 +66,11 @@ export function AiSetupScreen({
       } catch {
         throw new SettingsError('Couldn’t read the clipboard. Use “Or type it” instead.');
       }
-      const checked = checkApiKey(text);
+      const checked = checkApiKey(text, provider);
       if (!checked.ok) {
+        const where = provider === 'openai' ? 'OpenAI' : 'the Console';
         throw new SettingsError(
-          text.trim() ? checked.message : 'Nothing copied yet. Copy the key in the Console first.',
+          text.trim() ? checked.message : `Nothing copied yet. Copy the key in ${where} first.`,
         );
       }
       // Don't leave the key on the clipboard. Best effort: not every browser allows it.
@@ -81,53 +88,111 @@ export function AiSetupScreen({
     <section aria-labelledby="setup-title">
       <BackButton label={backLabel} onBack={onClose} />
       <h1 id="setup-title">Set up AI</h1>
-      <p className="muted small">
-        Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and
-        categories.
-      </p>
+      <div className="segmented" role="group" aria-label="AI">
+        {PROVIDERS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={provider === value}
+            onClick={() => {
+              setProvider(value);
+              setError(null);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {provider === 'openai' ? (
+        <p className="muted small">
+          OpenAI’s GPT-6 Luna model categorizes new merchants. It sees only merchant names and
+          categories.
+        </p>
+      ) : (
+        <p className="muted small">
+          Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and
+          categories.
+        </p>
+      )}
 
       <ol className="steps" aria-label="Get a key">
-        <li>
-          <strong>Buy $3 of credit</strong>
-          <span className="muted small">$3 covers hundreds of imports. Turn off auto-reload.</span>
-          <SiteLink
-            host="platform.claude.com"
-            path="/settings/billing"
-            label="Open Billing"
-            inSafari={inSafari}
-          />
-        </li>
-        <li>
-          <strong>
-            Set a $3 monthly limit <span className="tag">Optional</span>
-          </strong>
-          <span className="muted small">Make a workspace called Monarchy and give it a limit.</span>
-          <SiteLink
-            host="platform.claude.com"
-            path="/settings/workspaces"
-            label="Open Workspaces"
-            inSafari={inSafari}
-          />
-          <SiteLink
-            host="platform.claude.com"
-            path="/spending/spend-limits"
-            label="Open Spend limits"
-            inSafari={inSafari}
-          />
-        </li>
-        <li>
-          <strong>Create a key and copy it</strong>
-          <span className="muted small">
-            Call it Monarchy, and put it in the Monarchy workspace if you made one. If you see a
-            screen about identity federation, choose Continue with an API key.
-          </span>
-          <SiteLink
-            host="platform.claude.com"
-            path="/keys/api-keys"
-            label="Open API keys"
-            inSafari={inSafari}
-          />
-        </li>
+        {provider === 'openai' ? (
+          <>
+            <li>
+              <strong>Get credit</strong>
+              <span className="muted small">
+                ChatGPT Pro and Business include API credits: claim them in Billing. Or buy $5, and
+                turn off auto-reload.
+              </span>
+              <SiteLink
+                host="platform.openai.com"
+                path="/settings/organization/billing/overview"
+                label="Open Billing"
+                inSafari={inSafari}
+              />
+            </li>
+            <li>
+              <strong>Create a key and copy it</strong>
+              <span className="muted small">
+                Call it Monarchy, and set a $3 monthly spend limit on it.
+              </span>
+              <SiteLink
+                host="platform.openai.com"
+                path="/api-keys"
+                label="Open API keys"
+                inSafari={inSafari}
+              />
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              <strong>Buy $3 of credit</strong>
+              <span className="muted small">
+                $3 covers hundreds of imports. Turn off auto-reload.
+              </span>
+              <SiteLink
+                host="platform.claude.com"
+                path="/settings/billing"
+                label="Open Billing"
+                inSafari={inSafari}
+              />
+            </li>
+            <li>
+              <strong>
+                Set a $3 monthly limit <span className="tag">Optional</span>
+              </strong>
+              <span className="muted small">
+                Make a workspace called Monarchy and give it a limit.
+              </span>
+              <SiteLink
+                host="platform.claude.com"
+                path="/settings/workspaces"
+                label="Open Workspaces"
+                inSafari={inSafari}
+              />
+              <SiteLink
+                host="platform.claude.com"
+                path="/spending/spend-limits"
+                label="Open Spend limits"
+                inSafari={inSafari}
+              />
+            </li>
+            <li>
+              <strong>Create a key and copy it</strong>
+              <span className="muted small">
+                Call it Monarchy, and put it in the Monarchy workspace if you made one. If you see a
+                screen about identity federation, choose Continue with an API key.
+              </span>
+              <SiteLink
+                host="platform.claude.com"
+                path="/keys/api-keys"
+                label="Open API keys"
+                inSafari={inSafari}
+              />
+            </li>
+          </>
+        )}
         <li>
           <strong>Paste it here</strong>
           <span className="muted small">Your key stays on this phone.</span>

@@ -27,7 +27,7 @@ means adding a part here first, on purpose, and saying which HIG pattern it foll
    Source: HIG, [Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons)
    ("a flat list of mutually exclusive options").
 5. **A segmented control switches views, not values.** It sits at the top of what it changes,
-   like the report and period in Reports.
+   like the report and period in Reports, or Claude and OpenAI in Set up AI.
    Source: HIG, [Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls).
 6. **Secondary pages, not disclosure boxes, for less-used things.** Things most people rarely
    need (like usage counts) go on their own page behind a `›` row.

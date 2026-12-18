@@ -87,7 +87,7 @@ export function AiOfferCard({
         </strong>
       </p>
       <p className="muted small">
-        Only merchant names and categories are sent to Claude, using your own key.
+        Only merchant names and categories are sent to AI, using your own key.
       </p>
       <button type="button" onClick={onTurnOn}>
         Turn on

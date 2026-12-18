@@ -15,7 +15,7 @@ import { Skeleton } from './Loading';
 
 /**
  * Settings, as grouped rows like iOS Settings (docs/design-guide.md): Categories and Rules;
- * AI, with the Claude key (added on the "Set up AI" page, then only ever shown by its last 4
+ * AI, with the Claude or OpenAI key (added on the "Set up AI" page, then only ever shown by its last 4
  * characters, decision 0008) and the switch that categorizes new imports; and Usage.
  */
 /** Whether the browser may clear Monarchy's data. Home Screen apps are the ones protected. */
@@ -200,7 +200,10 @@ export function SettingsScreen({
               ) : (
                 <>
                   <div className="value-row">
-                    <span>Claude key {data.value.settings.keyHint}</span>
+                    <span>
+                      {data.value.settings.provider === 'openai' ? 'OpenAI' : 'Claude'} key{' '}
+                      {data.value.settings.keyHint}
+                    </span>
                     <button
                       type="button"
                       className="link-button"

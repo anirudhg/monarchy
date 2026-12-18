@@ -105,6 +105,37 @@ describe('Set up AI', () => {
     expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
   });
 
+  it('starts with Claude, and OpenAI has its own steps, key and name (decision 0034)', async () => {
+    const user = await openSetup();
+    const choice = within(screen.getByRole('group', { name: 'AI' }));
+    expect(choice.getByRole('button', { name: 'Claude' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(choice.getByRole('button', { name: 'OpenAI' }));
+    expect(choice.getByRole('button', { name: 'OpenAI' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/OpenAI’s GPT-6 Luna model categorizes new merchants/)).toBeVisible();
+    expect(steps().getAllByRole('listitem')).toHaveLength(3);
+    expect(steps().getByText(/ChatGPT Pro and Business include API credits/)).toBeVisible();
+    expect(
+      steps()
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual([
+      'https://platform.openai.com/settings/organization/billing/overview',
+      'https://platform.openai.com/api-keys',
+    ]);
+
+    // A Claude key here is refused, saying which it is.
+    await navigator.clipboard.writeText(KEY);
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That’s an Anthropic key. Choose Claude above, or paste an OpenAI key.',
+    );
+
+    await navigator.clipboard.writeText('sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd');
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    expect(await screen.findByText('OpenAI key ••••abcd')).toBeVisible();
+    expect(document.body.textContent).not.toContain('sk-proj');
+  });
+
   it('stays open in its tab, and tapping the tab again closes it', async () => {
     const user = await openSetup();
     await user.click(screen.getByRole('button', { name: 'Accounts' }));

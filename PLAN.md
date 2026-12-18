@@ -327,6 +327,10 @@ Spec: see `docs/requirements.md`.
       Dec 2026; decision 0021).
 - [x] Reports run Cash flow, Recurring, Spending, Trends, and open on Cash flow (user feedback,
       Dec 2026; decision 0016).
+- [x] AI with an OpenAI key instead of Claude: Set up AI asks Claude or OpenAI, with OpenAI's
+      own steps (ChatGPT Pro and Business credits, or $5 of credit; a key with a $3 limit); one
+      key at a time; GPT-6 Luna, nothing stored at OpenAI; the CSP allows exactly
+      `https://api.openai.com` too (user's sign-off, Dec 2026; decision 0034).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

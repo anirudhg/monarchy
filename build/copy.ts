@@ -82,12 +82,14 @@ export const PROPER_NOUNS = new Set([
   'Anthropic',
   'CSV',
   'Chase',
+  'ChatGPT',
   'Claude',
   'Console',
   'Haiku',
   'Fargo',
   'Home',
   'Monarchy',
+  'OpenAI',
   'Safari',
   'Screen',
   'Wells',
@@ -101,7 +103,16 @@ export const HELPER_TEXT: ReadonlyMap<
   string,
   'error' | 'warning' | 'empty' | 'privacy' | 'how-to' | 'result'
 > = new Map([
-  ['Only merchant names and categories are sent to Claude, using your own key.', 'privacy'],
+  ['Only merchant names and categories are sent to AI, using your own key.', 'privacy'],
+  [
+    'OpenAI’s GPT-6 Luna model categorizes new merchants. It sees only merchant names and categories.',
+    'privacy',
+  ],
+  [
+    'ChatGPT Pro and Business include API credits: claim them in Billing. Or buy $5, and turn off auto-reload.',
+    'how-to',
+  ],
+  ['Call it Monarchy, and set a $3 monthly spend limit on it.', 'how-to'],
   [
     'Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and categories.',
     'privacy',
