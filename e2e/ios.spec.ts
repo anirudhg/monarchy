@@ -135,6 +135,22 @@ test.describe('iPhone traps', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  test('a picker’s search sits high, above where the keyboard opens', async ({ page }) => {
+    await importAll(page);
+    await tab(page, 'Transactions');
+    await page.getByRole('button', { name: /^Blue Bottle Coffee/ }).click();
+    // Low on the screen, iOS slides the whole screen up to show the field, sheet and all.
+    const searchTop = (name: string) =>
+      page.getByRole('searchbox', { name }).evaluate((box) => {
+        return box.getBoundingClientRect().top / window.innerHeight;
+      });
+    await page.getByRole('button', { name: /^Tags:/ }).click();
+    expect(await searchTop('Search tags')).toBeLessThan(0.25);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: /^Category:/ }).click();
+    expect(await searchTop('Search categories')).toBeLessThan(0.25);
+  });
+
   test('cash flow lists a box’s transactions under the chart and opens one in place', async ({
     page,
   }) => {

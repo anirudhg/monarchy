@@ -865,6 +865,12 @@ select {
   margin: 0;
 }
 
+/* A picker opens tall, keeping its search above where the keyboard opens: lower down, iOS
+   slides the whole screen up to show the field, sheet and all. */
+.sheet:has(> .picker-head) {
+  height: 90%;
+}
+
 .picker-head {
   position: sticky;
   top: -1rem; /* the sheet's top padding, so it sticks flush to the sheet's edge */
