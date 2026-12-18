@@ -7,6 +7,7 @@ import { listImports } from '../storage/transactions';
 import { BankLogo } from './BankLogo';
 import { formatDate, formatShortMonth, todayIso } from './format';
 import { toError, useAsync } from './useAsync';
+import { Loading } from './Loading';
 
 interface Props {
   db: MonarchyDb;
@@ -48,7 +49,7 @@ export function AccountsScreen({
 
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') return <Loading shape="accounts" />;
 
   if (data.value.length === 0) {
     return (

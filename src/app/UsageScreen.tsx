@@ -5,6 +5,7 @@ import { getSettingsSummary } from '../storage/settings';
 import { listUsage } from '../storage/usage';
 import { formatMonth } from './format';
 import { useAsync } from './useAsync';
+import { Skeleton } from './Loading';
 
 /** Usage counts in 2 groups: what happens with rules, and how categories get picked. */
 const GROUPS = [
@@ -38,9 +39,10 @@ export function UsageScreen({
   );
 
   return (
-    <section aria-labelledby="usage-title">
+    <section aria-labelledby="usage-title" aria-busy={data.status === 'loading' || undefined}>
       <h1 id="usage-title">Usage</h1>
       {data.status === 'error' && <p role="alert">Couldn’t load usage. Try reopening the app.</p>}
+      {data.status === 'loading' && <Skeleton shape="rows" />}
       {data.status === 'ready' && (
         <>
           {data.value.aiLog.length > 0 && (

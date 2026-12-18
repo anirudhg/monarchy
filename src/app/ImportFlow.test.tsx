@@ -6,6 +6,7 @@ import amexCsv from '../import/fixtures/amex.csv?raw';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
 import wellsFargoCsv from '../import/fixtures/wells-fargo.csv?raw';
 import { App } from './App';
+import { loadedPage } from '../test/loaded';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
@@ -128,7 +129,7 @@ describe('import flow', () => {
     expect(await screen.findByText('activity.csv')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeVisible();
+    expect(await loadedPage('Reports')).toBeVisible();
     expect(screen.queryByText('activity.csv')).not.toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     expect(screen.getByText('activity.csv')).toBeVisible();

@@ -269,6 +269,10 @@ Spec: see `docs/requirements.md`.
       Leave out some; Settings › Tags renames and deletes them.
 - [x] Each report has its own filter, saved with Save to open that way next time (user, Dec
       2026; decision 0031). Replaces the filter shared by all reports.
+- [x] Loading shapes on every page, after 0.2 seconds, under the page's real heading; the tab
+      bar shows while storage opens (user, Dec 2026; decision 0032).
+- [x] The tag picker opens tall, so tapping its search no longer slides the screen up (user
+      feedback, Dec 2026; docs/ios-traps.md).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

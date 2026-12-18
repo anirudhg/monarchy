@@ -51,6 +51,7 @@ import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
 import { toError, useAsync } from './useAsync';
+import { Loading } from './Loading';
 
 /** What the report shows. Kept by the app while it's open. */
 export interface ReportView {
@@ -196,7 +197,7 @@ export function ReportsScreen({
 
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') return <Loading title="Reports" shape="report" />;
   const { transactions, accounts, tree, rules, answers, names, paychecks, tags } = data.value;
   if (transactions.length === 0) {
     return (

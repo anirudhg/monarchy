@@ -11,6 +11,7 @@ import {
 } from '../storage/settings';
 import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
+import { Skeleton } from './Loading';
 
 /**
  * Settings, as grouped rows like iOS Settings (docs/design-guide.md): Categories and Rules;
@@ -110,7 +111,7 @@ export function SettingsScreen({
     data.status === 'ready' ? data.value.settings.cleanupRules : { updated: [], check: [] };
 
   return (
-    <section aria-labelledby="settings-title">
+    <section aria-labelledby="settings-title" aria-busy={data.status === 'loading' || undefined}>
       <h1 id="settings-title">Settings</h1>
       {data.status === 'error' && (
         <p role="alert">Couldn’t load settings. Try reopening the app.</p>
@@ -129,6 +130,7 @@ export function SettingsScreen({
           Paychecks
         </button>
       </div>
+      {data.status === 'loading' && <Skeleton shape="rows" />}
       {data.status === 'ready' && (
         <>
           {(cleanup.updated.length > 0 || cleanup.check.length > 0) && (

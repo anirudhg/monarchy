@@ -7,6 +7,7 @@ import amexCsv from '../import/fixtures/amex.csv?raw';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
 import { answerRequest, streamedAnswers } from '../test/fakeClaude';
 import { App } from './App';
+import { loadedPage } from '../test/loaded';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
@@ -116,7 +117,7 @@ describe('AI after an import', () => {
     expect(claude.bodies[0]).not.toMatch(/112\.8|11280|2026-12-01|activity\.csv/);
 
     await user.click((await banner()).getByRole('button', { name: 'See' }));
-    expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
+    expect(await loadedPage('Transactions')).toBeVisible();
     expect(await screen.findByRole('button', { name: /^Whole Foods.*Groceries/ })).toBeVisible();
     // Rows don't say which picks came from AI.
     expect(screen.queryByText(/· AI/)).toBeNull();
@@ -151,7 +152,7 @@ describe('AI after an import', () => {
     expect(card()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
+    expect(await loadedPage('Transactions')).toBeVisible();
     expect(card()).toBeNull();
   });
 

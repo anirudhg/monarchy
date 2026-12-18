@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { loadedPage } from '../test/loaded';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
@@ -50,7 +51,7 @@ describe('Set up AI', () => {
     expect(screen.queryByRole('switch')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await loadedPage('Settings')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Set up AI' })).toBeNull();
   });
 
@@ -119,7 +120,8 @@ describe('Settings', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    const page = within(await screen.findByRole('region', { name: 'Settings' }));
+    await loadedPage('Settings');
+    const page = within(screen.getByRole('region', { name: 'Settings' }));
     // Categories and Rules each open their own list.
     expect(page.getByRole('button', { name: 'Categories' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Rules' })).toBeVisible();
@@ -146,6 +148,6 @@ describe('Settings', () => {
     expect(page.queryByText(/never sent anywhere/)).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await loadedPage('Settings')).toBeVisible();
   });
 });

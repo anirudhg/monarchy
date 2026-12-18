@@ -28,6 +28,7 @@ import { formatMonth, todayIso } from './format';
 import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
 import { toError, useAsync } from './useAsync';
+import { Loading } from './Loading';
 
 const MONTHS_PER_PAGE = 3;
 /** When sorted by amount there are no months: this many rows at a time. */
@@ -119,7 +120,7 @@ export function TransactionsScreen({
 
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') return <Loading title="Transactions" shape="transactions" />;
   const { transactions, accountName, subcategoryName, tree, rules, askable, aiOn, tags, tagName } =
     data.value;
 

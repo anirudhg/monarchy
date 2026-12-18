@@ -5,6 +5,7 @@ import { listCategoryTree } from '../storage/households';
 import type { MonarchyDb } from '../storage/schema';
 import { CategorySheet, type CategoryTask } from './CategorySheet';
 import { useAsync } from './useAsync';
+import { Loading } from './Loading';
 
 const KIND_NOTE: Record<CategoryKind, string | null> = {
   income: 'Counts as income',
@@ -28,7 +29,7 @@ export function CategoriesScreen({ db, household }: { db: MonarchyDb; household:
       </section>
     );
   }
-  if (tree.status !== 'ready') return null;
+  if (tree.status !== 'ready') return <Loading title="Categories" shape="rows" />;
 
   const active = tree.value.filter((t) => !t.category.archived);
   const archived = archivedItems(tree.value);

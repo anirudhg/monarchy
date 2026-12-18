@@ -7,6 +7,7 @@ import amexCsv from '../import/fixtures/amex.csv?raw';
 import chaseCardCsv from '../import/fixtures/chase-card.csv?raw';
 import chaseCheckingCsv from '../import/fixtures/chase-checking.csv?raw';
 import { App } from './App';
+import { loadedPage } from '../test/loaded';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
@@ -109,7 +110,7 @@ describe('category breakdown', () => {
     await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
     // The Transactions tab keeps its own filter.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    await screen.findByRole('heading', { name: 'Transactions' });
+    await loadedPage('Transactions');
     expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await screen.findByRole('heading', { name: 'December 2026' });
@@ -291,7 +292,7 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(await screen.findByRole('button', { name: /^Chase card/ }));
-    const page = await screen.findByRole('heading', { name: 'Transactions' });
+    const page = await loadedPage('Transactions');
     expect(
       swipe(page, [
         [100, 300],

@@ -9,6 +9,7 @@ import { RuleSheet, type RuleTask } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { tagNames } from './TagPicker';
 import { useAsync } from './useAsync';
+import { Skeleton } from './Loading';
 
 const BLANK: RuleTask = {
   kind: 'new',
@@ -47,9 +48,10 @@ export function RulesScreen({ db, household }: { db: MonarchyDb; household: Hous
   );
 
   return (
-    <section aria-labelledby="rules-title">
+    <section aria-labelledby="rules-title" aria-busy={data.status === 'loading' || undefined}>
       <h1 id="rules-title">Rules</h1>
       {data.status === 'error' && <p role="alert">Couldn’t load rules. Try reopening the app.</p>}
+      {data.status === 'loading' && <Skeleton shape="rows" />}
       {data.status === 'ready' && (
         <>
           {data.value.rules.length === 0 ? (

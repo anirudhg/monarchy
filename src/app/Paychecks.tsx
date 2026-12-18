@@ -16,6 +16,7 @@ import { formatDate } from './format';
 import { PayRows, versionLines } from './PaycheckSetup';
 import { Sheet } from './Sheet';
 import { toError, useAsync } from './useAsync';
+import { Loading } from './Loading';
 
 /** Settings → Paychecks: one per employer. */
 export function PaychecksScreen({
@@ -35,7 +36,7 @@ export function PaychecksScreen({
     keepPrevious: true,
   });
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') return <Loading title="Paychecks" shape="rows" />;
   return (
     <section aria-labelledby="paychecks-title">
       <h1 id="paychecks-title">Paychecks</h1>
@@ -109,7 +110,7 @@ export function PaycheckScreen({
     { keepPrevious: true },
   );
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') return <Loading shape="rows" />;
   const { templates, transactions } = data.value;
   const template = templates.find((p) => p.id === templateId);
   if (!template) return <p role="alert">That paycheck no longer exists.</p>;

@@ -31,6 +31,7 @@ import { listTransactions } from '../storage/transactions';
 import { formatDate, todayIso } from './format';
 import { AmountField } from './AmountField';
 import { toError, useAsync } from './useAsync';
+import { Skeleton } from './Loading';
 
 /**
  * Setting up a paycheck, and checking in on it, one question per page (decision 0029), as
@@ -173,16 +174,18 @@ function StepPage({
   title,
   step,
   steps,
+  busy = false,
   children,
 }: {
   title: string;
   step: number;
   steps: number;
+  busy?: boolean;
   children: (titleId: string) => ReactNode;
 }) {
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId}>
+    <section aria-labelledby={titleId} aria-busy={busy || undefined}>
       <p className="small">
         Step {step + 1} of {steps}
       </p>
@@ -523,7 +526,13 @@ export function PaycheckSetupStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') {
+    return (
+      <StepPage title={setupTitle(flow, step)} step={step} steps={SETUP_STEPS.length} busy>
+        {() => <Skeleton shape="field" />}
+      </StepPage>
+    );
+  }
   const { templates, transactions, paychecksId } = data.value;
   const template = flow.templateId
     ? (templates.find((p) => p.id === flow.templateId) ?? null)
@@ -839,7 +848,13 @@ export function CheckInStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return null;
+  if (data.status !== 'ready') {
+    return (
+      <StepPage title={checkInTitle(step)} step={step} steps={CHECK_IN_STEPS.length} busy>
+        {() => <Skeleton shape="field" />}
+      </StepPage>
+    );
+  }
   const template = data.value.templates.find((p) => p.id === flow.templateId);
   if (!template) return gone;
   const { currency } = household;

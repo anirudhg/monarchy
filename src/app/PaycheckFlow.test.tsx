@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import chaseCheckingCsv from '../import/fixtures/chase-checking.csv?raw';
 import { App } from './App';
+import { loadedPage } from '../test/loaded';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
@@ -42,7 +43,7 @@ const values = (name: string) =>
     .map((row) => [row.firstElementChild?.textContent, row.lastElementChild?.textContent]);
 
 /** The step showing: its heading. */
-const step = (name: string) => screen.findByRole('heading', { name, level: 1 });
+const step = (name: string) => loadedPage(name);
 
 const next = (user: UserEvent) => user.click(screen.getByRole('button', { name: 'Continue' }));
 

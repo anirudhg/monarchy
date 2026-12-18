@@ -6,6 +6,7 @@ import { createTag, deleteTag, listTags, renameTag, TagChangeError } from '../st
 import { listTransactions } from '../storage/transactions';
 import { Sheet } from './Sheet';
 import { useAsync } from './useAsync';
+import { Skeleton } from './Loading';
 
 /** Settings › Tags: One-off first, then yours by name (decision 0031). */
 export function TagsScreen({
@@ -26,9 +27,10 @@ export function TagsScreen({
   });
 
   return (
-    <section aria-labelledby="tags-title">
+    <section aria-labelledby="tags-title" aria-busy={data.status === 'loading' || undefined}>
       <h1 id="tags-title">Tags</h1>
       {data.status === 'error' && <p role="alert">Couldn’t load tags. Try reopening the app.</p>}
+      {data.status === 'loading' && <Skeleton shape="rows" />}
       {data.status === 'ready' && (
         <>
           <ul className="plain-list rule-list" aria-label="Tags">

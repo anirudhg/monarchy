@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useInstallPrompt } from '../pwa/installPrompt';
 import { UpdateBanner } from '../pwa/UpdateBanner';
 import { PageBoundary } from './PageBoundary';
@@ -46,6 +46,7 @@ import {
   type SavedReports,
 } from '../domain/savedReports';
 import { NO_FILTER } from '../domain/transactionFilter';
+import { Loading } from './Loading';
 
 const TABS = [
   ['accounts', 'Accounts'],
@@ -114,6 +115,14 @@ const NO_PAGES: Record<Tab, readonly Layer[]> = {
   transactions: [],
   reports: [],
   settings: [],
+};
+
+/** Each tab's page while storage opens, with the tab bar already in place. */
+const START_LOADING: Record<Tab, ReactNode> = {
+  accounts: <Loading shape="accounts" />,
+  transactions: <Loading title="Transactions" shape="transactions" />,
+  reports: <Loading title="Reports" shape="report" />,
+  settings: <Loading title="Settings" shape="rows" />,
 };
 
 export function App() {
@@ -318,6 +327,7 @@ export function App() {
             </p>
           </section>
         )}
+        {storage.status === 'loading' && START_LOADING[tab]}
         {storage.status === 'ready' &&
           TABS.flatMap(([owner]) =>
             stacks[owner].map(({ page }, index) => (
@@ -645,26 +655,29 @@ export function App() {
                 onSetUpPaycheck={setUpPaycheck}
               />
             )}
-            {tab === 'reports' && savedReports && (
-              <ReportsScreen
-                db={storage.db}
-                household={storage.household}
-                dataVersion={dataVersion}
-                view={reportView}
-                onViewChange={setReportView}
-                saved={savedReports}
-                onSave={saveReportView}
-                onEdited={reload}
-                onSetUpPaycheck={setUpPaycheck}
-                onPaycheckNotNow={
-                  paycheckLater
-                    ? null
-                    : () => {
-                        setPaycheckLater(true);
-                      }
-                }
-              />
-            )}
+            {tab === 'reports' &&
+              (savedReports ? (
+                <ReportsScreen
+                  db={storage.db}
+                  household={storage.household}
+                  dataVersion={dataVersion}
+                  view={reportView}
+                  onViewChange={setReportView}
+                  saved={savedReports}
+                  onSave={saveReportView}
+                  onEdited={reload}
+                  onSetUpPaycheck={setUpPaycheck}
+                  onPaycheckNotNow={
+                    paycheckLater
+                      ? null
+                      : () => {
+                          setPaycheckLater(true);
+                        }
+                  }
+                />
+              ) : (
+                <Loading title="Reports" shape="report" />
+              ))}
             {tab === 'settings' && (
               <SettingsScreen
                 db={storage.db}
@@ -695,7 +708,7 @@ export function App() {
           </div>
         )}
       </main>
-      {storage.status === 'ready' && (
+      {storage.status !== 'error' && (
         <div className="bottom-bar">
           <AiBanner
             job={ai.job}
