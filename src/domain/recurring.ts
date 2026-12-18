@@ -530,6 +530,11 @@ export function dueBetween(
   return due.sort((a, b) => a.date.localeCompare(b.date) || b.item.perYear - a.item.perYear);
 }
 
+/** What the charges due cost, after what's paid back: as Per month counts them. */
+export function dueTotal(due: readonly { item: Recurring }[]): Minor {
+  return minor(due.reduce((sum, { item }) => sum + Math.max(0, item.amount - item.back), 0));
+}
+
 /** Sub-categories under Bills & Utilities (by its key, so a rename keeps it): bills that vary. */
 export function billSubcategories(
   tree: readonly {

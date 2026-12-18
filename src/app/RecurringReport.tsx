@@ -6,6 +6,7 @@ import { abs, formatMoney, minor, type Minor } from '../domain/money';
 import {
   billSubcategories,
   dueBetween,
+  dueTotal,
   explainRecurring,
   type Every,
   type Recurring,
@@ -420,12 +421,7 @@ export function RecurringReport({
 
       {next.length > 0 && (
         <section className="card agenda" aria-label="Next 30 days">
-          {heading(
-            'next',
-            'Next 30 days',
-            next.length,
-            whole(minor(next.reduce((sum, d) => sum + d.item.amount, 0))),
-          )}
+          {heading('next', 'Next 30 days', next.length, whole(dueTotal(next)))}
           {open.includes('next') && (
             <ul className="plain-list agenda-list">
               {next.map(({ date, item }) => {

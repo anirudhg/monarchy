@@ -323,6 +323,8 @@ Spec: see `docs/requirements.md`.
       saved, or as it starts), and puts back its filter, period, how often and what's picked in
       Trends; Recurring's figures sit apart from the report switch (user feedback, Dec 2026;
       decision 0031).
+- [x] Recurring: Next 30 days totals what you pay after credits, like Per month (user feedback,
+      Dec 2026; decision 0021).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

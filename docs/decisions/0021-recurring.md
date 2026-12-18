@@ -151,3 +151,12 @@ unmarked another).
   names unlike the merchant, two credits the same day, part from the same merchant, another card,
   each credit once, the two that decide, a one-off match left for others, yearly, an average paid
   in full, and part by the newer one.
+
+## Revision (v8, 2026-12-18): every total after credits
+
+- **Next 30 days totals what you pay after credits**, as Per month and Per year do: a reimbursed
+  charge adds $0 and a part reimbursed one adds what's left (the user's rule: all totals account
+  for reimbursement). Its rows still show the charge, marked reimbursed. Until v0.72 it added the
+  full charges.
+- Per month and Next 30 days still differ by design: Per month is a twelfth of a year's charges,
+  so a yearly one adds a twelfth each month, while Next 30 days adds only what's due in it.

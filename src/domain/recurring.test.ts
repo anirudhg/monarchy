@@ -4,6 +4,7 @@ import { abs, minor } from './money';
 import {
   billSubcategories,
   dueBetween,
+  dueTotal,
   explainRecurring,
   findRecurring,
   type Charge,
@@ -692,6 +693,27 @@ describe('dueBetween', () => {
     expect(
       dueBetween(items, '2026-12-15', '2027-01-14').map((d) => [d.date, d.item.merchant]),
     ).toEqual([['2027-01-05', 'Gym']]);
+  });
+});
+
+describe('dueTotal', () => {
+  it('adds what each charge due costs after what’s paid back, like Per month', () => {
+    const credit = (date: IsoDate, dollars: number) =>
+      charge('Card Credit', date, -dollars, { accountId: 'card' });
+    const hulu = monthly('Hulu', '2026-01', 11, 12.99, 20);
+    const netflix = monthly('Netflix', '2026-01', 11, 15.49, 22);
+    const gym = monthly('City Gym', '2026-01', 11, 89, 25);
+    const { items } = find([
+      ...hulu,
+      ...hulu.map((c) => credit(c.date, 12.99)),
+      ...netflix,
+      ...netflix.map((c) => charge('Netflix', c.date, -10, { accountId: 'card' })),
+      ...gym,
+    ]);
+    const due = dueBetween(items, '2026-12-15', '2027-01-14');
+    expect(due.map((d) => d.item.merchant).sort()).toEqual(['City Gym', 'Hulu', 'Netflix']);
+    // Hulu’s paid back in full, Netflix $10 of $15.49.
+    expect(dueTotal(due)).toBe(minor(8900 + 549));
   });
 });
 
