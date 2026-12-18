@@ -288,21 +288,19 @@ function foundIn(
 /**
  * Card credits that pay a charge back: money in on the same account, from two days before it
  * to ten after, for the same amount (within 1%, which pays it in full), or for less from the same
- * merchant. Each
- * credit pays back one charge. `back` goes by the latest charge whose credit could have come
- * by `asOf`, and the yearly cost is net of it.
+ * merchant. Each credit pays back one charge. It's paid back only when credits paid its latest
+ * two charges, or its second and third newest (the latest's may not have come yet): money in
+ * that happens to match one charge doesn't count, and is left for others. `back` is what the
+ * newer of those two got, and the yearly cost is net of it.
  */
-function withCredits(
-  found: readonly Recurring[],
-  transactions: readonly Charge[],
-  asOf: IsoDate,
-): Recurring[] {
+function withCredits(found: readonly Recurring[], transactions: readonly Charge[]): Recurring[] {
   const credits = transactions
     .filter((t) => t.amount > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
   const byId = new Map(transactions.map((t) => [t.id, t]));
   const used = new Set<Id>();
   return found.map((item) => {
+    const taken = new Set<Id>();
     const creditIds: Id[] = [];
     const paid = new Map<Id, number>();
     for (const id of item.transactionIds) {
@@ -313,6 +311,7 @@ function withCredits(
       const match = credits.find(
         (k) =>
           !used.has(k.id) &&
+          !taken.has(k.id) &&
           k.accountId === c.accountId &&
           k.date >= from &&
           k.date <= to &&
@@ -320,22 +319,20 @@ function withCredits(
             (merchantKey(k.merchant) === merchantKey(c.merchant) && cents(k) < cents(c))),
       );
       if (!match) continue;
-      used.add(match.id);
+      taken.add(match.id);
       creditIds.push(match.id);
       // Within 1% pays it in full.
       paid.set(c.id, same(cents(match), cents(c)) ? cents(c) : Math.min(cents(match), cents(c)));
     }
-    if (creditIds.length === 0) return item;
-    let back = 0;
-    for (const id of [...item.transactionIds].reverse()) {
-      const c = byId.get(id);
-      const got = paid.get(id);
-      if (got !== undefined) {
-        back = got;
-        break;
-      }
-      if (c && iso(time(c.date) + CREDIT_AFTER * DAY) <= asOf) break;
-    }
+    const [first, second, third] = [...item.transactionIds].reverse().map((id) => paid.get(id));
+    const back =
+      first !== undefined && second !== undefined
+        ? first
+        : second !== undefined && third !== undefined
+          ? second
+          : undefined;
+    if (back === undefined) return item;
+    for (const id of taken) used.add(id);
     const times = SCHEDULES.find((s) => s.every === item.every)?.perYear ?? 0;
     const perYear = Math.max(0, item.amount - back) * times;
     return {
@@ -368,7 +365,7 @@ export function findRecurring(
   { today, answers }: Options,
 ): { items: Recurring[]; ask: Recurring[] } {
   const asOf = asOfIn(transactions, today);
-  const found = withCredits(foundIn(transactions, answers, asOf), transactions, asOf).sort(
+  const found = withCredits(foundIn(transactions, answers, asOf), transactions).sort(
     (a, b) => b.perYear - a.perYear,
   );
   return {

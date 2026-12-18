@@ -118,3 +118,14 @@ Then (user, 2026-12-16): "reimbursed" or "part reimbursed" moved from the end of
 label next to the name, so it's seen at once, in the sections and in Next 30 days. The line is
 just how often · account · yearly cost. Totals were already net of what's paid back; the Next 30
 days total is what will be charged.
+
+## Revision (v6, 2026-12-18): paid back only when it repeats
+
+Credits still match by amount on the same card, since a card's credit rarely has the merchant's
+name (Amex's "Platinum Digital Entertainment Credit" pays back Hulu). But a charge is paid back
+only when credits paid its latest two charges, or its second and third newest (the latest's may
+not have come yet). Money in that happens to match one charge, such as another purchase
+refunded at a similar price, doesn't count, and is left for other charges. What's paid back is
+what the newer of those two got. This replaces "goes by the latest charge whose credit could have
+come" (user's rule, after one such refund marked a charge reimbursed and one missed credit
+unmarked another).

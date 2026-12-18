@@ -388,6 +388,25 @@ describe('card credits', () => {
     const items = find([...twice, ...back]).items;
     expect(items.reduce((sum, i) => sum + i.creditIds.length, 0)).toBe(11);
   });
+
+  it('is paid back only when credits paid its latest two charges, or its second and third newest', () => {
+    const news = monthly('Daily News', '2026-01', 12, 8.15, 1);
+    const paid = (months: number[]) =>
+      months.map((m) => credit('Digital Credit', news[m]?.date ?? '', 8.15));
+    // December's credit never came, but October's and November's did.
+    expect(find([...news, ...paid([9, 10])]).items[0]).toMatchObject({ back: minor(815) });
+    // The latest two.
+    expect(find([...news, ...paid([10, 11])]).items[0]).toMatchObject({ back: minor(815) });
+    // Not the latest and the third newest without the second.
+    expect(find([...news, ...paid([9, 11])]).items[0]).toMatchObject({ back: minor(0) });
+  });
+
+  it('ignores money in that happens to match one charge, and leaves it for others', () => {
+    const app = monthly('Apple', '2026-01', 12, 21.78, 6);
+    const other = credit('Refund', '2026-12-08', 21.78);
+    const [item] = find([...app, other]).items;
+    expect(item).toMatchObject({ back: minor(0), perYear: minor(2178 * 12), creditIds: [] });
+  });
 });
 
 describe('explainRecurring at a merchant with several amounts', () => {
