@@ -155,7 +155,9 @@ describe('tags', () => {
     await user.click(await screen.findByRole('button', { name: '+ Rule' }));
     const sheet = () => dialog('New rule');
     await user.type(within(sheet()).getByRole('textbox', { name: 'Text' }), 'uber');
-    expect(within(sheet()).getByRole('combobox', { name: 'Categorize as' })).toHaveValue('');
+    expect(
+      within(sheet()).getByRole('button', { name: 'Categorize as: Don’t categorize' }),
+    ).toBeVisible();
 
     // Neither a category nor a tag: nothing to do.
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));

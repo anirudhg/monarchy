@@ -17,11 +17,6 @@ beforeEach(() => {
 const sheet = () => screen.getByRole('dialog');
 
 /** Pick an option by its visible text. (selectOptions matches innerHTML, which escapes "&".) */
-async function choose(user: UserEvent, label: string, option: string) {
-  const select = within(sheet()).getByLabelText(label);
-  await user.selectOptions(select, within(select).getByRole('option', { name: option }));
-}
-
 async function fileFirst(user: UserEvent, row: RegExp, category: string) {
   const [first] = await screen.findAllByRole('button', { name: row });
   if (!first) throw new Error(`no row ${String(row)}`);
@@ -103,7 +98,36 @@ describe('rules', () => {
 
     // Edit it to another category: what it filed moves along, once confirmed.
     await user.click(rule);
-    await choose(user, 'Categorize as', 'Groceries');
+    // Like Tags: the label sits inside the box, and it opens the category picker.
+    await user.click(within(sheet()).getByRole('button', { name: /^Categorize as: / }));
+    const picker = await screen.findByRole('dialog', { name: 'Category' });
+    await user.type(within(picker).getByRole('searchbox', { name: 'Search categories' }), 'groc');
+    await user.click(
+      within(within(picker).getByRole('list', { name: 'Results' })).getByRole('button', {
+        name: /^Groceries/,
+      }),
+    );
+    expect(
+      await within(sheet()).findByRole('button', { name: 'Categorize as: Groceries' }),
+    ).toBeVisible();
+    // “Don’t categorize” stays a choice.
+    await user.click(within(sheet()).getByRole('button', { name: 'Categorize as: Groceries' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Category' })).getByRole('button', {
+        name: 'Don’t categorize',
+      }),
+    );
+    expect(
+      await within(sheet()).findByRole('button', { name: 'Categorize as: Don’t categorize' }),
+    ).toBeVisible();
+    await user.click(
+      within(sheet()).getByRole('button', { name: 'Categorize as: Don’t categorize' }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Category' })).getByRole('button', {
+        name: 'Groceries',
+      }),
+    );
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(
       await within(sheet()).findByText('2 transactions categorized by this rule'),

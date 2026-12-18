@@ -33,7 +33,7 @@ import { listTags } from '../storage/tags';
 import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { AmountField } from './AmountField';
-import { CategorySelect } from './CategorySelect';
+import { CategoryPicker } from './CategoryPicker';
 import { describeCriteria, FIELD_LABEL, MATCH_LABEL } from './ruleText';
 import { Sheet } from './Sheet';
 import { TagPicker, tagNames } from './TagPicker';
@@ -76,6 +76,7 @@ interface Props {
 type Step =
   | { kind: 'form' }
   | { kind: 'tags' }
+  | { kind: 'category' }
   | { kind: 'new-summary'; rule: Rule; summary: NewRuleSummary; tagging: TagChange[] }
   | { kind: 'edit-summary'; rule: Rule; summary: RuleEditSummary; tagging: TagChange[] }
   | { kind: 'confirm-delete' };
@@ -143,6 +144,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
     }
     return 'a deleted category';
   };
+  const categoryText = subcategoryId === null ? 'Don’t categorize' : subName(subcategoryId);
   /** Where it files and what it tags: "Shopping · tags Kids". */
   const target = (rule: Pick<Rule, 'subcategoryId' | 'tagIds'>) =>
     [
@@ -305,6 +307,23 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           Keep it
         </button>
       </Sheet>
+    );
+  }
+
+  if (step.kind === 'category') {
+    return (
+      <CategoryPicker
+        tree={tree}
+        current={subcategoryId}
+        noneLabel="Don’t categorize"
+        onPick={(picked) => {
+          setSubcategoryId(picked);
+          setStep({ kind: 'form' });
+        }}
+        onBack={() => {
+          setStep({ kind: 'form' });
+        }}
+      />
     );
   }
 
@@ -580,14 +599,20 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
             </label>
           </div>
         </details>
-        <CategorySelect
-          label="Categorize as"
-          tree={tree}
-          value={subcategoryId}
-          onChange={setSubcategoryId}
-          allowNone
-          noneLabel="Don’t categorize"
-        />
+        <button
+          type="button"
+          className="field-button"
+          aria-label={`Categorize as: ${categoryText}`}
+          onClick={() => {
+            setStep({ kind: 'category' });
+          }}
+        >
+          <span className="muted small">Categorize as</span>
+          <span className="field-button-value">
+            {categoryText}
+            <span aria-hidden="true"> ›</span>
+          </span>
+        </button>
         <button
           type="button"
           className="field-button"

@@ -19,15 +19,18 @@ export function CategoryPicker({
   onPick,
   onNew,
   onBack,
+  noneLabel = 'Uncategorized',
 }: {
   tree: readonly CategoryTree[];
   /** Marked in the list; undefined marks none (several transactions, filed apart). */
   current: Id | null | undefined;
   onPick: (subcategoryId: Id | null, source: PickSource) => void;
-  /** "+ New sub-category" from the search: make it, then file under it. */
-  onNew: (offer: NewSubcategoryOffer) => void;
+  /** "+ New sub-category" from the search: make it, then file under it. Not offered without it. */
+  onNew?: (offer: NewSubcategoryOffer) => void;
   /** `searched`: something was typed, then nothing picked. */
   onBack: (searched: boolean) => void;
+  /** The choice for no category: a rule's is "Don’t categorize". */
+  noneLabel?: string;
 }) {
   const [query, setQuery] = useState('');
   // Whether anything was typed, even if cleared again: a pick from the list then means search missed.
@@ -92,7 +95,7 @@ export function CategoryPicker({
         ) : (
           <p className="muted">No matches. Pick from the list below.</p>
         ))}
-      {offer && (
+      {offer && onNew && (
         <button
           type="button"
           className="secondary picker-new"
@@ -138,7 +141,7 @@ export function CategoryPicker({
               else fromList(null);
             }}
           >
-            Uncategorized
+            {noneLabel}
           </button>
         </li>
       </ul>
