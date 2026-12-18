@@ -201,7 +201,7 @@ describe('AI after an import', () => {
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('button', { name: 'Set up AI' }));
     await pasteNewKey(user, 'Settings');
-    await user.click(await screen.findByRole('switch', SWITCH));
+    expect(await screen.findByRole('switch', SWITCH)).toBeChecked();
     await user.click(await screen.findByRole('button', { name: 'Not now' }));
 
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
@@ -214,20 +214,20 @@ describe('AI after an import', () => {
     });
   });
 
-  it('turning the switch on offers to categorize what’s uncategorized now', async () => {
-    fakeClaude();
+  it('adding a key turns the switch on, and offers to categorize what’s uncategorized now (decision 0008)', async () => {
+    const claude = fakeClaude();
     const user = await importAmex();
     await user.click(await screen.findByRole('button', { name: 'Not now' }));
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('button', { name: 'Set up AI' }));
     await pasteNewKey(user, 'Settings');
 
-    const toggle = await screen.findByRole('switch', SWITCH);
-    expect(toggle).not.toBeChecked();
-    await user.click(toggle);
+    expect(await screen.findByRole('switch', SWITCH)).toBeChecked();
     expect(
       await screen.findByText('Also categorize the 5 uncategorized transactions now?'),
     ).toBeVisible();
+    // Nothing is sent until you say so here or import again.
+    expect(claude.fetchFn).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Categorize now' }));
     expect(await (await banner()).findByText('AI categorized 4 transactions.')).toBeVisible();
     expect(screen.queryByText(/Also categorize/)).toBeNull();

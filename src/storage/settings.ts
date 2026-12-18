@@ -84,7 +84,10 @@ export async function dismissCleanupRules(db: MonarchyDb, householdId: Id): Prom
   await update(db, householdId, (s) => ({ ...s, cleanupRules: { updated: [], check: [] } }));
 }
 
-/** Keeps one key at a time: a new one replaces the last, whoever's it was (decision 0034). */
+/**
+ * Keeps one key at a time: a new one replaces the last, whoever's it was (decision 0034).
+ * Adding a key is the choice to use AI, so it turns AI on (decision 0008, amended).
+ */
 export async function saveApiKey(
   db: MonarchyDb,
   householdId: Id,
@@ -93,7 +96,12 @@ export async function saveApiKey(
 ): Promise<void> {
   const checked = checkApiKey(input, provider);
   if (!checked.ok) throw new SettingsError(checked.message);
-  await update(db, householdId, (s) => ({ ...s, apiKey: checked.key, aiProvider: provider }));
+  await update(db, householdId, (s) => ({
+    ...s,
+    apiKey: checked.key,
+    aiProvider: provider,
+    aiEnabled: true,
+  }));
 }
 
 /** Deletes the key, and turns AI off with it. */

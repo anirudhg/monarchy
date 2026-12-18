@@ -51,7 +51,8 @@ export function SettingsScreen({
   onTags: () => void;
   /** Opens Paychecks as its own page. */
   onPaychecks: () => void;
-  onSetUpAi: () => void;
+  /** Opens "Set up AI"; `then` runs once a key is saved there. */
+  onSetUpAi: (then: () => void) => void;
   onStartAi: () => void;
   /** Opens Usage as its own page. */
   onUsage: () => void;
@@ -198,7 +199,16 @@ export function SettingsScreen({
             </h2>
             <div className="group">
               {data.value.settings.keyHint === null ? (
-                <button type="button" className="nav-row" onClick={onSetUpAi}>
+                <button
+                  type="button"
+                  className="nav-row"
+                  onClick={() => {
+                    // A new key turns AI on: offer what's uncategorized now, as the switch does.
+                    onSetUpAi(() => {
+                      void countAskable(db, household.id).then(setAskNow);
+                    });
+                  }}
+                >
                   Set up AI
                 </button>
               ) : (

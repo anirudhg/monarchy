@@ -333,6 +333,8 @@ Spec: see `docs/requirements.md`.
       `https://api.openai.com` too (user's sign-off, Dec 2026; decision 0034).
 - [x] Remove in Settings asks "Remove your Claude key?" first, and Set up AI asks before a new key
       replaces a saved one (user feedback, Dec 2026; decision 0034).
+- [x] Adding a key turns on "Categorize new imports with AI", and Settings offers what's
+      uncategorized now (user's sign-off, Dec 2026; decision 0008 amended).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

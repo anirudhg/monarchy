@@ -6,6 +6,7 @@
 Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent as examples.
 Amended by [0034](0034-openai-as-a-second-ai-provider.md): an OpenAI key may be used instead,
 so `https://api.openai.com` is allowed too, with every safeguard here.
+Amended in v0.76.0 (user's sign-off, Dec 2026): adding a key turns AI on; see safeguard 1.
 
 ## ⚠️ What this changes
 
@@ -24,7 +25,11 @@ account names or numbers, descriptions beyond the merchant, notes, or any other 
 
 ### Required safeguards (all must ship with the feature)
 
-1. **Off by default.** It needs an explicit Settings toggle and a key.
+1. **Off by default.** Nothing is sent without a key. Adding one (pasting it on Set up AI) is the
+   choice to use AI, so it turns on "Categorize new imports with AI"; the switch turns it off, and
+   removing the key turns it off with it. Before v0.76.0 the switch had to be turned on as well;
+   the user asked for this change and signed it off (Dec 2026). Adding a key sends nothing by
+   itself: AI runs at the next import, or when you tap Categorize now.
 2. **CSP allows exactly `https://api.anthropic.com`** in `connect-src`: no wildcards, no other
    hosts. The CSP tripwire tests change to allow that one origin and still fail on anything else.
 3. **One choke point.** A single module builds the request from a typed allowlist
@@ -73,4 +78,4 @@ Tracked in PLAN.md under "Backlog".
 ## Consequences
 
 - With the AI off, categorization uses rules and the bank's categories only, and nothing leaves the device.
-- Turning the AI on is a conscious choice, explained on the Settings screen.
+- Turning the AI on is a conscious choice: adding a key on Set up AI, which says what AI sees.

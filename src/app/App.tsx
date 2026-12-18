@@ -696,8 +696,8 @@ export function App() {
                 onPaychecks={() => {
                   open({ kind: 'paychecks' });
                 }}
-                onSetUpAi={() => {
-                  openAiSetup();
+                onSetUpAi={(then) => {
+                  openAiSetup(then);
                 }}
                 onStartAi={ai.start}
                 onUsage={() => {

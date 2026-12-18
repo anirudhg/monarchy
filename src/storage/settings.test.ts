@@ -48,7 +48,8 @@ describe('settings', () => {
     await saveApiKey(db, 'h1', `  ${KEY} `);
     const summary = await getSettingsSummary(db, 'h1');
     expect(summary).toEqual({
-      aiEnabled: false,
+      // Adding a key turns AI on (decision 0008, amended).
+      aiEnabled: true,
       keyHint: '••••WXYZ',
       provider: 'anthropic',
       aiLog: [],

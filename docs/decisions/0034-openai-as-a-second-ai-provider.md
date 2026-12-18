@@ -40,7 +40,7 @@ OpenAI's docs (checked 2026-12-18):
   be the sub-category codes or "unsure", no tools, `store: false` (no response kept for later)
   and `prompt_cache_retention: in_memory` (no day-long prompt cache). A reply counts only once
   `response.completed` arrives; a cut-off one is discarded.
-- **Every safeguard in 0008 applies to OpenAI too:** off by default; the CSP allows exactly
+- **Every safeguard in 0008 applies to OpenAI too:** off until a key is added; the CSP allows exactly
   this one more origin, only in `connect-src`, and its tripwire tests name both; the key is
   only ever sent in OpenAI's `Authorization` header, never logged, shown (only its last 4),
   exported or put in an error; `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`;

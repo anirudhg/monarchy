@@ -19,7 +19,7 @@ and without shame. Simulation (retirement, college, job changes) comes later.
 - P1. No financial data goes over the internet or into any server database. Everything lives on the device.
 - P2. **The one exception:** optional AI categorization may send _only what the README's
   [What AI sees](../README.md#what-ai-sees) lists_ (merchant names, the bank's category, and past
-  filings as examples) to the Anthropic API. Off by default. See decisions
+  filings as examples) to the Anthropic API. Off until you add a key. See decisions
   [0008](decisions/0008-ai-categorization-privacy-exception.md) and
   [0012](decisions/0012-ai-past-filings-as-examples.md).
 - P3. Backups are out of scope for now. Losing data with a lost phone is accepted.
