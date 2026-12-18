@@ -194,8 +194,9 @@ export function App() {
     setDataVersion((v) => v + 1);
   }, []);
   const ai = useAiJob(ready, reload);
-  // What each report opens with (decision 0031): read once the data is open.
-  const [savedReports, setSavedReports] = useState<SavedReports>({});
+  // What each report opens with (decision 0031): read once the data is open. Reports waits for
+  // it, so a report never resets under you when it arrives.
+  const [savedReports, setSavedReports] = useState<SavedReports | null>(null);
   const readyDb = ready?.db;
   const householdId = ready?.household.id;
   useEffect(() => {
@@ -209,6 +210,7 @@ export function App() {
       })
       .catch((e: unknown) => {
         console.error(e);
+        if (live) setSavedReports({});
       });
     return () => {
       live = false;
@@ -218,7 +220,7 @@ export function App() {
     if (!readyDb || householdId === undefined) return;
     await saveReport(readyDb, householdId, report, one);
     setSavedReports((before) => ({
-      ...before,
+      ...(before ?? {}),
       [report]: { ...one, filter: reportFilter(one.filter) },
     }));
   };
@@ -643,7 +645,7 @@ export function App() {
                 onSetUpPaycheck={setUpPaycheck}
               />
             )}
-            {tab === 'reports' && (
+            {tab === 'reports' && savedReports && (
               <ReportsScreen
                 db={storage.db}
                 household={storage.household}
