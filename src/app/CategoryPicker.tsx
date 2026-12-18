@@ -21,7 +21,8 @@ export function CategoryPicker({
   onBack,
 }: {
   tree: readonly CategoryTree[];
-  current: Id | null;
+  /** Marked in the list; undefined marks none (several transactions, filed apart). */
+  current: Id | null | undefined;
   onPick: (subcategoryId: Id | null, source: PickSource) => void;
   /** "+ New sub-category" from the search: make it, then file under it. */
   onNew: (offer: NewSubcategoryOffer) => void;

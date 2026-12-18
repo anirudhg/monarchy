@@ -29,6 +29,7 @@ import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
 import { toError, useAsync } from './useAsync';
 import { Loading } from './Loading';
+import { SelectBar, SelectButtons, selecting, useSelection } from './Selection';
 
 const MONTHS_PER_PAGE = 3;
 /** When sorted by amount there are no months: this many rows at a time. */
@@ -85,6 +86,7 @@ export function TransactionsScreen({
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
   const [filtering, setFiltering] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
+  const selection = useSelection();
   const data = useAsync(
     async () => {
       const [transactions, accounts, tree, rules, askable, settings, tags] = await Promise.all([
@@ -150,6 +152,7 @@ export function TransactionsScreen({
   }
   const months = [...byMonth.keys()];
   const filtered = isFiltered(filter);
+  const select = selecting(selection, shown);
   const change = (next: TransactionView) => {
     setMonthsShown(MONTHS_PER_PAGE);
     setRowsShown(ROWS_PER_PAGE);
@@ -167,6 +170,7 @@ export function TransactionsScreen({
       onOpen={() => {
         setEditing(t);
       }}
+      select={select.row(t)}
     />
   );
 
@@ -200,29 +204,35 @@ export function TransactionsScreen({
         }}
       />
       <div className="list-controls">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setFiltering(true);
-          }}
-        >
-          {filtered ? 'Filter (on)' : 'Filter'}
-        </button>
-        <select
-          aria-label="Sort"
-          value={view.sort}
-          onChange={(event) => {
-            const sort = SORTS.find(([value]) => value === event.target.value)?.[0];
-            if (sort) change({ ...view, sort });
-          }}
-        >
-          {SORTS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        {/* While selecting, Select all and Done take Filter and Sort's place. */}
+        {!select.on && (
+          <>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setFiltering(true);
+              }}
+            >
+              {filtered ? 'Filter (on)' : 'Filter'}
+            </button>
+            <select
+              aria-label="Sort"
+              value={view.sort}
+              onChange={(event) => {
+                const sort = SORTS.find(([value]) => value === event.target.value)?.[0];
+                if (sort) change({ ...view, sort });
+              }}
+            >
+              {SORTS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <SelectButtons selection={select} />
       </div>
       {(filtered || searching) && (
         <div role="status" aria-label="Filter" className="filter-line">
@@ -288,6 +298,15 @@ export function TransactionsScreen({
             </button>
           )}
         </>
+      )}
+      {select.on && (
+        <SelectBar
+          db={db}
+          household={household}
+          tree={tree}
+          selection={select}
+          onEdited={onEdited}
+        />
       )}
       {filtering && (
         <FilterSheet

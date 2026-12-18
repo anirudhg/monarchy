@@ -4,6 +4,7 @@ import type { Household, Id, Rule, Transaction } from '../domain/model';
 import { monthOf } from '../import/dates';
 import type { MonarchyDb } from '../storage/schema';
 import { formatMonth } from './format';
+import { SelectBar, SelectButtons, selecting, useSelection } from './Selection';
 import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
 
@@ -44,6 +45,8 @@ export function TransactionList({
 }) {
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
+  // Only bank transactions: not a paycheck's gross, deductions or shares, worked out from it.
+  const select = selecting(useSelection(), transactions, (t) => openAs(t) === t);
   const byMonth = new Map<string, Transaction[]>();
   for (const t of transactions.slice(0, shown)) {
     const month = monthOf(t.date);
@@ -51,6 +54,9 @@ export function TransactionList({
   }
   return (
     <>
+      <div className="list-controls">
+        <SelectButtons selection={select} />
+      </div>
       {[...byMonth].map(([month, rows]) => (
         <div key={month}>
           {/* Under the report's own heading. */}
@@ -74,6 +80,7 @@ export function TransactionList({
                       setEditing(opens);
                     })
                   }
+                  select={select.row(t)}
                 />
               );
             })}
@@ -90,6 +97,15 @@ export function TransactionList({
         >
           Show more
         </button>
+      )}
+      {select.on && (
+        <SelectBar
+          db={db}
+          household={household}
+          tree={tree}
+          selection={select}
+          onEdited={onEdited}
+        />
       )}
       {editing && (
         <TransactionSheet

@@ -7,13 +7,15 @@ import { Sheet } from './Sheet';
 
 /**
  * Choosing tags: tick any number, or type a new one to make and tick it (decision 0031).
- * Each tick goes to the caller at once; Done goes back.
+ * Each tick goes to the caller at once; Done goes back. For several transactions, a tag only
+ * some have shows a dash, and ticking it gives it to all.
  */
 export function TagPicker({
   db,
   household,
   tags,
   picked,
+  mixed = [],
   onChange,
   onDone,
 }: {
@@ -21,6 +23,8 @@ export function TagPicker({
   household: Household;
   tags: readonly Tag[];
   picked: readonly Id[];
+  /** For several transactions: tags only some of them have, shown with a dash. */
+  mixed?: readonly Id[];
   /** The ticked tags, in the order ticked, and every tag (with any just made). */
   onChange: (picked: Id[], tags: Tag[]) => void;
   onDone: () => void;
@@ -91,6 +95,10 @@ export function TagPicker({
               <input
                 type="checkbox"
                 checked={picked.includes(t.id)}
+                ref={(box) => {
+                  // A dash: there's no attribute for it, only the property.
+                  if (box) box.indeterminate = !picked.includes(t.id) && mixed.includes(t.id);
+                }}
                 onChange={(event) => {
                   onChange(
                     event.target.checked ? [...picked, t.id] : picked.filter((id) => id !== t.id),

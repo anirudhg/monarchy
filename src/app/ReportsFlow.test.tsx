@@ -101,7 +101,8 @@ describe('category breakdown', () => {
     await user.click(groceries);
     await user.click(screen.getByRole('button', { name: /^Food & Dining/ }));
     expect(screen.queryByRole('region', { name: 'Groceries transactions' })).toBeNull();
-    const food = within(listed('Food & Dining')).getAllByRole('button');
+    // Rows read merchant, amount, then date · account · category.
+    const food = within(listed('Food & Dining')).getAllByRole('button', { name: / · / });
     expect(food).toHaveLength(3);
     await user.click(food[0] ?? document.body);
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -410,7 +411,10 @@ describe('trends', () => {
     expect(labels()).toEqual(['Groceries', 'Per month']);
     expect(months().slice(10)).toEqual(['November 2026, $0', 'December 2026, $168']);
     expect(
-      within(screen.getByRole('region', { name: 'Groceries transactions' })).getAllByRole('button'),
+      within(screen.getByRole('region', { name: 'Groceries transactions' })).getAllByRole(
+        'button',
+        { name: / · / },
+      ),
     ).toHaveLength(2);
     await user.click(groceries);
     expect(screen.getByRole('button', { name: /^All spending/ })).toHaveAttribute(

@@ -135,6 +135,34 @@ test.describe('iPhone traps', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  test('selecting: a bar covers the tab bar, and everything is fingertip-sized', async ({
+    page,
+  }) => {
+    await importAll(page);
+    await tab(page, 'Transactions');
+    await page.getByRole('button', { name: 'Select' }).click();
+    await page.getByRole('checkbox', { name: /^Blue Bottle Coffee/ }).click();
+    const bar = page.getByRole('region', { name: 'Selected transactions' });
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+    // On the bottom, over the tab bar.
+    expect(
+      await bar.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const tabs = document.querySelector('.tabs')?.getBoundingClientRect();
+        return {
+          bottom: window.innerHeight - box.bottom,
+          covers: tabs ? box.top <= tabs.top : false,
+          onTop: document.elementFromPoint(box.left + 10, box.bottom - 5)?.closest('.select-bar')
+            ? true
+            : false,
+        };
+      }),
+    ).toEqual({ bottom: 0, covers: true, onTop: true });
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(bar).toHaveCount(0);
+  });
+
   test('a picker’s search sits high, above where the keyboard opens', async ({ page }) => {
     await importAll(page);
     await tab(page, 'Transactions');
