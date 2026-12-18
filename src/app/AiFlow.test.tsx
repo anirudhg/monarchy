@@ -80,8 +80,8 @@ const importChase = (user: User) =>
 async function pasteNewKey(user: User, from: string) {
   expect(await screen.findByRole('heading', { name: 'Set up AI' })).toBeVisible();
   expect(screen.getByRole('button', { name: `Back to ${from}` })).toBeVisible();
-  await navigator.clipboard.writeText(KEY);
-  await user.click(screen.getByRole('button', { name: 'Paste key' }));
+  await user.click(screen.getByLabelText('Key'));
+  await user.paste(KEY);
 }
 
 async function turnOnWithNewKey(user: User) {

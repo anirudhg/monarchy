@@ -45,7 +45,7 @@ OpenAI's docs (checked 2026-12-18):
   only ever sent in OpenAI's `Authorization` header, never logged, shown (only its last 4),
   exported or put in an error; `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`;
   errors never repeat the reply. OpenAI needs no extra header for a browser request.
-- **Recommended key setup:** a key called Monarchy with a $3 monthly hard limit, and
+- **Recommended key setup:** a key called Monarchy with a monthly hard limit ($1 since v0.76.0), and
   auto-reload off when buying credit.
 
 ## Known residual risks
@@ -74,6 +74,9 @@ can't be got back here; only a new one can be made.
 - **Set up AI** checks the key first, then, if a key is already saved (Set up AI open in another
   tab), asks "Replace your Claude key ••••1234 with this OpenAI key?" with Replace key and Keep
   it. Keep it leaves the saved key as it was.
+- **v0.76.0:** the key is pasted into the Key field and saves at once; the page no longer reads
+  the clipboard (docs/ios-traps.md). The recommended limit is $1 a month for either provider, not
+  $3: the user's call, as categorizing merchants costs far less.
 - GPT-6 Luna stays: the user asked for an OpenAI model like Haiku, and it is one: the same
   price per token as Claude Haiku 5.5 ($0.10 in, $0.50 out per million) and OpenAI's model for
   high-volume tasks, where GPT-6.1 Terra costs ten times as much.

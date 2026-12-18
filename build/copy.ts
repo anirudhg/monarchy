@@ -112,7 +112,7 @@ export const HELPER_TEXT: ReadonlyMap<
     'ChatGPT Pro and Business include API credits: claim them in Billing. Or buy $5, and turn off auto-reload.',
     'how-to',
   ],
-  ['Call it Monarchy, and set a $3 monthly spend limit on it.', 'how-to'],
+  ['Call it Monarchy, and set a $1 monthly spend limit on it.', 'how-to'],
   [
     'Anthropic’s Haiku model categorizes new merchants. It sees only merchant names and categories.',
     'privacy',

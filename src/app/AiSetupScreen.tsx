@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ClipboardEvent, type SyntheticEvent } from 'react';
 import type { Household } from '../domain/model';
 import { checkApiKey, type AiProvider } from '../domain/settings';
 import type { MonarchyDb } from '../storage/schema';
@@ -8,7 +8,7 @@ import { isAppleMobile, type DeviceInfo } from './device';
 import { Sheet } from './Sheet';
 import { SiteLink } from './SiteLink';
 
-export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
+export type KeyClipboard = Pick<Clipboard, 'writeText'>;
 
 const PROVIDERS: readonly (readonly [AiProvider, string])[] = [
   ['anthropic', 'Claude'],
@@ -98,25 +98,16 @@ export function AiSetupScreen({
     }
   }
 
-  function pasteKey() {
-    void save(async () => {
-      let text: string;
-      try {
-        text = await clipboard.readText();
-      } catch {
-        throw new SettingsError('Couldn’t read the clipboard. Use “Or type it” instead.');
-      }
-      const checked = checkApiKey(text, provider);
-      if (!checked.ok) {
-        const where = provider === 'openai' ? 'OpenAI' : 'the Console';
-        throw new SettingsError(
-          text.trim() ? checked.message : `Nothing copied yet. Copy the key in ${where} first.`,
-        );
-      }
-      // Don't leave the key on the clipboard. Best effort: not every browser allows it.
-      await clipboard.writeText('').catch(() => undefined);
-      return checked.key;
-    });
+  /**
+   * A paste into the Key field saves at once. iPhone's own Paste menu never asks "Allow Paste?",
+   * where reading the clipboard from a button did, and then failed the first time.
+   */
+  function pastedKey(event: ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+    const text = event.clipboardData.getData('text');
+    // Don't leave the key on the clipboard. Best effort: not every browser allows it.
+    if (checkApiKey(text, provider).ok) void clipboard.writeText('').catch(() => undefined);
+    void save(() => Promise.resolve(text));
   }
 
   function submitTyped(event: SyntheticEvent) {
@@ -174,7 +165,7 @@ export function AiSetupScreen({
             <li>
               <strong>Create a key and copy it</strong>
               <span className="muted small">
-                Call it Monarchy, and set a $3 monthly spend limit on it.
+                Call it Monarchy, and set a $1 monthly spend limit on it.
               </span>
               <SiteLink
                 host="platform.openai.com"
@@ -200,7 +191,7 @@ export function AiSetupScreen({
             </li>
             <li>
               <strong>
-                Set a $3 monthly limit <span className="tag">Optional</span>
+                Set a $1 monthly limit <span className="tag">Optional</span>
               </strong>
               <span className="muted small">
                 Make a workspace called Monarchy and give it a limit.
@@ -236,30 +227,25 @@ export function AiSetupScreen({
         <li>
           <strong>Paste it here</strong>
           <span className="muted small">Your key stays on this phone.</span>
-          <button type="button" disabled={busy} onClick={pasteKey}>
-            Paste key
-          </button>
-          <details>
-            <summary>Or type it</summary>
-            <form onSubmit={submitTyped}>
-              <label className="field">
-                <span className="muted small">Key</span>
-                <input
-                  type="password"
-                  value={typed}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  onChange={(e) => {
-                    setTyped(e.target.value);
-                  }}
-                />
-              </label>
-              <button type="submit" className="secondary" disabled={busy}>
-                Save key
-              </button>
-            </form>
-          </details>
+          <form onSubmit={submitTyped}>
+            <label className="field">
+              <span className="muted small">Key</span>
+              <input
+                type="password"
+                value={typed}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                onPaste={pastedKey}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                }}
+              />
+            </label>
+            <button type="submit" className="secondary" disabled={busy}>
+              Save key
+            </button>
+          </form>
         </li>
       </ol>
       {error && (

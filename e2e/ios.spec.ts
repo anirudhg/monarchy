@@ -446,4 +446,51 @@ test.describe('iPhone traps', () => {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
   });
+
+  test('Set up AI takes a key pasted into its field, and never reads the clipboard itself', async ({
+    page,
+  }) => {
+    // Reading the clipboard makes iPhone ask "Allow Paste?", and then fail the first time.
+    await page.addInitScript(() => {
+      const calls: string[] = [];
+      Object.defineProperty(window, '__clipboardReads', { value: calls });
+      if ('clipboard' in navigator) {
+        for (const name of ['read', 'readText'] as const) {
+          Object.defineProperty(navigator.clipboard, name, {
+            value: () => {
+              calls.push(name);
+              return Promise.reject(new DOMException('', 'NotAllowedError'));
+            },
+          });
+        }
+      }
+    });
+    await page.goto('./');
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Set up AI' }).click();
+    await expect(page.getByRole('button', { name: 'Paste key' })).toHaveCount(0);
+    const field = page.getByRole('textbox', { name: 'Key', exact: true });
+    await expect(field).toBeVisible();
+    expect(await measure(page), 'Set up AI').toEqual({ small: [], sideways: 0 });
+
+    // As iPhone's Paste menu does: a paste event on the focused field.
+    await field.focus();
+    await field.evaluate((input) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ');
+      input.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await expect(page.getByText('Claude key ••••WXYZ')).toBeVisible();
+    await expect(
+      page.getByRole('switch', { name: 'Categorize new imports with AI' }),
+    ).toBeChecked();
+    // A type assertion: the init script above added this array to the page's window.
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __clipboardReads: string[] }).__clipboardReads,
+      ),
+    ).toEqual([]);
+  });
 });

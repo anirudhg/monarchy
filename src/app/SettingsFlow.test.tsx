@@ -36,11 +36,21 @@ async function openSetup() {
 
 const steps = () => within(screen.getByRole('list', { name: 'Get a key' }));
 
+/**
+ * Pastes into the Key field, as iPhone's Paste menu does. The page never reads the clipboard
+ * itself: on an iPhone that asks "Allow Paste?" and then fails the first time.
+ */
+async function pasteKey(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(screen.getByLabelText('Key'));
+  await user.paste(text);
+}
+
 describe('Set up AI', () => {
   it('is its own page, opened from Settings, with every step on it', async () => {
     const user = await openSetup();
     expect(steps().getAllByRole('listitem')).toHaveLength(4);
     expect(steps().getByText('Optional')).toBeVisible();
+    expect(steps().getByText(/Set a \$1 monthly limit/)).toBeVisible();
     const hrefs = steps()
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'));
@@ -72,13 +82,16 @@ describe('Set up AI', () => {
     expect(billing).not.toHaveAttribute('target');
   });
 
-  it('pastes the key in one tap, clears the clipboard, and goes back to Settings', async () => {
+  it('saves a key pasted into the field at once, clears the clipboard, and goes back to Settings', async () => {
     const user = await openSetup();
-    await navigator.clipboard.writeText(`${KEY}\n`);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    const read = vi.spyOn(navigator.clipboard, 'readText');
+    expect(screen.queryByRole('button', { name: 'Paste key' })).toBeNull();
+    await navigator.clipboard.writeText(KEY);
+    await pasteKey(user, `${KEY}\n`);
 
     expect(await screen.findByText('Claude key ••••WXYZ')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
     // (The test clipboard reports an emptied clipboard as an error.)
     expect(await navigator.clipboard.readText().catch(() => '')).toBe('');
     expect(document.body.textContent).not.toContain('sk-ant-api');
@@ -90,8 +103,7 @@ describe('Set up AI', () => {
 
   it('asks before removing the key, and Keep it keeps it', async () => {
     const user = await openSetup();
-    await navigator.clipboard.writeText(KEY);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    await pasteKey(user, KEY);
     await screen.findByText('Claude key ••••WXYZ');
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
@@ -125,8 +137,7 @@ describe('Set up AI', () => {
     await user.click(
       within(screen.getByRole('group', { name: 'AI' })).getByRole('button', { name: 'OpenAI' }),
     );
-    await navigator.clipboard.writeText(OPENAI_KEY);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    await pasteKey(user, OPENAI_KEY);
     const sheet = within(
       await screen.findByRole('dialog', {
         name: 'Replace your Claude key ••••WXYZ with this OpenAI key?',
@@ -139,7 +150,6 @@ describe('Set up AI', () => {
     expect(await readAiKey(db, household.id)).toEqual({ apiKey: KEY, provider: 'anthropic' });
 
     // Typed works the same way, and a bad key is refused before asking.
-    await user.click(screen.getByText('Or type it'));
     await user.type(screen.getByLabelText('Key'), 'hello there');
     await user.click(screen.getByRole('button', { name: 'Save key' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/doesn’t look like an OpenAI/);
@@ -154,16 +164,18 @@ describe('Set up AI', () => {
     db.close();
   });
 
-  it('says so when nothing is copied yet', async () => {
+  it('refuses a paste that isn’t a key, without showing or keeping it', async () => {
     const user = await openSetup();
-    await navigator.clipboard.writeText('  ');
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing copied yet');
+    await pasteKey(user, 'my bank password');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/doesn’t look like an Anthropic/);
+    expect(alert).not.toHaveTextContent('my bank password');
+    expect(screen.getByLabelText('Key')).toHaveValue('');
+    expect(screen.getByRole('heading', { name: 'Set up AI' })).toBeVisible();
   });
 
   it('takes a typed key too, and refuses something else without repeating it', async () => {
     const user = await openSetup();
-    await user.click(screen.getByText('Or type it'));
     await user.type(screen.getByLabelText('Key'), 'hello there');
     await user.click(screen.getByRole('button', { name: 'Save key' }));
     const alert = await screen.findByRole('alert');
@@ -185,6 +197,7 @@ describe('Set up AI', () => {
     expect(screen.getByText(/OpenAI’s GPT-6 Luna model categorizes new merchants/)).toBeVisible();
     expect(steps().getAllByRole('listitem')).toHaveLength(3);
     expect(steps().getByText(/ChatGPT Pro and Business include API credits/)).toBeVisible();
+    expect(steps().getByText(/set a \$1 monthly spend limit on it/)).toBeVisible();
     expect(
       steps()
         .getAllByRole('link')
@@ -195,14 +208,12 @@ describe('Set up AI', () => {
     ]);
 
     // A Claude key here is refused, saying which it is.
-    await navigator.clipboard.writeText(KEY);
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    await pasteKey(user, KEY);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That’s an Anthropic key. Choose Claude above, or paste an OpenAI key.',
     );
 
-    await navigator.clipboard.writeText('sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd');
-    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    await pasteKey(user, 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd');
     expect(await screen.findByText('OpenAI key ••••abcd')).toBeVisible();
     expect(document.body.textContent).not.toContain('sk-proj');
   });

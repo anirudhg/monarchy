@@ -335,6 +335,9 @@ Spec: see `docs/requirements.md`.
       replaces a saved one (user feedback, Dec 2026; decision 0034).
 - [x] Adding a key turns on "Categorize new imports with AI", and Settings offers what's
       uncategorized now (user's sign-off, Dec 2026; decision 0008 amended).
+- [x] Set up AI: paste the key into the Key field, which saves it at once, in place of Paste key,
+      which made iPhone ask "Allow Paste?" and then failed the first time (user feedback, Dec 2026;
+      docs/ios-traps.md). The steps suggest a $1 monthly limit, down from $3 (user's call).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)
