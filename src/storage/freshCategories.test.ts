@@ -122,7 +122,8 @@ describe('migration v7: start categories fresh', () => {
   it('leaves every transaction uncategorized and otherwise unchanged', async () => {
     const name = `fresh-${String(++counter)}`;
     await seedV6(name);
-    const db = await openMonarchyDb(name);
+    // Up to v14: v15 then gives some the bank’s category (upgrade.test.ts).
+    const db = await openMonarchyDb(name, MIGRATIONS.slice(0, 14));
     opened.push(db);
 
     const all = await db.getAll('transactions');

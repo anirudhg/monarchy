@@ -140,6 +140,7 @@ export const HELPER_TEXT: ReadonlyMap<
   ['You categorized {…} of them by hand.', 'warning'],
   ['Keep Monarchy open until it’s done. Other tabs are fine.', 'warning'],
   ['{…} left uncategorized: AI wasn’t sure.', 'result'],
+  ['{…} more from your bank’s categories.', 'result'],
   ['Its category is archived too; restore that to see it.', 'warning'],
   ['No matches. Pick from the list below.', 'empty'],
   ['No transactions here yet.', 'empty'],

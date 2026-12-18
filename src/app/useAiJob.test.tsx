@@ -60,7 +60,7 @@ describe('useAiJob', () => {
           };
         }),
     );
-    categorizeWithAi.mockResolvedValueOnce({ categorized: 3, unsure: 0 });
+    categorizeWithAi.mockResolvedValueOnce({ categorized: 3, fromBank: 0, unsure: 0 });
     const { result } = renderHook(() => useAiJob(storage, () => undefined, page));
     act(() => {
       result.current.start();
@@ -78,7 +78,7 @@ describe('useAiJob', () => {
     await waitFor(() => {
       expect(result.current.job).toEqual({
         status: 'done',
-        result: { categorized: 3, unsure: 0 },
+        result: { categorized: 3, fromBank: 0, unsure: 0 },
       });
     });
     expect(categorizeWithAi).toHaveBeenCalledTimes(2);

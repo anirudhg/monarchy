@@ -11,6 +11,8 @@ import {
 } from '../ai/categorize';
 import { forAi } from '../ai/redact';
 import { monthKey } from '../domain/aiLog';
+import { bankFallback } from '../domain/bankCategories';
+import type { CategoryTree } from '../domain/categories';
 import type { Id, Transaction } from '../domain/model';
 import { abortQuietly } from './abort';
 import { defaultDeps, listCategoryTree, type Clock } from './households';
@@ -37,6 +39,8 @@ export interface AiProgress {
 export interface AiResult {
   /** Transactions AI put in a sub-category. */
   categorized: number;
+  /** Transactions AI won't categorize that got the bank's category instead (decision 0011). */
+  fromBank: number;
   /** Transactions left uncategorized because AI was unsure. */
   unsure: number;
 }
@@ -177,28 +181,56 @@ async function saveAnswers(db: MonarchyDb, answers: AiAnswer[]): Promise<void> {
   }
 }
 
-/** Puts each uncategorized transaction where AI answered for its merchant. */
+/**
+ * Puts each uncategorized transaction where AI answered for its merchant. Where AI was unsure, or
+ * can't be asked, the bank's category fills in when it's a clear match (decision 0011).
+ */
 async function applyAnswers(db: MonarchyDb, householdId: Id): Promise<AiResult> {
-  const tx = db.transaction(['transactions', 'aiAnswers', 'subcategories'], 'readwrite');
+  const tx = db.transaction(
+    ['transactions', 'aiAnswers', 'categories', 'subcategories'],
+    'readwrite',
+  );
   try {
-    const [transactions, answers, subcategories] = await Promise.all([
+    const [transactions, answers, categories, subcategories] = await Promise.all([
       tx
         .objectStore('transactions')
         .index('householdId_date')
         .getAll(IDBKeyRange.bound([householdId, ''], [householdId, '￿'])),
       tx.objectStore('aiAnswers').getAll(IDBKeyRange.bound([householdId, ''], [householdId, '￿'])),
+      tx.objectStore('categories').index('householdId').getAll(householdId),
       tx.objectStore('subcategories').index('householdId').getAll(householdId),
     ]);
+    const tree: CategoryTree[] = categories.map((category) => ({
+      category,
+      subcategories: subcategories.filter((s) => s.categoryId === category.id),
+    }));
     const usable = new Set(subcategories.filter((s) => !s.archived).map((s) => s.id));
     const byMerchant = new Map(answers.map((a) => [a.merchantKey, a.subcategoryId]));
-    const result: AiResult = { categorized: 0, unsure: 0 };
+    const result: AiResult = { categorized: 0, fromBank: 0, unsure: 0 };
     const writes: Promise<unknown>[] = [];
     for (const t of transactions) {
       if (t.subcategoryId !== null) continue;
-      const answer = byMerchant.get(merchantKey(t.merchant));
-      if (answer === undefined) continue;
-      if (answer === null || !usable.has(answer)) {
-        result.unsure++;
+      const answered = byMerchant.get(merchantKey(t.merchant));
+      // An answer that's since been archived counts as unsure.
+      const answer =
+        answered === undefined || answered === null || usable.has(answered) ? answered : null;
+      if (answer === undefined && forAi(t.merchant) !== null) continue;
+      if (answer === undefined || answer === null) {
+        const fromBank = bankFallback(
+          t,
+          { on: true, askable: forAi(t.merchant) !== null, answer },
+          tree,
+        );
+        if (fromBank === null) {
+          if (answer === null) result.unsure++;
+          continue;
+        }
+        result.fromBank++;
+        writes.push(
+          tx
+            .objectStore('transactions')
+            .put({ ...t, subcategoryId: fromBank, categorySource: 'bank' }),
+        );
         continue;
       }
       result.categorized++;

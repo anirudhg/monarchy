@@ -431,6 +431,42 @@ describe('commitImport', () => {
     });
   });
 
+  it('with AI on, the bank’s category fills what AI won’t: it was unsure, or the name can’t be sent', async () => {
+    const { db, household, account, deps } = await setup();
+    await db.put('settings', { householdId: household.id, aiEnabled: true, apiKey: 'sk-ant-x' });
+    await db.put('aiAnswers', {
+      householdId: household.id,
+      merchantKey: 'corner market',
+      subcategoryId: null,
+      answeredAt: '2026-11-01T00:00:00Z',
+    });
+    const groceries = (await listCategoryTree(db, household.id))
+      .flatMap((t) => t.subcategories)
+      .find((s) => s.key === 'groceries');
+    const rows = keyRows([
+      row('2026-11-01', -2000, 'CORNER MARKET', { bankCategory: 'Groceries' }),
+      row('2026-11-02', -3000, '4417 0093', { bankCategory: 'Groceries' }),
+      row('2026-11-03', -4000, 'NEW MARKET', { bankCategory: 'Groceries' }),
+    ]);
+    await commitImport(
+      db,
+      commitFor({ householdId: household.id, accountId: account.id }, rows),
+      deps,
+    );
+    const filed = Object.fromEntries(
+      (await listTransactions(db, household.id)).map((t) => [
+        t.merchant,
+        [t.subcategoryId, t.categorySource],
+      ]),
+    );
+    expect(filed).toEqual({
+      'Corner Market': [groceries?.id, 'bank'],
+      '4417': [groceries?.id, 'bank'],
+      // Not asked yet: AI decides first.
+      'New Market': [null, null],
+    });
+  });
+
   it('never stores the same dedup key twice, even if asked to', async () => {
     const { db, household, account, deps } = await setup();
     const rows = keyRows([row('2026-11-03', -625, 'COFFEE')]);

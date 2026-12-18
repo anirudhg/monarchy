@@ -7,7 +7,9 @@ import type {
   StatementSource,
   Transaction,
 } from '../domain/model';
-import { subcategoryForBank } from '../domain/bankCategories';
+import { forAi } from '../ai/redact';
+import { merchantKey } from '../domain/merchantKey';
+import { bankFallback } from '../domain/bankCategories';
 import type { CategoryTree } from '../domain/categories';
 import { newestMatch, renameFor, tagsFor } from '../domain/rules';
 import type { CurrencyCode } from '../domain/money';
@@ -108,7 +110,7 @@ export async function commitImports(
   deps: Deps = defaultDeps,
 ): Promise<ImportResult[]> {
   const tx = db.transaction(
-    ['accounts', 'imports', 'transactions', 'settings', 'categories', 'subcategories'],
+    ['accounts', 'imports', 'transactions', 'settings', 'categories', 'subcategories', 'aiAnswers'],
     'readwrite',
   );
   try {
@@ -120,26 +122,28 @@ export async function commitImports(
         throw new Error('The account for this import isn’t in its household.');
       }
       const transactions = tx.objectStore('transactions');
-      // With AI off at the time of import, the bank's category fills what rules don't.
+      // The bank's category fills what rules don't, where AI won't decide (decision 0011).
       const aiOn = (await tx.objectStore('settings').get(commit.householdId))?.aiEnabled ?? false;
-      const tree: CategoryTree[] = [];
-      if (!aiOn) {
-        const byHousehold = IDBKeyRange.only(commit.householdId);
-        const categories = await tx
-          .objectStore('categories')
-          .index('householdId')
-          .getAll(byHousehold);
-        const subcategories = await tx
-          .objectStore('subcategories')
-          .index('householdId')
-          .getAll(byHousehold);
-        for (const category of categories) {
-          tree.push({
-            category,
-            subcategories: subcategories.filter((s) => s.categoryId === category.id),
-          });
-        }
-      }
+      const byHousehold = IDBKeyRange.only(commit.householdId);
+      const categories = await tx
+        .objectStore('categories')
+        .index('householdId')
+        .getAll(byHousehold);
+      const subcategories = await tx
+        .objectStore('subcategories')
+        .index('householdId')
+        .getAll(byHousehold);
+      const tree: CategoryTree[] = categories.map((category) => ({
+        category,
+        subcategories: subcategories.filter((s) => s.categoryId === category.id),
+      }));
+      const answers = new Map(
+        (
+          await tx
+            .objectStore('aiAnswers')
+            .getAll(IDBKeyRange.bound([commit.householdId, ''], [commit.householdId, '\uffff']))
+        ).map((a) => [a.merchantKey, a.subcategoryId]),
+      );
       const byKey = transactions.index('accountId_dedupKey');
       const now = deps.clock.now().toISOString();
       const importId = deps.ids.newId();
@@ -152,7 +156,18 @@ export async function commitImports(
           continue;
         }
         const rule = newestMatch(commit.rules, row);
-        const fromBank = rule || aiOn ? null : subcategoryForBank(row.bankCategory, tree);
+        const merchant = renameFor(commit.rules, row) ?? row.merchant;
+        const fromBank = rule
+          ? null
+          : bankFallback(
+              { bankCategory: row.bankCategory, subcategoryId: null },
+              {
+                on: aiOn,
+                askable: forAi(merchant) !== null,
+                answer: answers.get(merchantKey(merchant)),
+              },
+              tree,
+            );
         const transaction: Transaction = {
           id: deps.ids.newId(),
           householdId: commit.householdId,
@@ -162,7 +177,7 @@ export async function commitImports(
           amount: row.amount,
           currency: commit.currency,
           description: row.description,
-          merchant: renameFor(commit.rules, row) ?? row.merchant,
+          merchant,
           bankCategory: row.bankCategory,
           subcategoryId: rule?.subcategoryId ?? fromBank,
           categorySource: rule ? 'rule' : fromBank !== null ? 'bank' : null,

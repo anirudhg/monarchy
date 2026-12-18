@@ -39,9 +39,9 @@ simple.
    the other rules; new matches get the same choice as a new rule.
 6. **Deleting a rule** moves nothing. Deleting a sub-category points its rules at the one you move
    its transactions to, or deletes them.
-7. **Bank category and AI** only fill uncategorized transactions. The bank's category is used
-   only when AI is off at the time of import, through a fixed table of clear matches
-   (`src/domain/bankCategories.ts`); with AI on, AI decides instead (Dec 2026, user decision).
+7. **Bank category and AI** only fill uncategorized transactions. AI decides first; the bank's
+   category, through a fixed table of clear matches (`src/domain/bankCategories.ts`), fills where
+   AI won't: AI is off, it was unsure, or the name can't be sent to it (addendum below).
 8. **Account Transfer** is the one sub-category for moves between your own accounts (card payments
    included), so it nets to about zero. It replaced Transfer and Credit Card Payment (schema v4).
 
@@ -75,3 +75,15 @@ pattern of editing in place without leaving for a separate screen
 ([Apple, Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers)), and
 Monarch's, where edits save as you go and the rule offer comes alongside
 ([Monarch help](https://help.monarch.com/hc/en-us/articles/360048393532)).
+
+## Addendum (2026-12-18): the bank's category fills where AI won't
+
+This replaces item 7's earlier "with AI on, AI decides instead" (user decision, after a Chase
+"Travel" charge stayed uncategorized with AI on). Rules still come first, and AI still decides
+first; the bank's category then fills, through the same table of clear matches, whatever AI is
+unsure of or can't be asked about (a name with nothing left to send), and everything while AI is
+off. A transaction AI hasn't been asked about yet waits for it. These are marked as the bank's
+(`categorySource: 'bank'`), so they aren't AI's examples, and the AI banner counts them as
+"N more from your bank’s categories." Schema v15 did this once for what was already stored and
+uncategorized. In the rule sheet, Categorize as is now a box with its label inside, like Tags,
+that opens the category picker with search; "Don’t categorize" stays a choice.

@@ -61,3 +61,19 @@ export function subcategoryForBank(
   }
   return null;
 }
+
+/**
+ * The bank's sub-category for an uncategorized transaction AI won't categorize: AI is off, the
+ * name can't be sent to it, or it was unsure (`answer` null). While AI is on and hasn't been asked
+ * (`answer` undefined), it waits: AI decides first (decision 0011). null when the bank's category
+ * has no clear match, or the transaction is already categorized.
+ */
+export function bankFallback(
+  transaction: { bankCategory: string | null; subcategoryId: Id | null },
+  ai: { on: boolean; askable: boolean; answer: Id | null | undefined },
+  tree: readonly CategoryTree[],
+): Id | null {
+  if (transaction.subcategoryId !== null) return null;
+  const aiWont = !ai.on || !ai.askable || ai.answer === null;
+  return aiWont ? subcategoryForBank(transaction.bankCategory, tree) : null;
+}

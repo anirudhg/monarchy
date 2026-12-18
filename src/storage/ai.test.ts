@@ -105,7 +105,7 @@ describe('categorizeWithAi', () => {
       send: claude.send,
     });
 
-    expect(result).toEqual({ categorized: 2, unsure: 1 });
+    expect(result).toEqual({ categorized: 2, fromBank: 0, unsure: 1 });
     expect(claude.sent[0]?.merchants.map((m) => m.merchant)).toEqual(['Costco', 'Corner Shop']);
     const t1 = await db.get('transactions', 't1');
     expect(t1).toMatchObject({ subcategoryId: sub('groceries'), categorySource: 'llm' });
@@ -128,7 +128,7 @@ describe('categorizeWithAi', () => {
     });
     expect(claude.send).toHaveBeenCalledTimes(1);
     // Both Corner Shop purchases stay uncategorized.
-    expect(result).toEqual({ categorized: 1, unsure: 2 });
+    expect(result).toEqual({ categorized: 1, fromBank: 0, unsure: 2 });
     expect(await db.get('transactions', 't3')).toMatchObject({ categorySource: 'llm' });
   });
 
@@ -152,10 +152,7 @@ describe('categorizeWithAi', () => {
     const claude = fakeClaude({});
     expect(
       await categorizeWithAi(db, household.id, noProgress, { ...deps, send: claude.send }),
-    ).toEqual({
-      categorized: 0,
-      unsure: 0,
-    });
+    ).toEqual({ categorized: 0, fromBank: 0, unsure: 0 });
     expect(claude.send).not.toHaveBeenCalled();
   });
 
@@ -208,6 +205,27 @@ describe('categorizeWithAi', () => {
       'Zelle payment',
       'Online Transfer to Sav',
     ]);
+  });
+
+  it('gives what AI was unsure of the bank’s category, when it’s a clear match', async () => {
+    const { db, household, sub, add } = await setup();
+    await add('t1', 'Costco');
+    await add('t2', 'Corner Shop');
+    await db.put('transactions', {
+      ...(await db.get('transactions', 't2')),
+      bankCategory: 'Groceries',
+    } as Transaction); // get() is typed as possibly missing; add() just stored it.
+    await add('t3', 'Etsy');
+    const result = await categorizeWithAi(db, household.id, noProgress, {
+      ...deps,
+      send: fakeClaude({ Costco: 'groceries' }).send,
+    });
+    // Etsy’s bank category (Merchandise) isn’t a clear match, so it stays uncategorized.
+    expect(result).toEqual({ categorized: 1, fromBank: 1, unsure: 1 });
+    expect(await db.get('transactions', 't2')).toMatchObject({
+      subcategoryId: sub('groceries'),
+      categorySource: 'bank',
+    });
   });
 
   it('needs a key', async () => {

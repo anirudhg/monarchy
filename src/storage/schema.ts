@@ -2,6 +2,7 @@ import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { PaycheckTemplate } from '../domain/paychecks';
 import type { UsageEvent } from '../domain/usage';
 import { mergeAccountTransfer } from './accountTransfer';
+import { fillFromBank } from './bankFill';
 import { startCategoriesFresh } from './freshCategories';
 import { addNewDefaults } from './newDefaults';
 import { convertPaychecks, renameEquity } from './paycheckUpgrade';
@@ -202,6 +203,9 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
     db.createObjectStore('tags', { keyPath: ['householdId', 'id'] });
     await oneOffToTag(tx);
   },
+
+  // v15: the bank's category fills what AI won't categorize, once for what's stored (decision 0011).
+  (_db, tx) => fillFromBank(tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -45,10 +45,15 @@ export function AiBanner({
         <>
           <div role="status" className="ai-banner-text">
             <strong>
-              {job.result.categorized === 0 && job.result.unsure === 0
+              {job.result.categorized === 0 && job.result.fromBank === 0 && job.result.unsure === 0
                 ? 'Nothing new to categorize.'
                 : `AI categorized ${transactions(job.result.categorized)}.`}
             </strong>
+            {job.result.fromBank > 0 && (
+              <span className="muted small">
+                {job.result.fromBank.toLocaleString()} more from your bank’s categories.
+              </span>
+            )}
             {job.result.unsure > 0 && (
               <span className="muted small">
                 {job.result.unsure.toLocaleString()} left uncategorized: AI wasn’t sure.

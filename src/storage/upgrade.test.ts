@@ -93,8 +93,12 @@ describe('upgrading from the first version', () => {
     // What the app does on start, then reads.
     await cleanUpMerchants(db, id);
     const transactions = await listTransactions(db, id);
-    expect(transactions.map((t) => [t.merchant, t.subcategoryId])).toEqual(
-      expect.arrayContaining([['Blue Bottle Coffee', null]]),
+    // Categories started fresh (v7), then the bank's category filled in (v15).
+    const restaurants = tree
+      .flatMap((c) => c.subcategories)
+      .find((s) => s.key === 'restaurants-bars');
+    expect(transactions.map((t) => [t.merchant, t.subcategoryId, t.categorySource])).toEqual(
+      expect.arrayContaining([['Blue Bottle Coffee', restaurants?.id, 'bank']]),
     );
     expect(transactions.map((t) => t.tagIds)).toEqual([[], []]);
     expect(await listRules(db, id)).toEqual([]);
@@ -241,6 +245,82 @@ describe('upgrading from v13', () => {
     );
     for (const t of after) expect(t).not.toHaveProperty('oneOff');
     expect((await listTags(db, household.id)).map((t) => t.name)).toEqual(['One-off']);
+    db.close();
+  });
+});
+
+describe('upgrading from v14', () => {
+  const v14 = (householdId: string, id: string, merchant: string, bankCategory: string) =>
+    ({
+      id,
+      householdId,
+      accountId: 'a1',
+      importId: 'i1',
+      date: '2026-12-01',
+      amount: minor(-2500),
+      currency: 'USD',
+      description: merchant.toUpperCase(),
+      merchant,
+      bankCategory,
+      subcategoryId: null,
+      categorySource: null,
+      tagIds: [],
+      note: null,
+      dedupKey: `k-${id}`,
+      createdAt: '2026-12-01T00:00:00Z',
+    }) satisfies Transaction;
+
+  it('with AI off, gives uncategorized transactions the bank’s category once', async () => {
+    const name = 'upgrade-from-v14-ai-off';
+    const old = await openMonarchyDb(name, MIGRATIONS.slice(0, 14));
+    const household = await ensureHousehold(old);
+    const groceries = (await old.getAll('subcategories')).find((s) => s.key === 'groceries');
+    await old.put('transactions', v14(household.id, 't1', 'Corner Market', 'Groceries'));
+    await old.put('transactions', v14(household.id, 't2', 'Odds and Ends', 'Miscellaneous'));
+    await old.put('transactions', {
+      ...v14(household.id, 't3', 'Trail Coffee', 'Groceries'),
+      subcategoryId: 'sub-coffee',
+      categorySource: 'user',
+    });
+    old.close();
+
+    const db = await openMonarchyDb(name);
+    const filed = Object.fromEntries(
+      (await listTransactions(db, household.id)).map((t) => [
+        t.id,
+        [t.subcategoryId, t.categorySource],
+      ]),
+    );
+    expect(filed).toEqual({
+      t1: [groceries?.id, 'bank'],
+      t2: [null, null],
+      t3: ['sub-coffee', 'user'],
+    });
+    db.close();
+  });
+
+  it('with AI on, fills only what AI was unsure of or can’t be asked about', async () => {
+    const name = 'upgrade-from-v14-ai-on';
+    const old = await openMonarchyDb(name, MIGRATIONS.slice(0, 14));
+    const household = await ensureHousehold(old);
+    const groceries = (await old.getAll('subcategories')).find((s) => s.key === 'groceries');
+    await old.put('settings', { householdId: household.id, aiEnabled: true, apiKey: 'sk-ant-x' });
+    await old.put('aiAnswers', {
+      householdId: household.id,
+      merchantKey: 'corner market',
+      subcategoryId: null,
+      answeredAt: '2026-12-01T00:00:00Z',
+    });
+    await old.put('transactions', v14(household.id, 't1', 'Corner Market', 'Groceries'));
+    await old.put('transactions', v14(household.id, 't2', '4417', 'Groceries'));
+    await old.put('transactions', v14(household.id, 't3', 'New Market', 'Groceries'));
+    old.close();
+
+    const db = await openMonarchyDb(name);
+    const filed = Object.fromEntries(
+      (await listTransactions(db, household.id)).map((t) => [t.id, t.subcategoryId]),
+    );
+    expect(filed).toEqual({ t1: groceries?.id, t2: groceries?.id, t3: null });
     db.close();
   });
 });
