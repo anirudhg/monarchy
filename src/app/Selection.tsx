@@ -93,7 +93,7 @@ export function selecting(
   };
 }
 
-/** Select, or while selecting: Select all (Deselect all) and Done. */
+/** Select, or while selecting Select all (Deselect all). Done is in the bar, always in reach. */
 export function SelectButtons({ selection: s }: { selection: Selection }) {
   if (!s.on) {
     return (
@@ -104,18 +104,11 @@ export function SelectButtons({ selection: s }: { selection: Selection }) {
   }
   const all = s.pickable > 0 && s.picked.length === s.pickable;
   return (
-    <>
-      <button type="button" className="secondary" disabled={s.pickable === 0} onClick={s.toggleAll}>
-        {all ? 'Deselect all' : 'Select all'}
-      </button>
-      <button type="button" onClick={s.stop}>
-        Done
-      </button>
-    </>
+    <button type="button" className="secondary" disabled={s.pickable === 0} onClick={s.toggleAll}>
+      {all ? 'Deselect all' : 'Select all'}
+    </button>
   );
 }
-
-const countOf = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'transaction' : 'transactions'}`;
 
 type Step = { kind: 'bar' } | { kind: 'category' } | { kind: 'tags' } | NewStep;
 type NewStep = { kind: 'new'; offer: NewSubcategoryOffer };
@@ -159,19 +152,17 @@ export function SelectBar({
     setError(known ? e.message : 'Something went wrong. Nothing was changed.');
   };
 
-  const categorize = async (choice: Id | null, within = categories) => {
+  const categorize = async (choice: Id | null) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await pickCategoryForAll(db, household.id, ids, choice);
-      const name = within.flatMap((e) => e.subcategories).find((s) => s.id === choice)?.name;
+      // Short, to fit the bar on one line; the rows show the category.
+      const n = ids.length.toLocaleString();
       setResult({
         version: selection.version,
-        text:
-          choice === null || name === undefined
-            ? `${countOf(ids.length)} now uncategorized.`
-            : `Categorized ${countOf(ids.length)} as ${name}.`,
+        text: choice === null ? `Uncategorized ${n}` : `Categorized ${n}`,
       });
       onEdited();
     } catch (e) {
@@ -217,7 +208,7 @@ export function SelectBar({
               : e,
           );
           setGrown(next);
-          void categorize(subcategory.id, next);
+          void categorize(subcategory.id);
         }}
       />
     );
@@ -276,6 +267,10 @@ export function SelectBar({
   const shownResult = result?.version === selection.version ? result.text : null;
   return (
     <div className="select-bar" role="region" aria-label="Selected transactions">
+      {/* A text button, as iOS's Done is, leaving room for the count on an iPhone SE. */}
+      <button type="button" className="link-button" onClick={selection.stop}>
+        Done
+      </button>
       {error ? (
         <p className="form-error select-count" role="alert">
           {error}

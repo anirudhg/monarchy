@@ -204,34 +204,29 @@ export function TransactionsScreen({
         }}
       />
       <div className="list-controls">
-        {/* While selecting, Select all and Done take Filter and Sort's place. */}
-        {!select.on && (
-          <>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setFiltering(true);
-              }}
-            >
-              {filtered ? 'Filter (on)' : 'Filter'}
-            </button>
-            <select
-              aria-label="Sort"
-              value={view.sort}
-              onChange={(event) => {
-                const sort = SORTS.find(([value]) => value === event.target.value)?.[0];
-                if (sort) change({ ...view, sort });
-              }}
-            >
-              {SORTS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            setFiltering(true);
+          }}
+        >
+          {filtered ? 'Filter (on)' : 'Filter'}
+        </button>
+        <select
+          aria-label="Sort"
+          value={view.sort}
+          onChange={(event) => {
+            const sort = SORTS.find(([value]) => value === event.target.value)?.[0];
+            if (sort) change({ ...view, sort });
+          }}
+        >
+          {SORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
         <SelectButtons selection={select} />
       </div>
       {(filtered || searching) && (

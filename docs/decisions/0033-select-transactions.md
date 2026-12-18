@@ -17,13 +17,15 @@ bottom ([Apple](https://developer.apple.com/documentation/uikit/selecting-multip
 ## Decision
 
 - **Select** on every list of transactions: Transactions, an account's page, and the lists in
-  reports. While selecting, a tap ticks a row (a round tick at its start) instead of opening it;
-  Select all and Done take Filter and Sort's place.
+  reports. While selecting, a tap ticks a row (a round tick at its start) instead of opening it,
+  and Select all takes Select's place.
 - Only what's shown can be ticked: search or filter first, then Select all. Rows Monarchy works
   out itself (a paycheck's gross, deductions and shares) can't be ticked.
-- **A bar over the tab bar** shows how many are ticked, with Category and Tags.
+- **A bar over the tab bar** holds Done, how many are ticked, Category and Tags, all on one line
+  down to an iPhone SE. Done was at the top at first (v0.64.0), which meant scrolling back up
+  after tagging (user feedback, Dec 2026); iOS Mail keeps its actions together at the bottom.
 - **Category** opens the usual picker; a pick categorizes them all by hand, as one pick, and the
-  bar says "Categorized 3 transactions as Shopping." until the ticks change. There's no offer to
+  bar says "Categorized 3" until the ticks change (the rows show the category). There's no offer to
   make a rule: the merchants usually differ.
 - **Tags** opens the tag picker: a tick where all of them have the tag, a dash where some do
   ([PatternFly](https://www.patternfly.org/patterns/bulk-selection/)). Ticking an empty or

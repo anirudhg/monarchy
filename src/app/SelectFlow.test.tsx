@@ -54,6 +54,10 @@ describe('selecting transactions', () => {
     await loadedPage('Transactions');
 
     await user.click(screen.getByRole('button', { name: 'Select' }));
+    // Filter and Sort stay; Done is in the bar, always in reach.
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(within(bar()).getByRole('button', { name: 'Done' })).toBeVisible();
     // A tap ticks a row instead of opening it.
     await tick(user, 'Uber');
     await tick(user, 'Delta');
@@ -61,7 +65,7 @@ describe('selecting transactions', () => {
     expect(within(bar()).getByRole('status')).toHaveTextContent('2 selected');
 
     await categorize(user, 'shopping', 'Shopping');
-    expect(await said('Categorized 2 transactions as Shopping.')).toBeVisible();
+    expect(await said('Categorized 2')).toBeVisible();
     expect(await screen.findByRole('checkbox', { name: /^Uber.*· Shopping$/ })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /^Delta.*· Shopping$/ })).toBeVisible();
 
@@ -88,7 +92,7 @@ describe('selecting transactions', () => {
     await user.click(within(picker).getByRole('button', { name: 'Done' }));
 
     // Done: rows open again. Uber, Delta and Target have One-off.
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(within(bar()).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('region', { name: 'Selected transactions' })).toBeNull();
     for (const merchant of ['Uber', 'Delta', 'Target']) {
       await user.click(screen.getByRole('button', { name: new RegExp(`^${merchant}`) }));
@@ -115,8 +119,8 @@ describe('selecting transactions', () => {
     await tick(user, 'Uber');
     await tick(user, 'Whole Foods');
     await categorize(user, 'groceries', 'Groceries');
-    expect(await said('Categorized 2 transactions as Groceries.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await said('Categorized 2')).toBeVisible();
+    await user.click(within(bar()).getByRole('button', { name: 'Done' }));
 
     // A report's list selects in place.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
@@ -129,6 +133,6 @@ describe('selecting transactions', () => {
     await user.click(within(list).getByRole('button', { name: 'Select' }));
     await user.click(within(list).getByRole('checkbox', { name: /^Uber/ }));
     await categorize(user, 'taxi', 'Taxi & Ride Shares');
-    expect(await said('Categorized 1 transaction as Taxi & Ride Shares.')).toBeVisible();
+    expect(await said('Categorized 1')).toBeVisible();
   });
 });

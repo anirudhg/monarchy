@@ -1858,20 +1858,28 @@ button.sum-entry {
   min-height: calc(72px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem max(1rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom))
-    max(1rem, env(safe-area-inset-left));
+  gap: 0.4rem;
+  padding: 0.5rem max(0.75rem, env(safe-area-inset-right))
+    calc(0.5rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   border-top: 1px solid var(--surface);
   background: var(--bg);
 }
 
 .select-bar button {
   margin: 0;
+  padding-inline: 0.5rem; /* Done, the count, Category and Tags on one line on an iPhone SE */
+}
+
+.select-bar .link-button {
+  min-width: 44px;
+  padding: 0;
+  font-weight: 600;
 }
 
 .select-count {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
+  text-align: center;
 }

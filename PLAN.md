@@ -277,6 +277,8 @@ Spec: see `docs/requirements.md`.
       instead of staying half off the top (user feedback, Dec 2026; docs/ios-traps.md).
 - [x] Select several transactions to categorize or tag them together, on every list of
       transactions (user, Dec 2026; decision 0033).
+- [x] Done moved into the bar at the bottom, so there's no scrolling back up after tagging
+      (user feedback, Dec 2026; decision 0033).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)
