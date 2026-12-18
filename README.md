@@ -34,7 +34,7 @@ This is the one list. Adding anything to it needs a decision record and sign-off
 [0012](docs/decisions/0012-ai-past-filings-as-examples.md) and
 [0034](docs/decisions/0034-openai-as-a-second-ai-provider.md)).
 
-Live app: https://anirudhg.github.io/monarchy/
+Live app: https://anirudhg.github.io/monarchy/ (recommended on mobile)
 
 ## Development
 
