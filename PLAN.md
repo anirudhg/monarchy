@@ -273,6 +273,8 @@ Spec: see `docs/requirements.md`.
       bar shows while storage opens (user, Dec 2026; decision 0032).
 - [x] The tag picker opens tall, so tapping its search no longer slides the screen up (user
       feedback, Dec 2026; docs/ios-traps.md).
+- [x] A sheet with a field low down (New tag) follows the screen to it when the keyboard opens,
+      instead of staying half off the top (user feedback, Dec 2026; docs/ios-traps.md).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

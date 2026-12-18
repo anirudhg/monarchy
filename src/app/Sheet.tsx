@@ -34,8 +34,11 @@ export function Sheet({
       const element = backdrop.current;
       if (!element || !viewport) return;
       // iOS 26 can leave a stale offset behind once the keyboard closes; the visible part
-      // never sits lower than the bottom of the page's layout.
-      const top = Math.max(0, Math.min(viewport.offsetTop, window.innerHeight - viewport.height));
+      // never sits lower than the bottom of the page's layout. The layout's height: some iOS
+      // versions shrink innerHeight to the visible part while the keyboard is open, which would
+      // throw away a real pan down to a low field and leave the sheet half off the top.
+      const layout = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      const top = Math.max(0, Math.min(viewport.offsetTop, layout - viewport.height));
       element.style.top = `${String(top)}px`;
       element.style.height = `${String(viewport.height)}px`;
     };
