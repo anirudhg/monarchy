@@ -94,24 +94,49 @@ describe('applyFilter', () => {
 });
 
 describe('filterCount', () => {
-  it('counts what the filter limits: categories, accounts, dates, and each tag list', () => {
-    expect(filterCount(NO_FILTER)).toBe(0);
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', null] })).toBe(1);
-    // Ticking nothing still limits, so it counts.
-    expect(filterCount({ ...NO_FILTER, accounts: [] })).toBe(1);
+  // Two categories: s1 and s2 in one, s3 in the other.
+  const categories = [['s1', 's2'], ['s3']];
+
+  it('counts each tag, category and account, and dates once', () => {
+    expect(filterCount(NO_FILTER, categories)).toBe(0);
+    expect(filterCount({ ...NO_FILTER, leaveOutTags: ['t1', 't2'] }, categories)).toBe(2);
+    expect(filterCount({ ...NO_FILTER, onlyTags: ['t1'], leaveOutTags: ['t2'] }, categories)).toBe(
+      2,
+    );
+    expect(filterCount({ ...NO_FILTER, accounts: ['a1', 'a2'] }, categories)).toBe(2);
     // A start and an end are one date range.
-    expect(filterCount({ ...NO_FILTER, from: '2026-01-01', to: '2026-01-31' })).toBe(1);
-    expect(filterCount({ ...NO_FILTER, to: '2026-01-31' })).toBe(1);
+    expect(filterCount({ ...NO_FILTER, from: '2026-01-01', to: '2026-01-31' }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, to: '2026-01-31' }, categories)).toBe(1);
+  });
+
+  it('counts a whole category once, and each sub-category ticked on its own', () => {
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2'] }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', 's3'] }, categories)).toBe(2);
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1'] }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's3'] }, categories)).toBe(2);
+    // Uncategorized is one too.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', null] }, categories)).toBe(2);
+  });
+
+  it('counts a section with nothing ticked once, since it still filters', () => {
+    expect(filterCount({ ...NO_FILTER, subcategories: [] }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, accounts: [] }, categories)).toBe(1);
+  });
+
+  it('adds them all up', () => {
     expect(
-      filterCount({
-        subcategories: ['s1'],
-        accounts: ['a1'],
-        from: '2026-01-01',
-        to: null,
-        onlyTags: ['t1', 't2'],
-        leaveOutTags: ['t3'],
-      }),
-    ).toBe(5);
+      filterCount(
+        {
+          subcategories: ['s1', 's2', 's3'],
+          accounts: ['a1'],
+          from: '2026-01-01',
+          to: null,
+          onlyTags: ['t1', 't2'],
+          leaveOutTags: ['t3'],
+        },
+        categories,
+      ),
+    ).toBe(2 + 1 + 1 + 2 + 1);
   });
 });
 

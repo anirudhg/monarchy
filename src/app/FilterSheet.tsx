@@ -252,14 +252,14 @@ export function FilterSheet({
       </FilterSection>
 
       <TagSection
-        title="Only with"
+        title="Only with (tags)"
         none="Any"
         tags={tags}
         picked={onlyTags}
         onChange={setOnlyTags}
       />
       <TagSection
-        title="Leave out"
+        title="Leave out (tags)"
         none="Nothing"
         tags={tags}
         picked={leaveOutTags}

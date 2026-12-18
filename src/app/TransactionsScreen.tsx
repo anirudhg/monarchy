@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Household, Id, Transaction } from '../domain/model';
 import { formatMoney } from '../domain/money';
 import {
@@ -70,6 +70,8 @@ interface Props {
   onSetUpPaycheck?: (templateId: Id | null, depositId: Id) => void;
   /** An account's page: titled with its name (as it was when opened, until loaded). */
   account?: { id: Id; name: string } | undefined;
+  /** Under the title: an account's Edit account. */
+  titleAction?: ReactNode;
 }
 
 export function TransactionsScreen({
@@ -84,6 +86,7 @@ export function TransactionsScreen({
   onEdited,
   onSetUpPaycheck,
   account,
+  titleAction,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
@@ -135,6 +138,7 @@ export function TransactionsScreen({
     return (
       <section>
         <h1>{title}</h1>
+        {titleAction}
         <p className="muted">Nothing here yet. Imported transactions will show up here.</p>
       </section>
     );
@@ -182,6 +186,7 @@ export function TransactionsScreen({
   return (
     <section>
       <h1>{title}</h1>
+      {titleAction}
       {/* The app works best with AI on, so it's asked here too (decision 0022). */}
       {askable > 0 && !aiOn && onAiNotNow && (
         <AiOfferCard count={askable} onTurnOn={onTurnOnAi} onNotNow={onAiNotNow} />
@@ -216,7 +221,7 @@ export function TransactionsScreen({
             setFiltering(true);
           }}
         >
-          {filterButtonText(filter)}
+          {filterButtonText(filter, tree)}
         </button>
         <select
           aria-label="Sort"

@@ -128,7 +128,8 @@ describe('filtering and sorting transactions', () => {
     fireEvent.change(to, { target: { value: '2026-12-31' } });
     expect(section(/^Dates Dec 1, 2026 – Dec 31, 2026$/)).toBeVisible();
     await user.click(show(3));
-    expect(screen.getByRole('button', { name: 'Filter · 3' })).toBeVisible();
+    // Food & Dining whole, Uncategorized, one account and the dates.
+    expect(screen.getByRole('button', { name: 'Filter · 4' })).toBeVisible();
     expect(merchants()).toEqual(['Blue Bottle Coffee', "Trader Joe's", "Trader Joe's"]);
 
     // Clear shows everything again.

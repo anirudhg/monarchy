@@ -48,15 +48,35 @@ export function isFiltered(filter: TransactionFilter): boolean {
   );
 }
 
-/** How many things the filter limits, for its button: categories, accounts, dates, each tag list. */
-export function filterCount(filter: TransactionFilter): number {
-  return [
-    filter.subcategories !== null,
-    filter.accounts !== null,
-    filter.from !== null || filter.to !== null,
-    filter.onlyTags.length > 0,
-    filter.leaveOutTags.length > 0,
-  ].filter(Boolean).length;
+/**
+ * How many things the filter picks, for its button: each tag, account and category, and the
+ * dates once. A category ticked whole counts once; one ticked in part, each sub-category ticked.
+ * `categories` holds each category's sub-category ids. A section with nothing ticked still
+ * filters, so it counts once.
+ */
+export function filterCount(
+  filter: TransactionFilter,
+  categories: readonly (readonly Id[])[],
+): number {
+  const atLeastOne = (n: number) => Math.max(n, 1);
+  let count = filter.onlyTags.length + filter.leaveOutTags.length;
+  if (filter.from !== null || filter.to !== null) count += 1;
+  if (filter.accounts !== null) count += atLeastOne(filter.accounts.length);
+  if (filter.subcategories !== null) {
+    const picked = new Set(filter.subcategories);
+    let categoriesPicked = picked.has(null) ? 1 : 0;
+    const counted = new Set<Id | null>([null]);
+    for (const ids of categories) {
+      const ticked = ids.filter((id) => picked.has(id));
+      for (const id of ticked) counted.add(id);
+      if (ticked.length === 0) continue;
+      categoriesPicked += ticked.length === ids.length ? 1 : ticked.length;
+    }
+    // Any not in a category given (archived, say) count on their own.
+    categoriesPicked += filter.subcategories.filter((id) => !counted.has(id)).length;
+    count += atLeastOne(categoriesPicked);
+  }
+  return count;
 }
 
 /** The filter without these tags (ones deleted, say), wherever they're ticked. */

@@ -235,7 +235,8 @@ test.describe('iPhone traps', () => {
     await sheet.getByRole('button', { name: /^Show \d+ transactions?$/ }).click();
     await page.setViewportSize({ width: 320, height: 568 });
     const row = page.locator('.report-actions');
-    for (const name of ['Filter · 1', 'Clear', 'Save view']) {
+    // Both Chase accounts are left ticked.
+    for (const name of ['Filter · 2', 'Clear', 'Save view']) {
       await expect(row.getByRole('button', { name })).toBeVisible();
     }
     const tops = await row

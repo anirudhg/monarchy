@@ -1,10 +1,14 @@
+import type { CategoryTree } from '../domain/categories';
 import type { IsoDate } from '../domain/model';
 import { filterCount, type TransactionFilter } from '../domain/transactionFilter';
 import { formatDate } from './format';
 
-/** The Filter button, with how many things it limits: "Filter · 2". */
-export function filterButtonText(filter: TransactionFilter): string {
-  const n = filterCount(filter);
+/** The Filter button, with how many things it picks: "Filter · 2". */
+export function filterButtonText(filter: TransactionFilter, tree: readonly CategoryTree[]): string {
+  const n = filterCount(
+    filter,
+    tree.map((g) => g.subcategories.filter((s) => !s.archived).map((s) => s.id)),
+  );
   return n === 0 ? 'Filter' : `Filter · ${String(n)}`;
 }
 

@@ -75,12 +75,16 @@ describe('tags', () => {
     // Only with Kids: both. Then leave out One-off too: kids, without the one-off.
     await user.click(screen.getByRole('button', { name: 'Filter' }));
     const filter = () => dialog('Filter');
-    await user.click(within(filter()).getByRole('button', { name: /^Only with Any$/ }));
+    await user.click(within(filter()).getByRole('button', { name: /^Only with \(tags\) Any$/ }));
     await user.click(within(filter()).getByRole('checkbox', { name: 'Kids' }));
-    expect(within(filter()).getByRole('button', { name: /^Only with Kids$/ })).toBeVisible();
+    expect(
+      within(filter()).getByRole('button', { name: /^Only with \(tags\) Kids$/ }),
+    ).toBeVisible();
     expect(within(filter()).getByRole('button', { name: 'Show 2 transactions' })).toBeVisible();
-    await user.click(within(filter()).getByRole('button', { name: /^Leave out Nothing$/ }));
-    const leaveOut = within(filter()).getByRole('group', { name: 'Leave out' });
+    await user.click(
+      within(filter()).getByRole('button', { name: /^Leave out \(tags\) Nothing$/ }),
+    );
+    const leaveOut = within(filter()).getByRole('group', { name: 'Leave out (tags)' });
     await user.click(within(leaveOut).getByRole('checkbox', { name: 'One-off' }));
     await user.click(within(filter()).getByRole('button', { name: 'Show 1 transaction' }));
     expect(screen.getByRole('button', { name: 'Filter · 2' })).toBeVisible();

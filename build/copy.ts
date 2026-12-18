@@ -39,6 +39,8 @@ export const RETIRED: readonly (readonly [RegExp, string])[] = [
   // The rule sheet's Money field: In or out, In, Out.
   [/\bEither\b/, 'say In or out'],
   [/\bRSU Income\b/, 'say Equity'],
+  // The filter's tag sections, named by the user (Dec 2026).
+  [/\b(?:Only with|Leave out)\b(?! \(tags\))/, 'say Only with (tags) or Leave out (tags)'],
 ];
 
 /** Filler, hedges and phrases that sound like a chatbot, not a product. */

@@ -42,8 +42,7 @@ and each report with its own filter rather than one shared by all.
   never saved: the period sets them.
 - **Since v0.66** Save is **Save view** (the user's name for it), and the line spelling out the
   filter is gone from reports and Transactions (the user found it cluttered, worst with many
-  filters). Filter counts what it limits instead ("Filter · 2": categories, accounts, dates,
-  each tag list), as mobile filter buttons commonly do
+  filters). Filter counts what it picks instead ("Filter · 2"), as mobile filter buttons commonly do
   ([Kodeco](https://www.kodeco.com/718-6-best-practices-for-mobile-app-search-filtering)); what's
   ticked shows in the Filter sheet's sections. A report's Filter, Clear (a text button, shown
   while filtered) and Save view share one row under its figures, Save view on the right; on
@@ -57,3 +56,10 @@ and each report with its own filter rather than one shared by all.
 - Tags never leave the phone; AI sees only what the README lists.
 - The backlog's shared filter model (requirement R6's "filters carry across reports") stays in
   the backlog, now as something the user chose against for now.
+- **What Filter counts (v0.67, the user's rule):** each tag, each account and each category is
+  one, and the dates are one. A category ticked whole counts once; ticked in part, each of its
+  ticked sub-categories counts; Uncategorized is one. A section with nothing ticked counts once,
+  since it still filters. Until v0.67 each section counted once, so two tags left out read
+  "Filter · 1".
+- **The tag sections are "Only with (tags)" and "Leave out (tags)"** (the user's names, v0.67),
+  so they read as tags among Dates, Accounts and Categories.

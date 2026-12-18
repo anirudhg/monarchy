@@ -455,7 +455,7 @@ export function ReportsScreen({
               setFiltering(true);
             }}
           >
-            {filterButtonText(filter)}
+            {filterButtonText(filter, tree)}
           </button>
           {filtered && (
             <button
