@@ -129,3 +129,22 @@ refunded at a similar price, doesn't count, and is left for other charges. What'
 what the newer of those two got. This replaces "goes by the latest charge whose credit could have
 come" (user's rule, after one such refund marked a charge reimbursed and one missed credit
 unmarked another).
+
+## Revision (v7, 2026-12-18): prices settle, bills vary, credits in full
+
+- **A price settles once the last two charges match** (within 1%), however it varied before: the
+  amount is that price, not "about" an average, and the details say what it was before. For a
+  bill (its latest charge filed under Bills & Utilities, found by the category's key) the last
+  three must match, and its price only settles that way (user's rules).
+- **Bills vary by nature**, so a bill that swings more than double over the year (power in winter
+  and summer) is listed without asking, at about its average with its range. Its schedule also
+  holds through extra charges, such as a second bill one month: one in four at most is set aside,
+  and isn't part of it. A power bill had been missed this way, with "Several amounts, each
+  checked on its own."
+- **Paid in full by the two charges that decide** (the latest two, or the second and third
+  newest) is reimbursed, net $0, even when the amount is an average after an old price. Otherwise
+  what's paid back is the newer one's credit ("part reimbursed").
+- Unit tests in `src/domain/recurring.test.ts` cover every credit case discussed: the window, 1%,
+  names unlike the merchant, two credits the same day, part from the same merchant, another card,
+  each credit once, the two that decide, a one-off match left for others, yearly, an average paid
+  in full, and part by the newer one.

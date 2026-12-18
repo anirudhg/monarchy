@@ -16,7 +16,7 @@ import {
   vestAccountId,
   withPaychecks,
 } from '../domain/paychecks';
-import { findRecurring } from '../domain/recurring';
+import { billSubcategories, findRecurring } from '../domain/recurring';
 import {
   REPORTS as ALL_REPORTS,
   type RecurringEvery,
@@ -268,7 +268,9 @@ export function ReportsScreen({
   const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
   const everything = applyFilter(transactions, { ...filter, from: null, to: null });
   const recurring =
-    view.report === 'recurring' ? findRecurring(everything, { today, answers }) : null;
+    view.report === 'recurring'
+      ? findRecurring(everything, { today, answers, bills: billSubcategories(tree) })
+      : null;
   const going = recurring?.items.filter((i) => !i.stopped) ?? [];
   const filtered = isFiltered(filter);
   const change = (next: Partial<ReportView>) => {

@@ -73,6 +73,9 @@ const SAME = 0.01;
 const SWING = 2;
 /** Charges each price must hold for, when it changes more than once. */
 const HELD = 3;
+/** Matching latest charges that settle a price: two, or three for a bill. */
+const SETTLED = 2;
+const BILL_SETTLED = 3;
 /** A credit pays a charge back from this many days before it to this many after. */
 const CREDIT_BEFORE = 2;
 const CREDIT_AFTER = 10;
@@ -131,19 +134,42 @@ function looseScheduleOf(charges: readonly Charge[]): Schedule | undefined {
 }
 
 /**
- * Where the price last changed for good, if the amounts are otherwise the same. One change is
- * always allowed; more (rent or a mortgage going up each year) if each price held for at least
- * three charges before the next.
+ * Where the price last changed for good, if it has one price now. It does once its latest
+ * charges match: the last two, or the last three for a bill (which varies by nature). Short of
+ * that, one change is allowed, as are more (rent or a mortgage going up each year) if each price
+ * held for at least three charges before the next; but not for a bill.
  */
-function priceChange(amounts: readonly number[]): { at: number } | null | 'varies' {
+function priceChange(amounts: readonly number[], bill: boolean): { at: number } | null | 'varies' {
   const starts: number[] = [];
   for (let i = 1; i < amounts.length; i += 1)
     if (!same(amounts[i] ?? 0, amounts[i - 1] ?? 0)) starts.push(i);
   const at = starts.at(-1);
   if (at === undefined) return null;
+  if (amounts.length - at >= (bill ? BILL_SETTLED : SETTLED)) return { at };
+  if (bill) return 'varies';
   if (starts.length === 1) return { at };
   const held = [0, ...starts].every((start, i) => (starts[i] ?? amounts.length) - start >= HELD);
   return held ? { at } : 'varies';
+}
+
+/**
+ * A bill's schedule through extra charges (a second bill one month): charges too soon after the
+ * one before are set aside, one in four at most. The charges that keep it, oldest first.
+ */
+function billScheduleOf(
+  charges: readonly Charge[],
+): { schedule: Schedule; kept: Charge[] } | undefined {
+  for (const s of SCHEDULES) {
+    const kept: Charge[] = [];
+    for (const c of charges) {
+      const last = kept.at(-1);
+      if (!last || (time(c.date) - time(last.date)) / DAY >= s.min) kept.push(c);
+    }
+    const extras = charges.length - kept.length;
+    if (kept.length < 3 || extras > Math.floor(kept.length / 4)) continue;
+    if (scheduleOf(kept)?.every === s.every) return { schedule: s, kept };
+  }
+  return undefined;
 }
 
 function describe(
@@ -151,9 +177,10 @@ function describe(
   charges: readonly Charge[],
   schedule: Schedule,
   asOf: IsoDate,
+  bill: boolean,
 ): Recurring {
   const amounts = charges.map(cents);
-  const change = priceChange(amounts);
+  const change = priceChange(amounts, bill);
   const steady = change !== 'varies';
   const latest = charges.at(-1) ?? charges[0];
   if (!latest) throw new Error('No charges');
@@ -185,7 +212,8 @@ function describe(
     perYear: minor(perYear),
     back: minor(0),
     creditIds: [],
-    clear: charges.length >= 3 && !swingsALot,
+    // A bill swings by nature (power in winter and summer), so that's no reason to ask.
+    clear: charges.length >= 3 && (bill || !swingsALot),
     subcategoryId: latest.subcategoryId,
     accountIds: [...new Set(charges.map((c) => c.accountId).reverse())],
     transactionIds: charges.map((c) => c.id),
@@ -196,6 +224,8 @@ interface Options {
   today: IsoDate;
   /** What you said, by key (see Recurring.key): true is recurring, false is not. */
   answers: ReadonlyMap<string, boolean>;
+  /** Sub-categories under Bills & Utilities: a merchant whose latest charge is in one bills. */
+  bills?: ReadonlySet<Id>;
 }
 
 /** Money out, by merchant key, oldest first. */
@@ -259,10 +289,13 @@ function foundIn(
   transactions: readonly Charge[],
   answers: ReadonlyMap<string, boolean>,
   asOf: IsoDate,
+  bills: ReadonlySet<Id>,
 ): Recurring[] {
   const found: Recurring[] = [];
   for (const [key, charges] of byMerchant(transactions)) {
     if (answers.get(key) === false || charges.length < 2) continue;
+    const latestSub = charges.at(-1)?.subcategoryId;
+    const bill = latestSub !== null && latestSub !== undefined && bills.has(latestSub);
     // Each amount on its own, as what each subscription charged.
     const parts: Recurring[] = [];
     for (const stream of streamsOf(charges)) {
@@ -271,7 +304,7 @@ function foundIn(
       const fits =
         strictScheduleOf(stream) ??
         (answers.get(partKey) === true && stream.length >= 2 ? looseScheduleOf(stream) : undefined);
-      if (fits) parts.push(describe(partKey, stream, fits, asOf));
+      if (fits) parts.push(describe(partKey, stream, fits, asOf, bill));
     }
     // All its charges as one, unless they're two or more subscriptions: two monthly ones half a
     // month apart aren't one every two weeks.
@@ -279,7 +312,9 @@ function foundIn(
     const loose =
       parts.length === 0 && answers.get(key) === true ? looseScheduleOf(charges) : undefined;
     const whole = schedule ?? loose;
-    if (whole) found.push(describe(key, charges, whole, asOf));
+    const billed = !whole && bill && parts.length < 2 ? billScheduleOf(charges) : undefined;
+    if (whole) found.push(describe(key, charges, whole, asOf, bill));
+    else if (billed) found.push(describe(key, billed.kept, billed.schedule, asOf, bill));
     else found.push(...parts);
   }
   return found.sort((a, b) => b.perYear - a.perYear);
@@ -303,6 +338,7 @@ function withCredits(found: readonly Recurring[], transactions: readonly Charge[
     const taken = new Set<Id>();
     const creditIds: Id[] = [];
     const paid = new Map<Id, number>();
+    const full = new Set<Id>();
     for (const id of item.transactionIds) {
       const c = byId.get(id);
       if (!c) continue;
@@ -323,15 +359,16 @@ function withCredits(found: readonly Recurring[], transactions: readonly Charge[
       creditIds.push(match.id);
       // Within 1% pays it in full.
       paid.set(c.id, same(cents(match), cents(c)) ? cents(c) : Math.min(cents(match), cents(c)));
+      if (same(cents(match), cents(c))) full.add(c.id);
     }
-    const [first, second, third] = [...item.transactionIds].reverse().map((id) => paid.get(id));
-    const back =
-      first !== undefined && second !== undefined
-        ? first
-        : second !== undefined && third !== undefined
-          ? second
-          : undefined;
-    if (back === undefined) return item;
+    const newest = [...item.transactionIds].reverse();
+    const pair = [0, 1]
+      .map((i) => [newest[i], newest[i + 1]])
+      .find(([a, b]) => a !== undefined && b !== undefined && paid.has(a) && paid.has(b));
+    const [newer, older] = pair ?? [];
+    if (newer === undefined || older === undefined) return item;
+    // Both paid in full: it's reimbursed, whatever the amount (an average, say).
+    const back = full.has(newer) && full.has(older) ? item.amount : (paid.get(newer) ?? 0);
     for (const id of taken) used.add(id);
     const times = SCHEDULES.find((s) => s.every === item.every)?.perYear ?? 0;
     const perYear = Math.max(0, item.amount - back) * times;
@@ -362,10 +399,10 @@ const listed = (r: Recurring, answers: ReadonlyMap<string, boolean>) =>
  */
 export function findRecurring(
   transactions: readonly Charge[],
-  { today, answers }: Options,
+  { today, answers, bills = new Set() }: Options,
 ): { items: Recurring[]; ask: Recurring[] } {
   const asOf = asOfIn(transactions, today);
-  const found = withCredits(foundIn(transactions, answers, asOf), transactions).sort(
+  const found = withCredits(foundIn(transactions, answers, asOf, bills), transactions).sort(
     (a, b) => b.perYear - a.perYear,
   );
   return {
@@ -409,7 +446,7 @@ export type Why =
 export function explainRecurring(
   transactions: readonly Charge[],
   merchant: string,
-  { today, answers }: Options,
+  { today, answers, bills = new Set() }: Options,
 ): { why: Why; charges: Charge[]; canMake: boolean } {
   const key = merchantKey(merchant);
   const charges = byMerchant(transactions).get(key) ?? [];
@@ -418,7 +455,7 @@ export function explainRecurring(
   const result = (why: Why) => ({ why, charges: newestFirst, canMake });
 
   if (answers.get(key) === false) return result({ reason: 'notRecurring' });
-  const found = foundIn(charges, answers, asOfIn(transactions, today));
+  const found = foundIn(charges, answers, asOfIn(transactions, today), bills);
   const status = (r: Recurring) =>
     r.stopped ? 'stopped' : listed(r, answers) ? 'listed' : 'asked';
   const whole = found.find((r) => r.key === key);
@@ -472,4 +509,18 @@ export function dueBetween(
       if (date >= from) due.push({ date, item });
   }
   return due.sort((a, b) => a.date.localeCompare(b.date) || b.item.perYear - a.item.perYear);
+}
+
+/** Sub-categories under Bills & Utilities (by its key, so a rename keeps it): bills that vary. */
+export function billSubcategories(
+  tree: readonly {
+    category: { key: string | null };
+    subcategories: readonly { id: Id }[];
+  }[],
+): Set<Id> {
+  return new Set(
+    tree
+      .filter(({ category }) => category.key === 'bills-utilities')
+      .flatMap(({ subcategories }) => subcategories.map((s) => s.id)),
+  );
 }

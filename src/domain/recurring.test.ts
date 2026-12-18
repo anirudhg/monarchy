@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, IsoDate } from './model';
-import { minor } from './money';
-import { dueBetween, explainRecurring, findRecurring, type Charge } from './recurring';
+import { abs, minor } from './money';
+import {
+  billSubcategories,
+  dueBetween,
+  explainRecurring,
+  findRecurring,
+  type Charge,
+} from './recurring';
 
 let n = 0;
 const charge = (
@@ -239,9 +245,22 @@ describe('findRecurring', () => {
       amount: minor(220000),
       previous: { amount: minor(210000), until: '2026-06' },
     });
-    // Not when a price doesn't hold.
-    const back = monthly('Back', '2026-01', 9, [40, 40, 40, 55, 55, 40, 40, 40, 40]);
+    // Not when a price doesn't hold, and the latest two differ.
+    const back = monthly('Back', '2026-01', 9, [40, 40, 40, 55, 55, 40, 40, 40, 45]);
     expect(find(back).items[0]?.steady).toBe(false);
+  });
+
+  it('settles on a price once the last two charges match, however it varied before', () => {
+    const plan = monthly('Phone Plan', '2026-01', 9, [40, 55, 48, 62, 51, 44, 58, 35, 35]);
+    expect(find(plan).items[0]).toMatchObject({
+      steady: true,
+      amount: minor(3500),
+      range: null,
+      previous: { amount: minor(5800), until: '2026-07' },
+    });
+    // One charge at a new price after varying is still about the average.
+    const once = monthly('Phone Plan', '2026-01', 9, [40, 55, 48, 62, 51, 44, 58, 35, 41]);
+    expect(find(once).items[0]?.steady).toBe(false);
   });
 
   it('asks about a yearly one at a merchant with other purchases', () => {
@@ -338,74 +357,213 @@ describe('card credits', () => {
     charge(merchant, date, -dollars, { accountId });
   const plusDays = (date: IsoDate, days: number) =>
     new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  /** A credit for each of these months' charges (0 is the first), `days` after it. */
+  const creditsFor = (
+    charges: Charge[],
+    months: number[],
+    {
+      dollars,
+      days = 0,
+      merchant = 'Card Credit',
+    }: { dollars: number; days?: number; merchant?: string },
+  ) => months.map((m) => credit(merchant, plusDays(charges[m]?.date ?? '', days), dollars));
+  const all = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-  it('nets a credit on the same card that pays a charge back', () => {
-    const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
-    const back = uber.map((c) => credit('Card Credit', plusDays(c.date, 2), 9.99));
-    const [item] = find([...uber, ...back]).items;
-    expect(item).toMatchObject({ amount: minor(999), back: minor(999), perYear: minor(0) });
-    expect(item?.perMonth).toBe(minor(0));
-    expect(item?.creditIds).toHaveLength(12);
-  });
+  describe('which money in pays a charge back', () => {
+    it('the same amount on the same card, from two days before to ten after', () => {
+      for (const days of [-2, 0, 2, 10]) {
+        const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
+        const [item] = find([...uber, ...creditsFor(uber, all(12), { dollars: 9.99, days })]).items;
+        expect(item, `${String(days)} days`).toMatchObject({ back: minor(999), perYear: minor(0) });
+        expect(item?.creditIds).toHaveLength(12);
+      }
+    });
 
-  it('counts a credit within 1% as paying it back in full', () => {
-    const app = monthly('Apple', '2026-01', 12, 21.78);
-    const back = app.map((c) => credit('Card Credit', plusDays(c.date, 1), 21.67));
-    expect(find([...app, ...back]).items[0]).toMatchObject({
-      back: minor(2178),
-      perYear: minor(0),
+    it('not three days before, or eleven after', () => {
+      for (const days of [-3, 11]) {
+        const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
+        const [item] = find([...uber, ...creditsFor(uber, all(12), { dollars: 9.99, days })]).items;
+        expect(item, `${String(days)} days`).toMatchObject({ back: minor(0), creditIds: [] });
+      }
+    });
+
+    it('within 1% pays it back in full', () => {
+      const app = monthly('Apple', '2026-01', 12, 21.78);
+      const [item] = find([...app, ...creditsFor(app, all(12), { dollars: 21.67, days: 1 })]).items;
+      expect(item).toMatchObject({ back: minor(2178), perYear: minor(0) });
+    });
+
+    it('a credit named unlike the merchant: card credits rarely carry its name', () => {
+      const hulu = monthly('Hulu', '2026-01', 12, 12.99, 11);
+      const credits = creditsFor(hulu, all(12), {
+        dollars: 12.99,
+        merchant: 'Platinum Digital Entertainment Credit',
+      });
+      expect(find([...hulu, ...credits]).items[0]).toMatchObject({ back: minor(1299) });
+    });
+
+    it('two charges paid back on the same day each get their own credit, by amount', () => {
+      const hulu = monthly('Hulu', '2026-01', 12, 12.99, 1);
+      const news = monthly('Daily News', '2026-01', 12, 8.15, 1);
+      const name = { merchant: 'Platinum Digital Entertainment Credit' };
+      const credits = [
+        ...creditsFor(hulu, all(12), { dollars: 12.99, ...name }),
+        ...creditsFor(news, all(12), { dollars: 8.15, ...name }),
+      ];
+      const items = find([...hulu, ...news, ...credits]).items;
+      expect(items.map((i) => [i.merchant, i.back, i.creditIds.length])).toEqual([
+        ['Hulu', minor(1299), 12],
+        ['Daily News', minor(815), 12],
+      ]);
+    });
+
+    it('less from the same merchant pays part', () => {
+      const netflix = monthly('Netflix', '2026-01', 12, 15.49);
+      const back = creditsFor(netflix, all(12), { dollars: 10, days: 1, merchant: 'Netflix' });
+      const [item] = find([...netflix, ...back]).items;
+      expect(item).toMatchObject({ back: minor(1000), perYear: minor(549 * 12) });
+      expect(item?.perMonth).toBe(minor(549));
+    });
+
+    it('not on another card, or for less from someone else', () => {
+      const gym = monthly('City Gym', '2026-01', 12, 89, 5);
+      const elsewhere = [
+        ...creditsFor(gym, all(12), { dollars: 89 }).map((c) => ({ ...c, accountId: 'other' })),
+        ...creditsFor(gym, all(12), { dollars: 40 }),
+      ];
+      const [item] = find([...gym, ...elsewhere]).items;
+      expect(item).toMatchObject({ back: minor(0), perYear: minor(8900 * 12), creditIds: [] });
+    });
+
+    it('each credit once: two charges the same day can’t share one', () => {
+      const one = monthly('Uber One', '2026-01', 12, 9.99, 5);
+      const two = monthly('Uber Two', '2026-01', 12, 9.99, 5);
+      const credits = creditsFor(one, all(12), { dollars: 9.99, days: 2 });
+      const items = find([...one, ...two, ...credits]).items;
+      expect(items.reduce((sum, i) => sum + i.creditIds.length, 0)).toBe(12);
+      expect(items.filter((i) => i.back > 0)).toHaveLength(1);
     });
   });
 
-  it('nets part of a charge when the merchant pays some back', () => {
-    const netflix = monthly('Netflix', '2026-01', 12, 15.49);
-    const back = netflix.map((c) => credit('Netflix', plusDays(c.date, 1), 10));
-    const [item] = find([...netflix, ...back]).items;
-    expect(item).toMatchObject({ back: minor(1000), perYear: minor(549 * 12) });
+  describe('when it counts as paid back', () => {
+    const news = () => monthly('Daily News', '2026-01', 12, 8.15, 1);
+    const paidIn = (months: number[]) => {
+      const charges = news();
+      return find([...charges, ...creditsFor(charges, months, { dollars: 8.15 })]).items[0];
+    };
+
+    it('credits paid its latest two charges', () => {
+      expect(paidIn([10, 11])).toMatchObject({ back: minor(815), perYear: minor(0) });
+    });
+
+    it('or its second and third newest: the latest’s credit missed, or not in yet', () => {
+      expect(paidIn([9, 10])).toMatchObject({ back: minor(815), perYear: minor(0) });
+    });
+
+    it('not the latest and third newest without the second', () => {
+      expect(paidIn([9, 11])).toMatchObject({ back: minor(0), creditIds: [] });
+    });
+
+    it('not once credits stopped: the latest two unpaid', () => {
+      expect(paidIn(all(10))).toMatchObject({ back: minor(0), perYear: minor(815 * 12) });
+    });
+
+    it('not money in that happens to match one charge, which is left for others', () => {
+      // Another purchase refunded at a similar price.
+      const app = monthly('Apple', '2026-01', 12, 21.78, 6);
+      const refund = credit('Refund', '2026-12-08', 21.78);
+      const [item] = find([...app, refund]).items;
+      expect(item).toMatchObject({ back: minor(0), perYear: minor(2178 * 12), creditIds: [] });
+      // Which another charge on the card can then use.
+      const pair = monthly('Cloud Drive', '2026-10', 2, 21.78, 28);
+      const later = credit('Card Credit', '2026-10-28', 21.78);
+      const items = find([...app, ...pair, refund, later], new Map([['cloud drive', true]])).items;
+      expect(items.find((i) => i.merchant === 'Cloud Drive')).toMatchObject({ back: minor(2178) });
+    });
+
+    it('a yearly one, paid back both years', () => {
+      const clear = [charge('Clear', '2025-03-10', 219), charge('Clear', '2026-03-10', 219)];
+      const credits = clear.map((c) => credit('Clear Plus Credit', c.date, 219));
+      const [item] = find([...clear, ...credits], new Map([['clear', true]])).items;
+      expect(item).toMatchObject({ every: 'year', back: minor(21900), perYear: minor(0) });
+    });
+
+    it('paid in full by the last two is reimbursed, even when the amount is an average', () => {
+      // The price wanders (an outlier ten months ago, then $12.99 and $13.49), so the amount is
+      // about the average; the credits still pay each charge in full.
+      const hulu = monthly(
+        'Hulu',
+        '2026-01',
+        12,
+        [12.99, 17.99, ...Array<number>(8).fill(12.99), 12.99, 13.49],
+        11,
+      );
+      const credits = hulu.map((c) => credit('Digital Credit', c.date, abs(c.amount) / 100));
+      const [item] = find([...hulu, ...credits]).items;
+      expect(item?.back).toBe(item?.amount);
+      expect(item?.perYear).toBe(minor(0));
+    });
+
+    it('part paid back goes by the newer of the two', () => {
+      const netflix = monthly('Netflix', '2026-01', 12, 15.49);
+      const back = [
+        ...creditsFor(netflix, [10], { dollars: 8, merchant: 'Netflix' }),
+        ...creditsFor(netflix, [11], { dollars: 10, merchant: 'Netflix' }),
+      ];
+      expect(find([...netflix, ...back]).items[0]).toMatchObject({ back: minor(1000) });
+    });
+  });
+});
+
+describe('a bill filed under Bills & Utilities', () => {
+  const bills = new Set(['power']);
+  const findBills = (charges: Charge[]) =>
+    findRecurring(charges, { today: TODAY, answers: new Map(), bills });
+  const filed = (charges: Charge[]) => charges.map((c) => ({ ...c, subcategoryId: 'power' }));
+  // A year of power bills, from $95 in spring to $318 in August.
+  const amounts = [260, 240, 180, 120, 95, 140, 215, 278, 318, 236, 189, 199];
+
+  it('is listed though it swings a lot, at about its average', () => {
+    const power = filed(monthly('Power Co', '2026-01', 12, amounts, 27));
+    const { items, ask } = findBills(power);
+    expect(ask).toEqual([]);
+    expect(items[0]).toMatchObject({ steady: false, range: [minor(9500), minor(31800)] });
+    // Not filed as a bill, it's asked about.
+    expect(find(monthly('Power Co', '2026-01', 12, amounts, 27)).ask).toHaveLength(1);
   });
 
-  it('leaves credits on another card, long after, or at another merchant for less', () => {
-    const gym = monthly('City Gym', '2026-01', 12, 89, 5);
-    const elsewhere = [
-      credit('Card Credit', '2026-12-06', 89, 'other card'),
-      credit('Card Credit', '2026-11-25', 89), // 20 days after
-      credit('Card Credit', '2026-10-06', 40), // less, from someone else
-    ];
-    const [item] = find([...gym, ...elsewhere]).items;
-    expect(item).toMatchObject({ back: minor(0), perYear: minor(8900 * 12), creditIds: [] });
+  it('keeps its schedule through an extra charge, such as a second bill one month', () => {
+    const power = filed([
+      ...monthly('Power Co', '2026-01', 12, amounts, 27),
+      charge('Power Co', '2026-05-03', 42),
+    ]);
+    const [item] = findBills(power).items;
+    expect(item).toMatchObject({ every: 'month', next: '2027-01-27' });
+    expect(item?.transactionIds).toHaveLength(12);
   });
 
-  it('goes by the latest charge whose credit could have come, and uses each credit once', () => {
-    const uber = monthly('Uber One', '2026-01', 12, 9.99, 5);
-    // Paid back until November; December's credit could still come (it's Dec 15, 10 days on).
-    const back = uber.slice(0, 11).map((c) => credit('Card Credit', plusDays(c.date, 2), 9.99));
-    expect(find([...uber, ...back]).items[0]?.back).toBe(minor(999));
-    // Stopped in October: November's charge went unpaid.
-    const ended = back.slice(0, 10);
-    expect(find([...uber, ...ended]).items[0]?.back).toBe(minor(0));
-    // Two charges the same day can't share one credit.
-    const twice = [...uber, ...monthly('Uber Two', '2026-01', 12, 9.99, 5)];
-    const items = find([...twice, ...back]).items;
-    expect(items.reduce((sum, i) => sum + i.creditIds.length, 0)).toBe(11);
+  it('is listed in Missing one? too, where an extra charge repeats an amount', () => {
+    // An extra $42 charge, and a month's bill that was $42 too: several amounts.
+    const power = filed([
+      ...monthly('Power Co', '2026-01', 12, [...amounts.slice(0, 6), 42, ...amounts.slice(7)], 27),
+      charge('Power Co', '2026-05-03', 42),
+    ]);
+    const options = { today: TODAY, answers: new Map<string, boolean>(), bills };
+    expect(explainRecurring(power, 'Power Co', options).why).toEqual({ reason: 'listed' });
+    expect(explainRecurring(power, 'Power Co', { ...options, bills: new Set() }).why.reason).toBe(
+      'parts',
+    );
   });
 
-  it('is paid back only when credits paid its latest two charges, or its second and third newest', () => {
-    const news = monthly('Daily News', '2026-01', 12, 8.15, 1);
-    const paid = (months: number[]) =>
-      months.map((m) => credit('Digital Credit', news[m]?.date ?? '', 8.15));
-    // December's credit never came, but October's and November's did.
-    expect(find([...news, ...paid([9, 10])]).items[0]).toMatchObject({ back: minor(815) });
-    // The latest two.
-    expect(find([...news, ...paid([10, 11])]).items[0]).toMatchObject({ back: minor(815) });
-    // Not the latest and the third newest without the second.
-    expect(find([...news, ...paid([9, 11])]).items[0]).toMatchObject({ back: minor(0) });
-  });
-
-  it('ignores money in that happens to match one charge, and leaves it for others', () => {
-    const app = monthly('Apple', '2026-01', 12, 21.78, 6);
-    const other = credit('Refund', '2026-12-08', 21.78);
-    const [item] = find([...app, other]).items;
-    expect(item).toMatchObject({ back: minor(0), perYear: minor(2178 * 12), creditIds: [] });
+  it('needs its last three the same for one price', () => {
+    const twice = filed(
+      monthly('Power Co', '2026-01', 12, [...amounts.slice(0, 10), 150, 150], 27),
+    );
+    expect(findBills(twice).items[0]).toMatchObject({ steady: false });
+    const thrice = filed(
+      monthly('Power Co', '2026-01', 12, [...amounts.slice(0, 9), 150, 150, 150], 27),
+    );
+    expect(findBills(thrice).items[0]).toMatchObject({ steady: true, amount: minor(15000) });
   });
 });
 
@@ -505,5 +663,18 @@ describe('dueBetween', () => {
     expect(
       dueBetween(items, '2026-12-15', '2027-01-14').map((d) => [d.date, d.item.merchant]),
     ).toEqual([['2027-01-05', 'Gym']]);
+  });
+});
+
+describe('billSubcategories', () => {
+  it('is every sub-category under Bills & Utilities, by its key, whatever it’s called', () => {
+    const tree = [
+      {
+        category: { key: 'bills-utilities', name: 'Home bills' },
+        subcategories: [{ id: 'power' }, { id: 'water' }],
+      },
+      { category: { key: 'food-dining', name: 'Food & Dining' }, subcategories: [{ id: 'cafe' }] },
+    ];
+    expect([...billSubcategories(tree)]).toEqual(['power', 'water']);
   });
 });

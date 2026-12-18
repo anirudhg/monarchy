@@ -4,6 +4,7 @@ import type { Household, Id, IsoDate, Rule, Transaction } from '../domain/model'
 import { merchantKey } from '../domain/merchantKey';
 import { abs, formatMoney, minor, type Minor } from '../domain/money';
 import {
+  billSubcategories,
   dueBetween,
   explainRecurring,
   type Every,
@@ -346,6 +347,7 @@ export function RecurringReport({
   const sheet = checking && (
     <MissingSheet
       transactions={transactions}
+      bills={billSubcategories(tree)}
       answers={answers}
       names={names}
       today={today}
@@ -517,6 +519,7 @@ export function RecurringReport({
 /** Says, on the phone, why a merchant isn't in Recurring, and lets you add it. */
 function MissingSheet({
   transactions,
+  bills,
   answers,
   names,
   today,
@@ -526,6 +529,7 @@ function MissingSheet({
   onClose,
 }: {
   transactions: readonly Transaction[];
+  bills: ReadonlySet<Id>;
   answers: ReadonlyMap<string, boolean>;
   names: ReadonlyMap<string, string>;
   today: IsoDate;
@@ -571,7 +575,7 @@ function MissingSheet({
   };
 
   const checked =
-    merchant === null ? null : explainRecurring(transactions, merchant, { today, answers });
+    merchant === null ? null : explainRecurring(transactions, merchant, { today, answers, bills });
   const canAdd =
     checked !== null &&
     checked.canMake &&
