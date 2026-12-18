@@ -497,11 +497,13 @@ html.sheet-open {
 }
 
 .sheet {
+  /* The home bar's space, shared with .sheet-actions so its buttons sit flush at the bottom. */
+  --home-bar: env(safe-area-inset-bottom);
   width: 100%;
   max-height: 90%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1rem max(1rem, env(safe-area-inset-left)) calc(1rem + env(safe-area-inset-bottom))
+  padding: 1rem max(1rem, env(safe-area-inset-left)) calc(1rem + var(--home-bar))
     max(1rem, env(safe-area-inset-right));
   border-radius: 16px 16px 0 0;
   background: var(--surface);
@@ -1057,12 +1059,13 @@ section + .picker-list {
 /* The main buttons of a long sheet stay in reach at the bottom. */
 .sheet-actions {
   position: sticky;
-  bottom: -1rem;
+  /* Past the sheet's bottom padding, home bar included, or rows show under it on an iPhone. */
+  bottom: calc(-1rem - var(--home-bar));
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 1rem -1rem -1rem;
-  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  margin: 1rem -1rem calc(-1rem - var(--home-bar));
+  padding: 0.75rem 1rem calc(0.75rem + var(--home-bar));
   background: var(--surface);
 }
 

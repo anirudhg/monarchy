@@ -235,8 +235,8 @@ test.describe('iPhone traps', () => {
     await sheet.getByRole('button', { name: /^Show \d+ transactions?$/ }).click();
     await page.setViewportSize({ width: 320, height: 568 });
     const row = page.locator('.report-actions');
-    // Both Chase accounts are left ticked.
-    for (const name of ['Filter · 2', 'Clear', 'Save view']) {
+    // Amex is left out: one.
+    for (const name of ['Filter · 1', 'Clear', 'Save view']) {
       await expect(row.getByRole('button', { name })).toBeVisible();
     }
     const tops = await row
@@ -279,7 +279,7 @@ test.describe('iPhone traps', () => {
     await sheet.getByRole('button', { name: /^Show \d+ transactions?$/ }).click();
     await page.setViewportSize({ width: 320, height: 568 });
     const row = page.locator('.list-controls');
-    await expect(row.getByRole('button', { name: 'Filter · 2' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Select' })).toBeVisible();
     const sort = row.getByRole('combobox', { name: 'Sort' });
     const tops = await row
@@ -304,6 +304,26 @@ test.describe('iPhone traps', () => {
       expect(room, label).toBeGreaterThanOrEqual(20);
     }
     expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+  });
+
+  test('a long sheet’s buttons sit flush at its bottom, above the home bar', async ({ page }) => {
+    await importAll(page);
+    await tab(page, 'Transactions');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter' });
+    await sheet.getByRole('button', { name: /^Categories/ }).click();
+    // Browsers here have no home bar; an iPhone's adds about 34px under the sheet's content.
+    await sheet.evaluate((el) => {
+      el.style.setProperty('--home-bar', '34px');
+    });
+    expect(await sheet.evaluate((el) => getComputedStyle(el).paddingBottom)).toBe('50px');
+    const gap = await sheet.evaluate((el) => {
+      el.scrollTop = el.scrollHeight / 2;
+      const bar = el.querySelector('.sheet-actions');
+      return bar ? el.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom : null;
+    });
+    // Nothing scrolls by underneath it.
+    expect(gap).toBe(0);
   });
 
   test('Recurring fits the screen, with four reports to switch between', async ({ page }) => {

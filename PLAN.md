@@ -308,6 +308,13 @@ Spec: see `docs/requirements.md`.
       picker with search (user feedback, Dec 2026; decision 0011).
 - [x] Sort is Newest, Oldest, Largest or Smallest, so Filter, Sort and Select fit one row on an
       iPhone SE; Clear on Transactions is 44px wide (user feedback, Dec 2026).
+- [x] Filter counts what's ticked or what's left out, whichever is fewer, for accounts and
+      categories: leaving out one reads "Filter · 1" and "All but 1" (user feedback, Dec 2026;
+      decision 0031).
+- [x] A long sheet's Show and Clear all sit flush at its bottom on an iPhone, with nothing
+      scrolling by under them (user feedback, Dec 2026; iPhone traps).
+- [x] Recurring: reimbursed only when credits paid the latest two charges, or the second and
+      third newest; a one-off match doesn't count (user feedback, Dec 2026; decision 0021).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)
