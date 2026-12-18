@@ -127,6 +127,21 @@ describe('findRecurring', () => {
     });
   });
 
+  it('finds one that started again after a long break', () => {
+    const netflix = [
+      charge('Netflix', '2025-02-03', 15.49),
+      ...monthly('Netflix', '2026-03', 10, 15.49),
+    ];
+    const [item] = find(netflix).items;
+    expect(item).toMatchObject({ every: 'month', first: '2026-03-03', amount: minor(1549) });
+    expect(item?.transactionIds).toHaveLength(10);
+    // Not with fewer than three since the break.
+    expect(
+      find([charge('Netflix', '2025-02-03', 15.49), ...monthly('Netflix', '2026-11', 2, 15.49)])
+        .items,
+    ).toEqual([]);
+  });
+
   it('allows an occasional missed or late charge', () => {
     const gym = monthly('City Gym', '2026-01', 12, 89).filter((c) => !c.date.startsWith('2026-05'));
     // Posted a week late in August, on time again in September.
@@ -553,6 +568,20 @@ describe('a bill filed under Bills & Utilities', () => {
     expect(explainRecurring(power, 'Power Co', { ...options, bills: new Set() }).why.reason).toBe(
       'parts',
     );
+  });
+
+  it('starts its schedule after a long break: one charge a year before the rest', () => {
+    // A bill from a year before, then eleven monthly ones; two of those are within 1%.
+    const bills11 = [410, 330, 250, 251, 190, 160, 205, 290, 230, 140, 150];
+    const power = filed([
+      charge('Power Co', '2025-01-02', 520),
+      ...monthly('Power Co', '2026-01', 11, bills11, 28),
+    ]);
+    const [item] = findBills(power).items;
+    expect(item).toMatchObject({ every: 'month', steady: false, first: '2026-01-28' });
+    expect(item?.transactionIds).toHaveLength(11);
+    const options = { today: TODAY, answers: new Map<string, boolean>(), bills };
+    expect(explainRecurring(power, 'Power Co', options).why).toEqual({ reason: 'listed' });
   });
 
   it('needs its last three the same for one price', () => {

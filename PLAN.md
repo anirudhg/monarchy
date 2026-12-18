@@ -317,7 +317,7 @@ Spec: see `docs/requirements.md`.
       third newest; a one-off match doesn't count (user feedback, Dec 2026; decision 0021).
 - [x] Recurring: a price settles once the last two charges match (three for a bill); bills under
       Bills & Utilities are listed though they swing, and keep their schedule through an extra
-      charge; paid in full by the two that decide is reimbursed (user feedback, Dec 2026: a power
+      charge; a schedule starts again after a long break; paid in full by the two that decide is reimbursed (user feedback, Dec 2026: a power
       bill wasn't listed; decision 0021).
 - [ ] Month exclusion
 

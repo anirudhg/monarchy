@@ -139,8 +139,11 @@ unmarked another).
 - **Bills vary by nature**, so a bill that swings more than double over the year (power in winter
   and summer) is listed without asking, at about its average with its range. Its schedule also
   holds through extra charges, such as a second bill one month: one in four at most is set aside,
-  and isn't part of it. A power bill had been missed this way, with "Several amounts, each
-  checked on its own."
+  and isn't part of it.
+- **A schedule can start again after a long break** (over four months): charges that keep no
+  schedule as a whole are tried from the last such gap on, three at least. A power bill had been
+  missed this way, with "Several amounts, each checked on its own.": one charge a year before
+  the rest broke its monthly schedule.
 - **Paid in full by the two charges that decide** (the latest two, or the second and third
   newest) is reimbursed, net $0, even when the amount is an average after an old price. Otherwise
   what's paid back is the newer one's credit ("part reimbursed").

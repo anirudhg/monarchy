@@ -152,6 +152,25 @@ function priceChange(amounts: readonly number[], bill: boolean): { at: number } 
   return held ? { at } : 'varies';
 }
 
+/** A gap this long (four months) is a break: a schedule can start again after it. */
+const BREAK_DAYS = 120;
+
+/**
+ * For charges that keep no schedule as a whole: the schedule of those since the last long break
+ * (one old charge a year before the rest), three at least, and for a bill through extra charges.
+ */
+function sinceBreak(
+  charges: readonly Charge[],
+  bill: boolean,
+): { schedule: Schedule; kept: Charge[] } | undefined {
+  const gaps = gapsOf(charges);
+  const cut = gaps.findLastIndex((g) => g > BREAK_DAYS) + 1;
+  const recent = charges.slice(cut);
+  const schedule = cut > 0 && recent.length >= 3 ? scheduleOf(recent) : undefined;
+  if (schedule) return { schedule, kept: recent };
+  return bill ? billScheduleOf(recent) : undefined;
+}
+
 /**
  * A bill's schedule through extra charges (a second bill one month): charges too soon after the
  * one before are set aside, one in four at most. The charges that keep it, oldest first.
@@ -312,9 +331,9 @@ function foundIn(
     const loose =
       parts.length === 0 && answers.get(key) === true ? looseScheduleOf(charges) : undefined;
     const whole = schedule ?? loose;
-    const billed = !whole && bill && parts.length < 2 ? billScheduleOf(charges) : undefined;
+    const since = !whole && parts.length < 2 ? sinceBreak(charges, bill) : undefined;
     if (whole) found.push(describe(key, charges, whole, asOf, bill));
-    else if (billed) found.push(describe(key, billed.kept, billed.schedule, asOf, bill));
+    else if (since) found.push(describe(key, since.kept, since.schedule, asOf, bill));
     else found.push(...parts);
   }
   return found.sort((a, b) => b.perYear - a.perYear);
