@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -344,8 +344,10 @@ describe('cash flow', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
     await user.click(screen.getByRole('button', { name: 'Combine' }));
-    // The chart redraws once the split is saved.
-    expect(await screen.findByRole('button', { name: /^Food & Dining, / })).toBeVisible();
+    // The chart redraws once the split is saved, and shows once it has (flaky in CI otherwise).
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
+    });
   });
 });
 
