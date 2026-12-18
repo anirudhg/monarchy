@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Transaction } from '../domain/model';
 import { minor } from '../domain/money';
+import { ONE_OFF_TAG } from '../domain/tags';
 import { deleteSubcategory, setSubcategoryArchived } from './categories';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
@@ -67,7 +68,7 @@ function transaction(id: string, householdId: string, merchant: string): Transac
     bankCategory: null,
     subcategoryId: null,
     categorySource: null,
-    oneOff: false,
+    tagIds: [],
     note: null,
     dedupKey: id,
     createdAt: '2026-12-01T00:00:00Z',
@@ -227,5 +228,18 @@ describe('deleting a sub-category with rules', () => {
     expect(rules.map((r) => r.id)).toEqual([kept.id]);
     expect(rules[0]?.subcategoryId).toBe(sub('electronics'));
     expect(dropped.id).not.toBe(kept.id);
+  });
+
+  it('keeps a rule that also tags, now only tagging', async () => {
+    const { db, household, deps, sub } = await setup();
+    const rule = await saveRule(
+      db,
+      household.id,
+      input('lego', sub('gifts'), { tagIds: [ONE_OFF_TAG] }),
+      [],
+      deps,
+    );
+    await deleteSubcategory(db, household.id, sub('gifts'), null);
+    expect(await listRules(db, household.id)).toEqual([{ ...rule, subcategoryId: null }]);
   });
 });

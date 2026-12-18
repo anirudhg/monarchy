@@ -73,7 +73,7 @@ function deposit(date: string, cents: number, merchant = 'Example Co Payroll'): 
     bankCategory: null,
     subcategoryId: 'sub-pay',
     categorySource: 'rule',
-    oneOff: false,
+    tagIds: [],
     note: null,
     dedupKey: `k${String(next)}`,
     createdAt: '2026-01-01T00:00:00Z',

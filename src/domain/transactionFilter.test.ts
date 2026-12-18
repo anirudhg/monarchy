@@ -3,6 +3,8 @@ import { minor } from './money';
 import {
   applyFilter,
   datePreset,
+  sameFilter,
+  withoutTags,
   isFiltered,
   NO_FILTER,
   searchTransactions,
@@ -17,15 +19,16 @@ const tx = (
   amount: number,
   subcategoryId: string | null,
   accountId = 'card',
-) => ({ id, date, amount: minor(amount), subcategoryId, accountId }) satisfies FilterTarget;
+  tagIds: string[] = [],
+) => ({ id, date, amount: minor(amount), subcategoryId, accountId, tagIds }) satisfies FilterTarget;
 
 // Newest first, as storage lists them.
 const list = [
   tx('t1', '2026-12-10', -2500, 'groceries'),
   tx('t2', '2026-12-01', 120000, 'paychecks', 'checking'),
   tx('t3', '2026-11-20', -900, null),
-  tx('t4', '2026-11-20', -50000, 'travel'),
-  tx('t5', '2026-10-31', 2500, 'groceries'),
+  tx('t4', '2026-11-20', -50000, 'travel', 'card', ['kids', 'one-off']),
+  tx('t5', '2026-10-31', 2500, 'groceries', 'card', ['kids']),
 ];
 const ids = (ts: readonly { id: string }[]) => ts.map((t) => t.id);
 
@@ -63,8 +66,62 @@ describe('applyFilter', () => {
   });
 
   it('combines categories and dates', () => {
-    const filter = { subcategories: ['groceries'], accounts: null, from: '2026-11-01', to: null };
+    const filter = { ...NO_FILTER, subcategories: ['groceries'], from: '2026-11-01' };
     expect(ids(applyFilter(list, filter))).toEqual(['t1']);
+  });
+
+  it('keeps only transactions with any of the chosen tags', () => {
+    const filter = { ...NO_FILTER, onlyTags: ['kids'] };
+    expect(isFiltered(filter)).toBe(true);
+    expect(ids(applyFilter(list, filter))).toEqual(['t4', 't5']);
+    expect(ids(applyFilter(list, { ...NO_FILTER, onlyTags: ['one-off', 'kids'] }))).toEqual([
+      't4',
+      't5',
+    ]);
+  });
+
+  it('leaves out transactions with any of the chosen tags', () => {
+    const filter = { ...NO_FILTER, leaveOutTags: ['one-off'] };
+    expect(isFiltered(filter)).toBe(true);
+    expect(ids(applyFilter(list, filter))).toEqual(['t1', 't2', 't3', 't5']);
+  });
+
+  it('combines only with and leave out: kids, without the one-offs', () => {
+    const filter = { ...NO_FILTER, onlyTags: ['kids'], leaveOutTags: ['one-off'] };
+    expect(ids(applyFilter(list, filter))).toEqual(['t5']);
+  });
+});
+
+describe('withoutTags', () => {
+  it('drops tags that are gone, wherever they’re ticked', () => {
+    const filter = { ...NO_FILTER, onlyTags: ['kids', 'gone'], leaveOutTags: ['gone'] };
+    expect(withoutTags(filter, (id) => id === 'gone')).toEqual({
+      ...NO_FILTER,
+      onlyTags: ['kids'],
+    });
+  });
+});
+
+describe('sameFilter', () => {
+  it('ignores the order things were ticked in', () => {
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER })).toBe(true);
+    expect(
+      sameFilter(
+        { ...NO_FILTER, subcategories: ['a', null], onlyTags: ['x', 'y'] },
+        { ...NO_FILTER, subcategories: [null, 'a'], onlyTags: ['y', 'x'] },
+      ),
+    ).toBe(true);
+  });
+
+  it('tells every part apart', () => {
+    const some = { ...NO_FILTER, accounts: ['card'] };
+    expect(sameFilter(NO_FILTER, some)).toBe(false);
+    expect(sameFilter(some, { ...NO_FILTER, accounts: [] })).toBe(false);
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER, subcategories: [] })).toBe(false);
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER, leaveOutTags: ['x'] })).toBe(false);
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER, onlyTags: ['x'] })).toBe(false);
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER, from: '2026-01-01' })).toBe(false);
+    expect(sameFilter(NO_FILTER, { ...NO_FILTER, to: '2026-01-01' })).toBe(false);
   });
 });
 

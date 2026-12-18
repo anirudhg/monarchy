@@ -14,7 +14,7 @@ import {
 } from './PaycheckSetup';
 import { PaycheckScreen, PaychecksScreen } from './Paychecks';
 import { MigrationFailedError } from '../storage/db';
-import { getSettingsSummary, setAiEnabled } from '../storage/settings';
+import { getSavedReports, getSettingsSummary, saveReport, setAiEnabled } from '../storage/settings';
 import { requestPersistentStorage, type PersistenceStatus } from '../storage/persistence';
 import { AiBanner } from './AiBanner';
 import { EditAccount } from './AccountSheet';
@@ -26,8 +26,9 @@ import { isAppleMobile } from './device';
 import { ImportScreen } from './ImportScreen';
 import { InstallCard } from './InstallCard';
 import { installHelp, isStandalone } from './install';
-import { DEFAULT_REPORT, ReportsScreen, type ReportView } from './ReportsScreen';
+import { DEFAULT_REPORT, openReports, ReportsScreen, type ReportView } from './ReportsScreen';
 import { RulesScreen } from './RulesScreen';
+import { TagsScreen } from './TagsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatementsGuide } from './StatementsGuide';
 import { UsageScreen } from './UsageScreen';
@@ -38,6 +39,12 @@ import { useHistoryBack } from './useHistoryBack';
 import { useSwipeBack } from './useSwipeBack';
 import { useStorage } from './useStorage';
 import type { Id } from '../domain/model';
+import {
+  reportFilter,
+  type Report,
+  type SavedReport,
+  type SavedReports,
+} from '../domain/savedReports';
 import { NO_FILTER } from '../domain/transactionFilter';
 
 const TABS = [
@@ -61,6 +68,7 @@ type Page =
   | { kind: 'statements' }
   | { kind: 'categories' }
   | { kind: 'rules' }
+  | { kind: 'tags' }
   | { kind: 'usage' }
   | { kind: 'paychecks' }
   | { kind: 'paycheck'; id: Id }
@@ -78,6 +86,7 @@ const PAGE_TITLE: Record<Page['kind'], string> = {
   statements: 'Get statements',
   categories: 'Categories',
   rules: 'Rules',
+  tags: 'Tags',
   usage: 'Usage',
   paychecks: 'Paychecks',
   paycheck: 'Paycheck',
@@ -185,6 +194,34 @@ export function App() {
     setDataVersion((v) => v + 1);
   }, []);
   const ai = useAiJob(ready, reload);
+  // What each report opens with (decision 0031): read once the data is open.
+  const [savedReports, setSavedReports] = useState<SavedReports>({});
+  const readyDb = ready?.db;
+  const householdId = ready?.household.id;
+  useEffect(() => {
+    if (!readyDb || householdId === undefined) return;
+    let live = true;
+    getSavedReports(readyDb, householdId)
+      .then((saved) => {
+        if (!live) return;
+        setSavedReports(saved);
+        setReportView(openReports(saved));
+      })
+      .catch((e: unknown) => {
+        console.error(e);
+      });
+    return () => {
+      live = false;
+    };
+  }, [readyDb, householdId]);
+  const saveReportView = async (report: Report, one: SavedReport) => {
+    if (!readyDb || householdId === undefined) return;
+    await saveReport(readyDb, householdId, report, one);
+    setSavedReports((before) => ({
+      ...before,
+      [report]: { ...one, filter: reportFilter(one.filter) },
+    }));
+  };
   // Turns AI on and runs it, opening "Set up AI" first if there's no key yet.
   const turnOnAi = () => {
     if (!ready) return;
@@ -381,6 +418,21 @@ export function App() {
                         }}
                       />
                       <RulesScreen db={storage.db} household={storage.household} />
+                    </>
+                  )}
+                  {page.kind === 'tags' && (
+                    <>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
+                      <TagsScreen
+                        db={storage.db}
+                        household={storage.household}
+                        onChanged={reload}
+                      />
                     </>
                   )}
                   {page.kind === 'paychecks' && (
@@ -598,6 +650,8 @@ export function App() {
                 dataVersion={dataVersion}
                 view={reportView}
                 onViewChange={setReportView}
+                saved={savedReports}
+                onSave={saveReportView}
                 onEdited={reload}
                 onSetUpPaycheck={setUpPaycheck}
                 onPaycheckNotNow={
@@ -619,6 +673,9 @@ export function App() {
                 }}
                 onRules={() => {
                   open({ kind: 'rules' });
+                }}
+                onTags={() => {
+                  open({ kind: 'tags' });
                 }}
                 onPaychecks={() => {
                   open({ kind: 'paychecks' });

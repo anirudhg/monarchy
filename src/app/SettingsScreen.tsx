@@ -30,6 +30,7 @@ export function SettingsScreen({
   dataVersion,
   onCategories,
   onRules,
+  onTags,
   onPaychecks,
   onSetUpAi,
   onStartAi,
@@ -44,6 +45,8 @@ export function SettingsScreen({
   onCategories: () => void;
   /** Opens Rules as its own page. */
   onRules: () => void;
+  /** Opens Tags as its own page. */
+  onTags: () => void;
   /** Opens Paychecks as its own page. */
   onPaychecks: () => void;
   onSetUpAi: () => void;
@@ -118,6 +121,9 @@ export function SettingsScreen({
         </button>
         <button type="button" className="nav-row" onClick={onRules}>
           Rules
+        </button>
+        <button type="button" className="nav-row" onClick={onTags}>
+          Tags
         </button>
         <button type="button" className="nav-row" onClick={onPaychecks}>
           Paychecks

@@ -8,6 +8,7 @@ import {
   NO_FILTER,
   sortTransactions,
   totalOf,
+  withoutTags,
   type TransactionFilter,
   type TransactionSort,
 } from '../domain/transactionFilter';
@@ -16,6 +17,7 @@ import { listAccounts } from '../storage/accounts';
 import { countAskable } from '../storage/ai';
 import { listCategoryTree } from '../storage/households';
 import { listRules } from '../storage/rules';
+import { listTags } from '../storage/tags';
 import type { MonarchyDb } from '../storage/schema';
 import { getSettingsSummary } from '../storage/settings';
 import { listTransactions } from '../storage/transactions';
@@ -84,20 +86,32 @@ export function TransactionsScreen({
   const [editing, setEditing] = useState<Transaction | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules, askable, settings] = await Promise.all([
+      const [transactions, accounts, tree, rules, askable, settings, tags] = await Promise.all([
         listTransactions(db, household.id),
         listAccounts(db, household.id),
         listCategoryTree(db, household.id),
         listRules(db, household.id),
         countAskable(db, household.id),
         getSettingsSummary(db, household.id),
+        listTags(db, household.id),
       ]);
+      const tagName = new Map(tags.map((t) => [t.id, t.name]));
       const accountName = new Map(accounts.map((a) => [a.id, a.name]));
       const subcategoryName = new Map(
         tree.flatMap(({ subcategories }) => subcategories.map((s) => [s.id, s.name] as const)),
       );
       const aiOn = settings.aiEnabled && settings.keyHint !== null;
-      return { transactions, accountName, subcategoryName, tree, rules, askable, aiOn };
+      return {
+        transactions,
+        accountName,
+        subcategoryName,
+        tree,
+        rules,
+        askable,
+        aiOn,
+        tags,
+        tagName,
+      };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
@@ -106,7 +120,8 @@ export function TransactionsScreen({
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
-  const { transactions, accountName, subcategoryName, tree, rules, askable, aiOn } = data.value;
+  const { transactions, accountName, subcategoryName, tree, rules, askable, aiOn, tags, tagName } =
+    data.value;
 
   if (transactions.length === 0) {
     return (
@@ -117,8 +132,10 @@ export function TransactionsScreen({
     );
   }
 
+  // A tag deleted since it was ticked no longer counts.
+  const filter = withoutTags(view.filter, (id) => !tagName.has(id));
   const shown = sortTransactions(
-    searchTransactions(applyFilter(transactions, view.filter), view.search),
+    searchTransactions(applyFilter(transactions, filter), view.search),
     view.sort,
   );
   const searching = view.search.trim() !== '';
@@ -131,7 +148,7 @@ export function TransactionsScreen({
     byMonth.set(month, list);
   }
   const months = [...byMonth.keys()];
-  const filtered = isFiltered(view.filter);
+  const filtered = isFiltered(filter);
   const change = (next: TransactionView) => {
     setMonthsShown(MONTHS_PER_PAGE);
     setRowsShown(ROWS_PER_PAGE);
@@ -211,7 +228,7 @@ export function TransactionsScreen({
           <p className="small">
             {filtered && (
               <>
-                {describeFilter(view.filter, subcategoryName, accountName)}
+                {describeFilter(filter, subcategoryName, accountName, tagName)}
                 <br />
               </>
             )}
@@ -275,8 +292,9 @@ export function TransactionsScreen({
         <FilterSheet
           tree={tree}
           accounts={[...accountName].map(([id, name]) => ({ id, name }))}
+          tags={tags}
           transactions={transactions}
-          filter={view.filter}
+          filter={filter}
           today={todayIso()}
           onApply={(filter) => {
             setFiltering(false);

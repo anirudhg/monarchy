@@ -61,7 +61,7 @@ function txn(
     bankCategory: 'Groceries',
     subcategoryId,
     categorySource,
-    oneOff: true,
+    tagIds: ['one-off'],
     note: 'a note',
     dedupKey: id,
     createdAt: '2026-12-01T00:00:00Z',

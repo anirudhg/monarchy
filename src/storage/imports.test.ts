@@ -334,6 +334,44 @@ describe('commitImport', () => {
     });
   });
 
+  it('tags new transactions with every matching rule’s tags', async () => {
+    const { db, household, account, deps } = await setup();
+    const rows = keyRows([row('2026-11-03', -625, 'SQ *BLUE BOTTLE COFFEE')]);
+    const base = {
+      householdId: household.id,
+      field: 'description',
+      match: 'contains',
+      minAmount: null,
+      maxAmount: null,
+      fromDate: null,
+      toDate: null,
+      savedAt: '2026-12-01T00:00:00Z',
+    } as const;
+    await commitImport(
+      db,
+      {
+        ...commitFor({ householdId: household.id, accountId: account.id }, rows),
+        rules: [
+          {
+            ...base,
+            id: 'r1',
+            text: 'blue',
+            subcategoryId: 'sub-coffee',
+            tagIds: ['treats'],
+            // The newest rule's tags come first.
+            savedAt: '2026-12-02T00:00:00Z',
+          },
+          { ...base, id: 'r2', text: 'bottle', subcategoryId: null, tagIds: ['kids', 'treats'] },
+        ],
+      },
+      deps,
+    );
+    expect((await listTransactions(db, household.id))[0]).toMatchObject({
+      subcategoryId: 'sub-coffee',
+      tagIds: ['treats', 'kids'],
+    });
+  });
+
   it('with AI off, files the rest by the bank’s category, after rules', async () => {
     const { db, household, account, deps } = await setup();
     const groceries = (await listCategoryTree(db, household.id))

@@ -451,7 +451,7 @@ export function withPaychecks(
         bankCategory: null,
         subcategoryId: subcategories.espp,
         categorySource: null,
-        oneOff: false,
+        tagIds: [],
         note: null,
         dedupKey: '',
         createdAt: template.createdAt,

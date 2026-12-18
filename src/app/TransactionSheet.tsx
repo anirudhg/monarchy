@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CategoryTree } from '../domain/categories';
-import type { Household, Id, Rule, RuleCriteria, Transaction } from '../domain/model';
+import type { Household, Id, Rule, RuleCriteria, Tag, Transaction } from '../domain/model';
 import { formatMoney, minor } from '../domain/money';
 import { usageForPick, type NewSubcategoryOffer, type PickSource } from '../domain/picker';
 import {
@@ -16,6 +16,7 @@ import { suggestRule } from '../domain/rules';
 import type { UsageCounts } from '../domain/usage';
 import { CategoryChangeError } from '../storage/categories';
 import { listPaychecks } from '../storage/paychecks';
+import { listTags, setTransactionTags, TagChangeError } from '../storage/tags';
 import { loadGuesses, pickCategory } from '../storage/picker';
 import type { MonarchyDb } from '../storage/schema';
 import { listTransactions } from '../storage/transactions';
@@ -28,6 +29,7 @@ import { PayRows } from './PaycheckSetup';
 import { RuleSheet } from './RuleSheet';
 import { describeCriteria } from './ruleText';
 import { Sheet } from './Sheet';
+import { TagPicker, tagNames } from './TagPicker';
 import { useAsync } from './useAsync';
 
 interface Props {
@@ -49,6 +51,7 @@ interface Props {
 type Step =
   | { kind: 'file' }
   | { kind: 'pick' }
+  | { kind: 'tags' }
   | { kind: 'new'; offer: NewSubcategoryOffer }
   | { kind: 'offer'; subcategoryId: Id; suggestion: RuleCriteria }
   | { kind: 'rule'; subcategoryId: Id; suggestion: RuleCriteria };
@@ -68,6 +71,33 @@ export function TransactionSheet({
   const [step, setStep] = useState<Step>({ kind: 'file' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Tags save as they're ticked, so the list under the sheet needs a reload on close.
+  const [tagIds, setTagIds] = useState<readonly Id[]>(t.tagIds);
+  const [tagsChanged, setTagsChanged] = useState(false);
+  const loadedTags = useAsync(() => listTags(db, household.id), [db, household.id]);
+  const [madeTags, setMadeTags] = useState<Tag[] | null>(null);
+  const tags = madeTags ?? (loadedTags.status === 'ready' ? loadedTags.value : []);
+  const closeSheet = (changed: boolean) => {
+    onClose(changed || tagsChanged);
+  };
+
+  const retag = async (next: Id[], all: Tag[]) => {
+    const before = tagIds;
+    setTagIds(next);
+    setMadeTags(all);
+    setError(null);
+    try {
+      await setTransactionTags(db, household.id, t.id, next);
+      setTagsChanged(true);
+    } catch (e) {
+      setTagIds(before);
+      if (!(e instanceof TagChangeError)) console.error(e);
+      setError(
+        e instanceof TagChangeError ? e.message : 'Something went wrong. Nothing was changed.',
+      );
+      setStep({ kind: 'file' });
+    }
+  };
 
   const record = (counts: UsageCounts) => {
     addUsage(db, household.id, counts).catch((e: unknown) => {
@@ -123,7 +153,7 @@ export function TransactionSheet({
       record(usageForPick(source));
       const entry = current.find((e) => e.subcategories.some((s) => s.id === choice));
       if (choice === null || !entry) {
-        onClose(true);
+        closeSheet(true);
         return;
       }
       setStep({
@@ -157,7 +187,7 @@ export function TransactionSheet({
         }}
         onClose={() => {
           // The transaction itself was already saved.
-          onClose(true);
+          closeSheet(true);
         }}
       />
     );
@@ -170,7 +200,7 @@ export function TransactionSheet({
       <Sheet
         title="Make a rule from this?"
         onClose={() => {
-          onClose(true);
+          closeSheet(true);
         }}
       >
         <p>Categorized as {subName}.</p>
@@ -190,7 +220,7 @@ export function TransactionSheet({
           type="button"
           className="secondary"
           onClick={() => {
-            onClose(true);
+            closeSheet(true);
           }}
         >
           Not now
@@ -222,6 +252,21 @@ export function TransactionSheet({
     );
   }
 
+  if (step.kind === 'tags') {
+    return (
+      <TagPicker
+        db={db}
+        household={household}
+        tags={tags}
+        picked={tagIds}
+        onChange={(next, all) => void retag(next, all)}
+        onDone={() => {
+          setStep({ kind: 'file' });
+        }}
+      />
+    );
+  }
+
   if (step.kind === 'pick') {
     return (
       <CategoryPicker
@@ -248,7 +293,7 @@ export function TransactionSheet({
     <Sheet
       title={t.merchant}
       onClose={() => {
-        onClose(false);
+        closeSheet(false);
       }}
     >
       <p className="tx-sheet-amount">
@@ -294,6 +339,21 @@ export function TransactionSheet({
           </div>
         </div>
       )}
+      <button
+        type="button"
+        className="field-button"
+        aria-label={`Tags: ${tagNames(tags, tagIds)}`}
+        disabled={loadedTags.status !== 'ready'}
+        onClick={() => {
+          setStep({ kind: 'tags' });
+        }}
+      >
+        <span className="muted small">Tags</span>
+        <span className="field-button-value">
+          {tagNames(tags, tagIds)}
+          <span aria-hidden="true"> ›</span>
+        </span>
+      </button>
       {paycheck.status === 'ready' && paycheck.value?.template && (
         <section className="sheet-section" aria-label="Paycheck">
           <PayRows
@@ -314,7 +374,7 @@ export function TransactionSheet({
                   type="button"
                   onClick={() => {
                     const id = paycheck.value?.template?.id;
-                    onClose(false);
+                    closeSheet(false);
                     if (id) onSetUpPaycheck(id, t.id);
                   }}
                 >
@@ -331,7 +391,7 @@ export function TransactionSheet({
           <button
             type="button"
             onClick={() => {
-              onClose(false);
+              closeSheet(false);
               onSetUpPaycheck(null, t.id);
             }}
           >
@@ -348,7 +408,7 @@ export function TransactionSheet({
         type="button"
         className="secondary"
         onClick={() => {
-          onClose(false);
+          closeSheet(false);
         }}
       >
         Close

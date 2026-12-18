@@ -9,7 +9,7 @@ import type {
 } from '../domain/model';
 import { subcategoryForBank } from '../domain/bankCategories';
 import type { CategoryTree } from '../domain/categories';
-import { newestMatch, renameFor } from '../domain/rules';
+import { newestMatch, renameFor, tagsFor } from '../domain/rules';
 import type { CurrencyCode } from '../domain/money';
 import { daysBetween } from '../import/dates';
 import { NEAR_MATCH_DAYS, type ExistingTransaction, type PlannedRow } from '../import/plan';
@@ -156,7 +156,7 @@ export async function commitImports(
           bankCategory: row.bankCategory,
           subcategoryId: rule?.subcategoryId ?? fromBank,
           categorySource: rule ? 'rule' : fromBank !== null ? 'bank' : null,
-          oneOff: false,
+          tagIds: tagsFor(commit.rules, row),
           note: null,
           dedupKey: row.dedupKey,
           createdAt: now,

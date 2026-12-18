@@ -1,9 +1,10 @@
 import type { Id, Rule, RuleCriteria } from '../domain/model';
-import { checkCriteria, renameFor, type CategoryChange } from '../domain/rules';
+import { checkCriteria, renameFor, type CategoryChange, type TagChange } from '../domain/rules';
 import { normalizeMerchant } from '../import/merchant';
 import { abortQuietly } from './abort';
 import { defaultDeps, type Deps } from './households';
 import type { MonarchyDb } from './schema';
+import { checkTags } from './tags';
 
 /** A rule change that can't be made. The message is safe to show. */
 export class RuleChangeError extends Error {
@@ -11,13 +12,19 @@ export class RuleChangeError extends Error {
 }
 
 export interface RuleInput extends RuleCriteria {
-  subcategoryId: Id;
+  /** Null: the rule only tags. */
+  subcategoryId: Id | null;
+  /** Tags to add to what it matches. Empty or absent: none. */
+  tagIds?: Id[];
   /** A merchant name to give what it matches. Empty or absent: none. */
   rename?: string;
 }
 
 function begin(db: MonarchyDb) {
-  return db.transaction(['rules', 'categories', 'subcategories', 'transactions'], 'readwrite');
+  return db.transaction(
+    ['rules', 'categories', 'subcategories', 'transactions', 'tags'],
+    'readwrite',
+  );
 }
 type Tx = ReturnType<typeof begin>;
 
@@ -65,7 +72,7 @@ async function checkSubcategory(
 }
 
 /**
- * Create a rule (no `id`) or save an edit, and apply the category changes you
+ * Create a rule (no `id`) or save an edit, and apply the category and tag changes you
  * chose from its summary, all in one transaction. Saving makes it the newest
  * rule, so it wins over any other rule that matches the same transaction.
  */
@@ -73,12 +80,16 @@ export async function saveRule(
   db: MonarchyDb,
   householdId: Id,
   input: RuleInput & { id?: Id },
-  changes: readonly CategoryChange[],
+  changes: readonly (CategoryChange | TagChange)[],
   deps: Deps = defaultDeps,
 ): Promise<Rule> {
   const problem = checkCriteria(input);
   if (problem) throw new RuleChangeError(problem);
   const rename = input.rename?.trim().replace(/\s+/g, ' ') ?? '';
+  const tagIds = [...new Set(input.tagIds ?? [])];
+  if (input.subcategoryId === null && tagIds.length === 0) {
+    throw new RuleChangeError('Choose a category or a tag.');
+  }
 
   const tx = begin(db);
   try {
@@ -88,7 +99,10 @@ export async function saveRule(
         throw new RuleChangeError('That rule no longer exists.');
       }
     }
-    await checkSubcategory(tx, householdId, input.subcategoryId, { allowArchived: false });
+    if (input.subcategoryId !== null) {
+      await checkSubcategory(tx, householdId, input.subcategoryId, { allowArchived: false });
+    }
+    await checkTags(tx.objectStore('tags'), householdId, tagIds);
 
     const before = input.id === undefined ? undefined : await tx.objectStore('rules').get(input.id);
     const rule: Rule = {
@@ -103,6 +117,7 @@ export async function saveRule(
       toDate: input.toDate,
       ...(input.direction && { direction: input.direction }),
       subcategoryId: input.subcategoryId,
+      ...(tagIds.length > 0 && { tagIds }),
       ...(rename && { rename }),
       savedAt: deps.clock.now().toISOString(),
     };
@@ -113,6 +128,12 @@ export async function saveRule(
       const transaction = await transactions.get(change.transactionId);
       if (transaction?.householdId !== householdId) {
         throw new RuleChangeError('Some of those transactions no longer exist.');
+      }
+      if ('add' in change) {
+        await checkTags(tx.objectStore('tags'), householdId, change.add);
+        const added = [...new Set([...transaction.tagIds, ...change.add])];
+        await transactions.put({ ...transaction, tagIds: added });
+        continue;
       }
       if (change.subcategoryId !== null) {
         // Re-filing through another rule may land in an archived sub-category; that's its rule's choice.

@@ -1,10 +1,13 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CsvLayout } from '../domain/model';
+import { NO_FILTER } from '../domain/transactionFilter';
 import { openMonarchyDb } from './db';
 import {
+  getSavedReports,
   getSettingsSummary,
   listCsvLayouts,
+  saveReport,
   removeApiKey,
   saveApiKey,
   saveCsvLayout,
@@ -111,5 +114,44 @@ describe('csv layouts', () => {
       ['columns:4', 'Credit union'],
     ]);
     expect(await listCsvLayouts(db, 'h2')).toEqual([]);
+  });
+});
+
+describe('saved reports', () => {
+  it('keeps each report’s own saved filter, for this household only', async () => {
+    const db = await freshDb();
+    expect(await getSavedReports(db, 'h1')).toEqual({});
+    const kids = { ...NO_FILTER, onlyTags: ['kids'], leaveOutTags: ['one-off'] };
+    await saveReport(db, 'h1', 'spending', { filter: kids, period: 'year' });
+    await saveReport(db, 'h1', 'recurring', { filter: NO_FILTER, every: 'month' });
+    await saveReport(db, 'h1', 'spending', { filter: kids, period: 'month' });
+    expect(await getSavedReports(db, 'h1')).toEqual({
+      spending: { filter: kids, period: 'month' },
+      recurring: { filter: NO_FILTER, every: 'month' },
+    });
+    expect(await getSavedReports(db, 'h2')).toEqual({});
+  });
+
+  it('never saves dates: the report’s period sets them', async () => {
+    const db = await freshDb();
+    await saveReport(db, 'h1', 'trends', {
+      filter: { ...NO_FILTER, from: '2026-01-01', to: '2026-12-31' },
+    });
+    expect((await getSavedReports(db, 'h1')).trends?.filter).toEqual(NO_FILTER);
+  });
+
+  it('reads a filter saved before a part existed with that part empty', async () => {
+    const db = await freshDb();
+    await db.put('settings', {
+      householdId: 'h1',
+      aiEnabled: false,
+      apiKey: null,
+      // As if saved before tags existed.
+      savedReports: { cashFlow: { filter: { subcategories: null, accounts: ['a1'] } } },
+    } as unknown as Parameters<typeof db.put<'settings'>>[1]);
+    expect((await getSavedReports(db, 'h1')).cashFlow?.filter).toEqual({
+      ...NO_FILTER,
+      accounts: ['a1'],
+    });
   });
 });

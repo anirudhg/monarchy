@@ -3,9 +3,11 @@ import type { CategoryTree } from '../domain/categories';
 import type { Household } from '../domain/model';
 import { listCategoryTree } from '../storage/households';
 import { listRules } from '../storage/rules';
+import { listTags } from '../storage/tags';
 import type { MonarchyDb } from '../storage/schema';
 import { RuleSheet, type RuleTask } from './RuleSheet';
 import { describeCriteria } from './ruleText';
+import { tagNames } from './TagPicker';
 import { useAsync } from './useAsync';
 
 const BLANK: RuleTask = {
@@ -28,11 +30,12 @@ export function RulesScreen({ db, household }: { db: MonarchyDb; household: Hous
   const [task, setTask] = useState<RuleTask | null>(null);
   const data = useAsync(
     async () => {
-      const [rules, tree] = await Promise.all([
+      const [rules, tree, tags] = await Promise.all([
         listRules(db, household.id),
         listCategoryTree(db, household.id),
+        listTags(db, household.id),
       ]);
-      return { rules, tree };
+      return { rules, tree, tags };
     },
     [db, household.id, version],
     { keepPrevious: true },
@@ -64,8 +67,16 @@ export function RulesScreen({ db, household }: { db: MonarchyDb; household: Hous
                   >
                     <span className="rule-match">{describeCriteria(rule, household.currency)}</span>
                     <span className="muted small">
-                      → {subName.get(rule.subcategoryId) ?? 'a deleted category'}
-                      {rule.rename !== undefined && ` · named ${rule.rename}`}
+                      →{' '}
+                      {[
+                        ...(rule.subcategoryId === null
+                          ? []
+                          : [subName.get(rule.subcategoryId) ?? 'a deleted category']),
+                        ...(rule.tagIds?.length
+                          ? [`tags ${tagNames(data.value.tags, rule.tagIds)}`]
+                          : []),
+                        ...(rule.rename === undefined ? [] : [`named ${rule.rename}`]),
+                      ].join(' · ')}
                     </span>
                   </button>
                 </li>

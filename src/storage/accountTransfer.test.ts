@@ -58,7 +58,7 @@ function txn(id: string, householdId: string, subcategoryId: string | null): Tra
     bankCategory: null,
     subcategoryId,
     categorySource: subcategoryId ? 'system' : null,
-    oneOff: false,
+    tagIds: [],
     note: null,
     dedupKey: id,
     createdAt: '2026-12-01T00:00:00Z',

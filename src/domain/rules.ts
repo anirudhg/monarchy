@@ -9,7 +9,14 @@ import type { CategoryKind, CategorySource, Id, Rule, RuleCriteria, Transaction 
 /** The parts of a transaction rules look at. */
 export type RuleTarget = Pick<
   Transaction,
-  'id' | 'merchant' | 'description' | 'amount' | 'date' | 'subcategoryId' | 'categorySource'
+  | 'id'
+  | 'merchant'
+  | 'description'
+  | 'amount'
+  | 'date'
+  | 'subcategoryId'
+  | 'categorySource'
+  | 'tagIds'
 >;
 
 /** A transaction's new category. */
@@ -124,14 +131,52 @@ function isNewer(a: Rule, b: Rule): boolean {
   return a.savedAt === b.savedAt ? a.id > b.id : a.savedAt > b.savedAt;
 }
 
-/** The rule that files this transaction: the most recently saved one that matches. */
-export function newestMatch(
-  rules: readonly Rule[],
-  t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
-): Rule | undefined {
-  let best: Rule | undefined;
+type Matchable = Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>;
+
+function newest<R extends Rule>(rules: readonly R[], t: Matchable): R | undefined {
+  let best: R | undefined;
   for (const r of rules) if (matches(r, t) && (!best || isNewer(r, best))) best = r;
   return best;
+}
+
+/** A rule that files what it matches into a sub-category (not one that only tags). */
+export type FilingRule = Rule & { subcategoryId: Id };
+
+const files = (r: Rule): r is FilingRule => r.subcategoryId !== null;
+
+/**
+ * The rule that files this transaction: the most recently saved one that matches and has a
+ * category. Rules that only tag never file.
+ */
+export function newestMatch(rules: readonly Rule[], t: Matchable): FilingRule | undefined {
+  return newest(rules.filter(files), t);
+}
+
+/** The tags every matching rule adds, newest rule first, each once. */
+export function tagsFor(rules: readonly Rule[], t: Matchable): Id[] {
+  const sorted = rules
+    .filter((r) => r.tagIds && matches(r, t))
+    .sort((a, b) => (isNewer(a, b) ? -1 : 1));
+  return [...new Set(sorted.flatMap((r) => r.tagIds ?? []))];
+}
+
+/** Tags a transaction gains: never any removed. */
+export interface TagChange {
+  transactionId: Id;
+  add: Id[];
+}
+
+/** The rule's matches that lack some of its tags, with the ones each lacks. */
+export function tagsToAdd(rule: Rule, transactions: readonly RuleTarget[]): TagChange[] {
+  const tags = rule.tagIds ?? [];
+  if (tags.length === 0) return [];
+  const changes: TagChange[] = [];
+  for (const t of transactions) {
+    if (!matches(rule, t)) continue;
+    const add = tags.filter((id) => !t.tagIds.includes(id));
+    if (add.length > 0) changes.push({ transactionId: t.id, add });
+  }
+  return changes;
 }
 
 /**
@@ -143,7 +188,7 @@ export function renameFor(
   t: Pick<RuleTarget, 'merchant' | 'description' | 'amount' | 'date'>,
 ): string | null {
   return (
-    newestMatch(
+    newest(
       rules.filter((r) => r.rename !== undefined),
       t,
     )?.rename ?? null
@@ -152,7 +197,10 @@ export function renameFor(
 
 function clashes(rule: Rule, others: readonly Rule[], candidates: readonly RuleTarget[]): Clash[] {
   const counts = new Map<Id, Clash>();
-  const rivals = others.filter((o) => o.id !== rule.id && o.subcategoryId !== rule.subcategoryId);
+  if (rule.subcategoryId === null) return [];
+  const rivals = others.filter(
+    (o) => o.id !== rule.id && o.subcategoryId !== null && o.subcategoryId !== rule.subcategoryId,
+  );
   for (const t of candidates) {
     for (const o of rivals) {
       if (!matches(o, t)) continue;
@@ -168,6 +216,8 @@ function clashes(rule: Rule, others: readonly Rule[], candidates: readonly RuleT
 function split(rule: Rule, candidates: readonly RuleTarget[]) {
   const toMove: RuleTarget[] = [];
   const handFiled: RuleTarget[] = [];
+  // A rule that only tags moves nothing.
+  if (rule.subcategoryId === null) return { toMove, handFiled };
   for (const t of candidates) {
     if (t.subcategoryId === rule.subcategoryId) continue;
     (t.categorySource === 'user' ? handFiled : toMove).push(t);
@@ -203,9 +253,11 @@ export function summarizeNewRule(
 }
 
 function fileUnder(rule: Rule, transactionIds: readonly Id[]): CategoryChange[] {
+  const { subcategoryId } = rule;
+  if (subcategoryId === null) return [];
   return transactionIds.map((transactionId) => ({
     transactionId,
-    subcategoryId: rule.subcategoryId,
+    subcategoryId,
     source: 'rule',
   }));
 }
@@ -262,10 +314,16 @@ export function summarizeEdit(
   const noLongerMatch: CategoryChange[] = [];
   const fresh: RuleTarget[] = [];
   for (const t of transactions) {
-    const own = t.subcategoryId === before.subcategoryId && matches(before, t);
+    const own =
+      before.subcategoryId !== null &&
+      t.subcategoryId === before.subcategoryId &&
+      matches(before, t);
     const matchesNow = matches(after, t);
-    if (own && matchesNow) {
-      if (after.subcategoryId !== before.subcategoryId) moving.push(t);
+    if (own && (matchesNow || after.subcategoryId === null)) {
+      // A rule that stops filing leaves what it filed where it is.
+      if (after.subcategoryId !== null && after.subcategoryId !== before.subcategoryId) {
+        moving.push(t);
+      }
     } else if (own) {
       const next = newestMatch(others, t);
       noLongerMatch.push({

@@ -1,5 +1,6 @@
 import type { AiLog } from './aiLog';
 import type { CurrencyCode, Minor } from './money';
+import type { SavedReports } from './savedReports';
 
 /**
  * Core data model. Everything belongs to a household: v1 has one, but
@@ -96,12 +97,24 @@ export interface Transaction {
   bankCategory: string | null;
   subcategoryId: Id | null;
   categorySource: CategorySource | null;
-  /** Explained one-off purchase (a crib, a hospital bill), excludable from trends. */
-  oneOff: boolean;
+  /** Its tags, in the order added (decision 0031). One-off is one of them. */
+  tagIds: Id[];
   note: string | null;
   /** Content fingerprint for duplicate detection; see the import module. */
   dedupKey: string;
   createdAt: IsoDateTime;
+}
+
+/**
+ * A label you give transactions, across categories: Kids, a trip (decision 0031). One-off is
+ * built in: it can be renamed but not deleted.
+ */
+export interface Tag {
+  id: Id;
+  householdId: Id;
+  name: string;
+  /** 'one-off' for the built-in tag. Absent: one you made. */
+  key?: 'one-off';
 }
 
 /** Which text a rule looks at: the cleaned-up merchant, or the bank's description as written. */
@@ -129,7 +142,10 @@ export interface RuleCriteria {
 export interface Rule extends RuleCriteria {
   id: Id;
   householdId: Id;
-  subcategoryId: Id;
+  /** Where it files what it matches. Null: it only tags (or renames). */
+  subcategoryId: Id | null;
+  /** Tags it adds to what it matches, whichever rule files it. Absent: none (decision 0031). */
+  tagIds?: Id[];
   /**
    * The merchant name to give what it matches ("Uber One" for Uber at $9.99), whoever filed
    * it. Absent: names stay as cleaned up.
@@ -159,6 +175,8 @@ export interface Settings {
   cleanupRules?: { updated: Id[]; check: Id[] };
   /** Columns chosen for other banks' CSV files, by layout key. Absent: none yet. */
   csvLayouts?: CsvLayout[];
+  /** What each report opens with, once you save it (decision 0031). Absent: none saved. */
+  savedReports?: SavedReports;
 }
 
 /**

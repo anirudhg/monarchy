@@ -66,7 +66,7 @@ function transaction(id: string, householdId: string, subcategoryId: string | nu
     bankCategory: null,
     subcategoryId,
     categorySource: subcategoryId ? 'bank' : null,
-    oneOff: false,
+    tagIds: [],
     note: null,
     dedupKey: id,
     createdAt: '2026-12-10T12:00:00Z',

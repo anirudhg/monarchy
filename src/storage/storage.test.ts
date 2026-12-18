@@ -72,6 +72,7 @@ describe('openMonarchyDb', () => {
         'rules',
         'settings',
         'subcategories',
+        'tags',
         'transactions',
         'usage',
       ].sort(),

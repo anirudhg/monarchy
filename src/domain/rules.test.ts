@@ -15,6 +15,8 @@ import {
   summarizeNewRule,
   type RuleTarget,
   renameFor,
+  tagsFor,
+  tagsToAdd,
 } from './rules';
 
 function criteria(text: string, extra: Partial<RuleCriteria> = {}): RuleCriteria {
@@ -30,7 +32,12 @@ function criteria(text: string, extra: Partial<RuleCriteria> = {}): RuleCriteria
   };
 }
 
-function rule(id: string, text: string, subcategoryId: string, extra: Partial<Rule> = {}): Rule {
+function rule(
+  id: string,
+  text: string,
+  subcategoryId: string | null,
+  extra: Partial<Rule> = {},
+): Rule {
   return {
     ...criteria(text),
     id,
@@ -56,6 +63,7 @@ function txn(
     date: '2026-12-01',
     subcategoryId,
     categorySource,
+    tagIds: [],
     ...extra,
   };
 }
@@ -162,6 +170,70 @@ describe('newestMatch', () => {
     const b = rule('b', 'amazon', 'gifts');
     expect(newestMatch([a, b], txn('t1', 'Amazon'))?.id).toBe('b');
     expect(newestMatch([b, a], txn('t1', 'Amazon'))?.id).toBe('b');
+  });
+});
+
+describe('rules that only tag', () => {
+  const kids = rule('kids', 'amazon', null, { tagIds: ['kids'], savedAt: '2026-12-09T00:00:00Z' });
+  const shopping = rule('shop', 'amazon', 'shopping', { savedAt: '2026-12-01T00:00:00Z' });
+
+  it('never file: the newest rule with a category does', () => {
+    expect(newestMatch([kids, shopping], txn('t1', 'Amazon'))?.id).toBe('shop');
+    expect(newestMatch([kids], txn('t1', 'Amazon'))).toBeUndefined();
+  });
+
+  it('can still rename', () => {
+    const named = { ...kids, rename: 'Amazon Kids' };
+    expect(renameFor([named, shopping], txn('t1', 'Amazon'))).toBe('Amazon Kids');
+  });
+
+  it('move nothing and clash with nothing', () => {
+    const transactions = [txn('t1', 'Amazon', null), txn('t2', 'Amazon', 'gifts', 'user')];
+    expect(summarizeNewRule(kids, transactions, [shopping])).toEqual({
+      toMove: [],
+      handFiled: [],
+      clashes: [],
+    });
+    // Nor does a rule with a category clash with them.
+    expect(summarizeNewRule(shopping, transactions, [kids]).clashes).toEqual([]);
+  });
+
+  it('leave their category alone when a rule drops its category', () => {
+    const transactions = [txn('t1', 'Amazon', 'shopping', 'rule')];
+    const summary = summarizeEdit(shopping, { ...shopping, subcategoryId: null }, transactions, []);
+    expect(summary.moving).toEqual([]);
+    expect(summary.noLongerMatch).toEqual([]);
+    expect(summary.newlyMatch).toEqual({ toMove: [], handFiled: [] });
+  });
+});
+
+describe('tagsFor', () => {
+  it('adds up the tags of every matching rule, whichever one files it', () => {
+    const rules = [
+      rule('a', 'amazon', 'shopping', { tagIds: ['kids'] }),
+      rule('b', 'amaz', null, { tagIds: ['kids', 'gifts'] }),
+      rule('c', 'costco', 'groceries', { tagIds: ['bulk'] }),
+      rule('d', 'amazon', 'gifts'),
+    ];
+    expect(tagsFor(rules, txn('t1', 'Amazon'))).toEqual(['kids', 'gifts']);
+    expect(tagsFor(rules, txn('t2', 'Target'))).toEqual([]);
+  });
+});
+
+describe('tagsToAdd', () => {
+  it('lists the matches missing some of the rule’s tags, and only what they’re missing', () => {
+    const tagging = rule('r', 'amazon', null, { tagIds: ['kids', 'gifts'] });
+    const transactions = [
+      txn('t1', 'Amazon'),
+      txn('t2', 'Amazon', null, null, { tagIds: ['kids'] }),
+      txn('t3', 'Amazon', null, null, { tagIds: ['gifts', 'kids', 'one-off'] }),
+      txn('t4', 'Costco'),
+    ];
+    expect(tagsToAdd(tagging, transactions)).toEqual([
+      { transactionId: 't1', add: ['kids', 'gifts'] },
+      { transactionId: 't2', add: ['gifts'] },
+    ]);
+    expect(tagsToAdd(rule('n', 'amazon', 'shopping'), transactions)).toEqual([]);
   });
 });
 

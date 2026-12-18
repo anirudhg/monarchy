@@ -264,7 +264,12 @@ Spec: see `docs/requirements.md`.
 - [x] Recurring rows: one line, always how often · account · yearly cost, then "reimbursed";
       next date, range and earlier price moved to details; "reimbursed" is a label next to the
       name (user feedback, Dec 2026; decision 0021). New York Times, Hulu ("HLU*") and Clear join the brand list (decision 0015).
-- [ ] Month exclusion and one-off tagging
+- [x] Tags (user, Dec 2026; decision 0031): your own tags and the built-in One-off, from the
+      transaction sheet and from rules (a rule can only tag); filters keep Only with some tags or
+      Leave out some; Settings › Tags renames and deletes them.
+- [x] Each report has its own filter, saved with Save to open that way next time (user, Dec
+      2026; decision 0031). Replaces the filter shared by all reports.
+- [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)
 
@@ -343,7 +348,8 @@ and a security audit. No backups (requirement P3 stays).
 Future improvements, not scheduled.
 
 - Shared filter model (time range, categories, accounts, months, one-offs) carried across reports
-  (spec R6). Moved from milestone 4 to the backlog (user, Dec 2026).
+  (spec R6). Moved from milestone 4 to the backlog (user, Dec 2026); for now the user wants each
+  report's own filter instead (decision 0031).
 - Changing or removing the columns chosen for another bank (decision 0023), if a wrong choice
   comes up.
 - Android Back closing an open sheet (decision 0024).
@@ -370,11 +376,9 @@ Future improvements, not scheduled.
 - Simulation (retirement, college, job changes)
 - Partner and friends' households
 - Encrypted backups
-- Per-child tags
 - Year-over-year change for each category on the cash flow chart (user feedback, Dec 2026).
-- Tags on expenses (user feedback, Dec 2026). Per-child tags could be one use of them.
-- Saved report views (user feedback, Dec 2026): remove outliers or set filters, and keep that view
-  to come back to.
+- More than one saved view per report (user feedback, Dec 2026). Each report now keeps one
+  (decision 0031); outliers can be tagged One-off and left out.
 - Reports: family costs, what matters, quarterly notes
 - More flags
 - Custom domain (decision 0009)

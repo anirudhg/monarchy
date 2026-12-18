@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES } from '../domain/defaultCategories';
 import type { Transaction } from '../domain/model';
 import { minor } from '../domain/money';
+import { ONE_OFF_TAG } from '../domain/tags';
 import { listAccounts } from './accounts';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree } from './households';
@@ -12,6 +13,7 @@ import { listRecurringAnswers } from './recurring';
 import { listRules } from './rules';
 import { MIGRATIONS, SCHEMA_VERSION } from './schema';
 import { getSettingsSummary, listCsvLayouts, saveCsvLayout } from './settings';
+import { listTags } from './tags';
 import { listImports, listTransactions } from './transactions';
 
 // A phone that last opened Monarchy at the first version, with data, opening it today: every
@@ -44,7 +46,8 @@ describe('upgrading from the first version', () => {
       addedCount: 2,
       duplicateCount: 0,
     });
-    const row = (id: string, description: string, cents: number): Transaction => ({
+    // Written in the first version's shape (oneOff, no tags), cast where it's stored.
+    const row = (id: string, description: string, cents: number) => ({
       id,
       householdId: household.id,
       accountId: 'a1',
@@ -63,8 +66,14 @@ describe('upgrading from the first version', () => {
       dedupKey: `k-${id}`,
       createdAt: '2026-01-02T00:00:00Z',
     });
-    await old.put('transactions', row('t1', 'SQ *BLUE BOTTLE COFFEE', -450));
-    await old.put('transactions', row('t2', 'AUTOMATIC PAYMENT - THANK', 120000));
+    await old.put(
+      'transactions',
+      row('t1', 'SQ *BLUE BOTTLE COFFEE', -450) as unknown as Transaction,
+    );
+    await old.put(
+      'transactions',
+      row('t2', 'AUTOMATIC PAYMENT - THANK', 120000) as unknown as Transaction,
+    );
     old.close();
 
     const db = await openMonarchyDb(name);
@@ -87,6 +96,7 @@ describe('upgrading from the first version', () => {
     expect(transactions.map((t) => [t.merchant, t.subcategoryId])).toEqual(
       expect.arrayContaining([['Blue Bottle Coffee', null]]),
     );
+    expect(transactions.map((t) => t.tagIds)).toEqual([[], []]);
     expect(await listRules(db, id)).toEqual([]);
     expect((await listRecurringAnswers(db, id)).size).toBe(0);
     expect(await listPaychecks(db, id)).toEqual([]);
@@ -188,6 +198,49 @@ describe('upgrading from v12', () => {
     const tree = await listCategoryTree(db, household.id);
     const found = tree.flatMap((c) => c.subcategories).find((s) => s.key === 'rsu-income');
     expect(found?.name).toBe('Stock sales');
+    db.close();
+  });
+});
+
+// A phone on v0.61.0 (schema v13), with transactions marked one-off the old way.
+describe('upgrading from v13', () => {
+  it('turns the one-off mark into the One-off tag', async () => {
+    const name = 'upgrade-from-v13';
+    const old = await openMonarchyDb(name, MIGRATIONS.slice(0, 13));
+    const household = await ensureHousehold(old);
+    const v13 = (id: string, oneOff: boolean) => ({
+      id,
+      householdId: household.id,
+      accountId: 'a1',
+      importId: 'i1',
+      date: '2026-12-01',
+      amount: minor(-2500),
+      currency: 'USD',
+      description: 'CRIB SHOP',
+      merchant: 'Crib Shop',
+      bankCategory: null,
+      subcategoryId: null,
+      categorySource: null,
+      oneOff,
+      note: null,
+      dedupKey: `k-${id}`,
+      createdAt: '2026-12-01T00:00:00Z',
+    });
+    // Written in the v13 shape, which today's type no longer describes.
+    await old.put('transactions', v13('t1', true) as unknown as Transaction);
+    await old.put('transactions', v13('t2', false) as unknown as Transaction);
+    old.close();
+
+    const db = await openMonarchyDb(name);
+    const after = await listTransactions(db, household.id);
+    expect(after.map((t) => [t.id, t.tagIds])).toEqual(
+      expect.arrayContaining([
+        ['t1', [ONE_OFF_TAG]],
+        ['t2', []],
+      ]),
+    );
+    for (const t of after) expect(t).not.toHaveProperty('oneOff');
+    expect((await listTags(db, household.id)).map((t) => t.name)).toEqual(['One-off']);
     db.close();
   });
 });

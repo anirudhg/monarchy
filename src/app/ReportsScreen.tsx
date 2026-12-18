@@ -17,18 +17,28 @@ import {
   withPaychecks,
 } from '../domain/paychecks';
 import { findRecurring } from '../domain/recurring';
+import {
+  REPORTS as ALL_REPORTS,
+  type RecurringEvery,
+  type Report,
+  type SavedReport,
+  type SavedReports,
+} from '../domain/savedReports';
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
   isFiltered,
   NO_FILTER,
+  sameFilter,
   sortTransactions,
+  withoutTags,
   type TransactionFilter,
 } from '../domain/transactionFilter';
 import { listAccounts } from '../storage/accounts';
 import { listCategoryTree } from '../storage/households';
 import { listRecurringAnswers, listRecurringNames } from '../storage/recurring';
 import { listRules } from '../storage/rules';
+import { listTags } from '../storage/tags';
 import type { MonarchyDb } from '../storage/schema';
 import { listPaychecks } from '../storage/paychecks';
 import { listTransactions } from '../storage/transactions';
@@ -36,7 +46,7 @@ import { CashFlowChart } from './CashFlowChart';
 import { PaycheckOfferCard } from './Paychecks';
 import { describeFilter } from './filterText';
 import { FilterSheet } from './FilterSheet';
-import { RecurringReport, type RecurringEvery } from './RecurringReport';
+import { RecurringReport } from './RecurringReport';
 import { formatMonth, formatShortMonth, todayIso } from './format';
 import { TransactionList } from './TransactionList';
 import { TrendChart } from './TrendChart';
@@ -49,8 +59,8 @@ export interface ReportView {
   periods: Readonly<Record<'spending' | 'cashFlow', Period>>;
   /** A day in the period shown; null for the current one. */
   anchor: IsoDate | null;
-  /** Accounts and categories; the period sets the dates. */
-  filter: TransactionFilter;
+  /** Each report's own filter (decision 0031); the period sets the dates. */
+  filters: Readonly<Record<Report, TransactionFilter>>;
   /** Categories opened to show their sub-categories, in the spending report. */
   expanded: readonly Id[];
   /** Cash flow boxes split open, by their `opens` key. */
@@ -65,14 +75,12 @@ export interface ReportView {
   recurringOpen: readonly string[];
 }
 
-export type Report = 'spending' | 'cashFlow' | 'trends' | 'recurring';
-
 export const DEFAULT_REPORT: ReportView = {
   report: 'spending',
   // A month's spending is what's usually checked; cash flow evens out over a year.
   periods: { spending: 'month', cashFlow: 'year' },
   anchor: null,
-  filter: NO_FILTER,
+  filters: { spending: NO_FILTER, cashFlow: NO_FILTER, trends: NO_FILTER, recurring: NO_FILTER },
   expanded: [],
   flowExpanded: [],
   trendFocus: null,
@@ -80,6 +88,37 @@ export const DEFAULT_REPORT: ReportView = {
   recurringEvery: 'all',
   recurringOpen: ['next'],
 };
+
+/** What a report would save now: its filter, and its period or how often where it has one. */
+function savedFrom(view: ReportView, report: Report): SavedReport {
+  const filter = view.filters[report];
+  if (report === 'spending' || report === 'cashFlow') {
+    return { filter, period: view.periods[report] };
+  }
+  return report === 'recurring' ? { filter, every: view.recurringEvery } : { filter };
+}
+
+const sameSaved = (a: SavedReport, b: SavedReport) =>
+  sameFilter(a.filter, b.filter) && a.period === b.period && a.every === b.every;
+
+/** The view the app opens with: each report as you saved it, the rest as they start. */
+export function openReports(saved: SavedReports): ReportView {
+  const view: ReportView & { filters: Record<Report, TransactionFilter> } = {
+    ...DEFAULT_REPORT,
+    filters: { ...DEFAULT_REPORT.filters },
+  };
+  let periods = { ...view.periods };
+  for (const report of ALL_REPORTS) {
+    const one = saved[report];
+    if (!one) continue;
+    view.filters[report] = one.filter;
+    if ((report === 'spending' || report === 'cashFlow') && one.period) {
+      periods = { ...periods, [report]: one.period };
+    }
+    if (report === 'recurring' && one.every) view.recurringEvery = one.every;
+  }
+  return { ...view, periods };
+}
 
 const REPORTS: readonly (readonly [Report, string])[] = [
   ['spending', 'Spending'],
@@ -106,6 +145,8 @@ export function ReportsScreen({
   dataVersion,
   view,
   onViewChange,
+  saved,
+  onSave,
   onEdited,
   onSetUpPaycheck,
   onPaycheckNotNow,
@@ -115,6 +156,10 @@ export function ReportsScreen({
   dataVersion: number;
   view: ReportView;
   onViewChange: (view: ReportView) => void;
+  /** What each report opens with. */
+  saved: SavedReports;
+  /** Keeps what this report shows now as what it opens with. */
+  onSave: (report: Report, saved: SavedReport) => Promise<void>;
   /** After a transaction is changed from a list in a report. */
   onEdited: () => void;
   /** Sets up a paycheck from a deposit, or updates one (templateId). */
@@ -123,6 +168,8 @@ export function ReportsScreen({
   onPaycheckNotNow?: (() => void) | null;
 }) {
   const [filtering, setFiltering] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   // The Trends month tapped, "YYYY-MM".
   const [month, setMonth] = useState<string | null>(null);
   // The Spending row whose transactions are listed under it: a category's id, a
@@ -130,16 +177,18 @@ export function ReportsScreen({
   const [listed, setListed] = useState<string | null>(null);
   const data = useAsync(
     async () => {
-      const [transactions, accounts, tree, rules, answers, names, paychecks] = await Promise.all([
-        listTransactions(db, household.id),
-        listAccounts(db, household.id),
-        listCategoryTree(db, household.id),
-        listRules(db, household.id),
-        listRecurringAnswers(db, household.id),
-        listRecurringNames(db, household.id),
-        listPaychecks(db, household.id),
-      ]);
-      return { transactions, accounts, tree, rules, answers, names, paychecks };
+      const [transactions, accounts, tree, rules, answers, names, paychecks, tags] =
+        await Promise.all([
+          listTransactions(db, household.id),
+          listAccounts(db, household.id),
+          listCategoryTree(db, household.id),
+          listRules(db, household.id),
+          listRecurringAnswers(db, household.id),
+          listRecurringNames(db, household.id),
+          listPaychecks(db, household.id),
+          listTags(db, household.id),
+        ]);
+      return { transactions, accounts, tree, rules, answers, names, paychecks, tags };
     },
     [db, household.id, dataVersion],
     { keepPrevious: true },
@@ -148,7 +197,7 @@ export function ReportsScreen({
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
   if (data.status !== 'ready') return null;
-  const { transactions, accounts, tree, rules, answers, names, paychecks } = data.value;
+  const { transactions, accounts, tree, rules, answers, names, paychecks, tags } = data.value;
   if (transactions.length === 0) {
     return (
       <section>
@@ -186,7 +235,10 @@ export function ReportsScreen({
     return source ? (byId.get(source) ?? null) : null;
   };
   const inPeriod = applyFilter(flows, { ...NO_FILTER, from, to });
-  const shown = applyFilter(inPeriod, { ...view.filter, from: null, to: null });
+  // A tag deleted since it was ticked no longer counts.
+  const known = new Set(tags.map((t) => t.id));
+  const filter = withoutTags(view.filters[report], (id) => !known.has(id));
+  const shown = applyFilter(inPeriod, { ...filter, from: null, to: null });
   const breakdown = categoryBreakdown(shown, tree);
   const flow = cashFlow(shown, tree, { open: view.flowExpanded });
   // A category or sub-category with nothing spent this year isn't in the list to pick, so
@@ -213,14 +265,33 @@ export function ReportsScreen({
       ? [...rows, { ...kept, amount: minor(0), share: null }]
       : rows;
   const trendRows = keepFollowed(pickedBreakdown.rows, followedCategory ?? undefined);
-  const everything = applyFilter(transactions, { ...view.filter, from: null, to: null });
+  const everything = applyFilter(transactions, { ...filter, from: null, to: null });
   const recurring =
     view.report === 'recurring' ? findRecurring(everything, { today, answers }) : null;
   const going = recurring?.items.filter((i) => !i.stopped) ?? [];
-  const filtered = isFiltered(view.filter);
+  const filtered = isFiltered(filter);
   const change = (next: Partial<ReportView>) => {
+    setSaveFailed(false);
     onViewChange({ ...view, ...next });
   };
+  const setFilter = (next: TransactionFilter) => {
+    change({ filters: { ...view.filters, [report]: next } });
+  };
+  const now = savedFrom({ ...view, filters: { ...view.filters, [report]: filter } }, report);
+  const unsaved = !sameSaved(now, saved[report] ?? savedFrom(DEFAULT_REPORT, report));
+  const save = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onSave(report, now);
+    } catch (e) {
+      console.error(e);
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const tagName = new Map(tags.map((t) => [t.id, t.name]));
   const step = (steps: number) => {
     setMonth(null);
     change({ anchor: shiftPeriod(period, anchor, steps) });
@@ -398,24 +469,39 @@ export function ReportsScreen({
             </div>
           </dl>
         )}
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setFiltering(true);
-          }}
-        >
-          {filtered ? 'Filter (on)' : 'Filter'}
-        </button>
-      </div>
-      {filtered && (
-        <div role="status" aria-label="Filter" className="filter-line">
-          <p className="small">{describeFilter(view.filter, subcategoryName, accountName)}</p>
+        <div className="report-actions">
           <button
             type="button"
             className="secondary"
             onClick={() => {
-              change({ filter: NO_FILTER });
+              setFiltering(true);
+            }}
+          >
+            {filtered ? 'Filter (on)' : 'Filter'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={!unsaved || saving}
+            onClick={() => void save()}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+      {saveFailed && (
+        <p className="form-error" role="alert">
+          Couldn’t save. Try again.
+        </p>
+      )}
+      {filtered && (
+        <div role="status" aria-label="Filter" className="filter-line">
+          <p className="small">{describeFilter(filter, subcategoryName, accountName, tagName)}</p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setFilter(NO_FILTER);
             }}
           >
             Clear
@@ -675,13 +761,14 @@ export function ReportsScreen({
         <FilterSheet
           tree={tree}
           accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
+          tags={tags}
           transactions={view.report === 'recurring' ? transactions : inPeriod}
-          filter={view.filter}
+          filter={filter}
           today={today}
           showDates={false}
-          onApply={(filter) => {
+          onApply={(next) => {
             setFiltering(false);
-            change({ filter: { ...filter, from: null, to: null } });
+            setFilter({ ...next, from: null, to: null });
           }}
           onClose={() => {
             setFiltering(false);

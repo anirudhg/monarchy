@@ -24,6 +24,7 @@ export function describeFilter(
   filter: TransactionFilter,
   subcategoryName: ReadonlyMap<Id, string>,
   accountName: ReadonlyMap<Id, string>,
+  tagName: ReadonlyMap<Id, string> = new Map(),
 ): string {
   const parts: string[] = [];
   const list = (names: readonly string[], none: string) => {
@@ -41,6 +42,13 @@ export function describeFilter(
     const names = filter.accounts.map((id) => accountName.get(id) ?? 'Account');
     parts.push(list(names, 'No accounts'));
   }
+  const tagNames = (ids: readonly Id[]) =>
+    list(
+      ids.map((id) => tagName.get(id) ?? 'Tag'),
+      '',
+    );
+  if (filter.onlyTags.length > 0) parts.push(`Only with ${tagNames(filter.onlyTags)}`);
+  if (filter.leaveOutTags.length > 0) parts.push(`Leaving out ${tagNames(filter.leaveOutTags)}`);
   const dates = describeDates(filter.from, filter.to);
   if (dates !== null) parts.push(dates);
   return parts.join(' · ');

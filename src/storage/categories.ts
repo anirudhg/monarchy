@@ -213,9 +213,11 @@ async function deleteAndMove(
 
   const rules = tx.objectStore('rules');
   for (const rule of await rules.index('householdId').getAll(householdId)) {
-    if (!deleting.has(rule.subcategoryId)) continue;
-    if (moveTo === null) await rules.delete(rule.id);
-    else await rules.put({ ...rule, subcategoryId: moveTo });
+    if (rule.subcategoryId === null || !deleting.has(rule.subcategoryId)) continue;
+    if (moveTo !== null) await rules.put({ ...rule, subcategoryId: moveTo });
+    // A rule that also tags keeps tagging.
+    else if (rule.tagIds?.length) await rules.put({ ...rule, subcategoryId: null });
+    else await rules.delete(rule.id);
   }
 
   return moved;

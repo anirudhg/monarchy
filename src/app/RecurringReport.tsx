@@ -11,6 +11,7 @@ import {
   type RecurringPart,
   type Why,
 } from '../domain/recurring';
+import type { RecurringEvery } from '../domain/savedReports';
 import { sortTransactions } from '../domain/transactionFilter';
 import { saveRecurringAnswer, saveRecurringName } from '../storage/recurring';
 import type { MonarchyDb } from '../storage/schema';
@@ -19,7 +20,6 @@ import { Sheet } from './Sheet';
 import { TransactionList } from './TransactionList';
 
 /** The filter under Next 30 days. Other: weekly and every two weeks. */
-export type RecurringEvery = 'all' | 'month' | 'year' | 'other';
 
 const EVERY_FILTER: readonly (readonly [RecurringEvery, string])[] = [
   ['all', 'All'],

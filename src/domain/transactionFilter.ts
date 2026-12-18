@@ -14,6 +14,10 @@ export interface TransactionFilter {
   /** Inclusive. null: open-ended. */
   from: IsoDate | null;
   to: IsoDate | null;
+  /** Keep only transactions with any of these tags. []: no limit. */
+  onlyTags: readonly Id[];
+  /** Leave out transactions with any of these tags. */
+  leaveOutTags: readonly Id[];
 }
 
 export const NO_FILTER: TransactionFilter = {
@@ -21,6 +25,8 @@ export const NO_FILTER: TransactionFilter = {
   accounts: null,
   from: null,
   to: null,
+  onlyTags: [],
+  leaveOutTags: [],
 };
 
 export type TransactionSort = 'newest' | 'oldest' | 'largest' | 'smallest';
@@ -28,7 +34,7 @@ export type TransactionSort = 'newest' | 'oldest' | 'largest' | 'smallest';
 /** The parts of a transaction filtering and sorting look at. */
 export type FilterTarget = Pick<
   Transaction,
-  'id' | 'date' | 'amount' | 'subcategoryId' | 'accountId'
+  'id' | 'date' | 'amount' | 'subcategoryId' | 'accountId' | 'tagIds'
 >;
 
 export function isFiltered(filter: TransactionFilter): boolean {
@@ -36,7 +42,39 @@ export function isFiltered(filter: TransactionFilter): boolean {
     filter.subcategories !== null ||
     filter.accounts !== null ||
     filter.from !== null ||
-    filter.to !== null
+    filter.to !== null ||
+    filter.onlyTags.length > 0 ||
+    filter.leaveOutTags.length > 0
+  );
+}
+
+/** The filter without these tags (ones deleted, say), wherever they're ticked. */
+export function withoutTags(
+  filter: TransactionFilter,
+  drop: (id: Id) => boolean,
+): TransactionFilter {
+  return {
+    ...filter,
+    onlyTags: filter.onlyTags.filter((id) => !drop(id)),
+    leaveOutTags: filter.leaveOutTags.filter((id) => !drop(id)),
+  };
+}
+
+function sameSet<T>(a: readonly T[] | null, b: readonly T[] | null): boolean {
+  if (a === null || b === null) return a === b;
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((x) => set.has(x));
+}
+
+/** Whether two filters keep the same transactions, whatever order things were ticked in. */
+export function sameFilter(a: TransactionFilter, b: TransactionFilter): boolean {
+  return (
+    sameSet(a.subcategories, b.subcategories) &&
+    sameSet(a.accounts, b.accounts) &&
+    a.from === b.from &&
+    a.to === b.to &&
+    sameSet(a.onlyTags, b.onlyTags) &&
+    sameSet(a.leaveOutTags, b.leaveOutTags)
   );
 }
 
@@ -46,12 +84,16 @@ export function applyFilter<T extends FilterTarget>(
 ): T[] {
   const keep = filter.subcategories === null ? null : new Set(filter.subcategories);
   const accounts = filter.accounts === null ? null : new Set(filter.accounts);
+  const only = new Set(filter.onlyTags);
+  const leaveOut = new Set(filter.leaveOutTags);
   return transactions.filter(
     (t) =>
       (keep === null || keep.has(t.subcategoryId)) &&
       (accounts === null || accounts.has(t.accountId)) &&
       (filter.from === null || t.date >= filter.from) &&
-      (filter.to === null || t.date <= filter.to),
+      (filter.to === null || t.date <= filter.to) &&
+      (only.size === 0 || t.tagIds.some((id) => only.has(id))) &&
+      !t.tagIds.some((id) => leaveOut.has(id)),
   );
 }
 

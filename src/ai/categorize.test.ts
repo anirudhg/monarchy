@@ -35,7 +35,7 @@ function txn(merchant: string, i: number): Transaction {
     bankCategory: 'Merchandise',
     subcategoryId: 'sub-groceries',
     categorySource: 'user',
-    oneOff: true,
+    tagIds: ['one-off'],
     note: 'SECRETNOTE',
     dedupKey: 'DEDUPKEY',
     createdAt: '1999-12-31T23:59:59.000Z',

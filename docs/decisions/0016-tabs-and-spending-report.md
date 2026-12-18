@@ -55,6 +55,9 @@ The first report is spending by category. It has to decide what counts as spendi
   screen underneath, so going back shows them (Baymard: back returns to the list as it was
   left).
 
+**Update (2026-12-18):** each report now has its own filter, with tags, saved with Save
+(decision 0031).
+
 **Update (2026-12-15):** for one release Reports opened on Your year (decision 0020); the user
 then had it removed, and Reports opens on this month's Spending again.
 

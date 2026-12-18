@@ -43,7 +43,7 @@ async function olderData() {
       bankCategory: null,
       subcategoryId: null,
       categorySource: null,
-      oneOff: false,
+      tagIds: [],
       note: null,
       dedupKey: `${id}|key`,
       createdAt: '2026-12-01T00:00:00Z',

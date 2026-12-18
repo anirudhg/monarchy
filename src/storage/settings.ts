@@ -6,6 +6,13 @@ import {
   type MonthKey,
 } from '../domain/aiLog';
 import type { CsvLayout, Id, Rule, Settings } from '../domain/model';
+import {
+  REPORTS,
+  reportFilter,
+  type Report,
+  type SavedReport,
+  type SavedReports,
+} from '../domain/savedReports';
 import { checkApiKey, keyHint } from '../domain/settings';
 import { abortQuietly } from './abort';
 import type { MonarchyDb } from './schema';
@@ -121,5 +128,29 @@ export async function saveCsvLayout(
   await update(db, householdId, (s) => ({
     ...s,
     csvLayouts: [...(s.csvLayouts ?? []).filter((l) => l.key !== layout.key), layout],
+  }));
+}
+
+/** What each report opens with, as you last saved it. */
+export async function getSavedReports(db: MonarchyDb, householdId: Id): Promise<SavedReports> {
+  const saved = (await db.get('settings', householdId))?.savedReports ?? {};
+  const read: SavedReports = {};
+  for (const report of REPORTS) {
+    const one = saved[report];
+    if (one) read[report] = { ...one, filter: reportFilter(one.filter) };
+  }
+  return read;
+}
+
+/** Keeps what a report opens with, in place of what was saved before. */
+export async function saveReport(
+  db: MonarchyDb,
+  householdId: Id,
+  report: Report,
+  saved: SavedReport,
+): Promise<void> {
+  await update(db, householdId, (s) => ({
+    ...s,
+    savedReports: { ...s.savedReports, [report]: { ...saved, filter: reportFilter(saved.filter) } },
   }));
 }

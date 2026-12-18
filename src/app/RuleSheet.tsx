@@ -1,7 +1,15 @@
 import { useState, type SyntheticEvent } from 'react';
 import { amountCondition, amountRange, type AmountCondition } from '../domain/amountCondition';
 import type { CategoryTree } from '../domain/categories';
-import type { Household, Id, Rule, RuleCriteria, RuleDirection, TextMatch } from '../domain/model';
+import type {
+  Household,
+  Id,
+  Rule,
+  RuleCriteria,
+  RuleDirection,
+  Tag,
+  TextMatch,
+} from '../domain/model';
 import { abs, type Minor } from '../domain/money';
 import {
   checkCriteria,
@@ -11,23 +19,28 @@ import {
   offersAllButHandFiled,
   summarizeEdit,
   summarizeNewRule,
+  tagsToAdd,
   type ApplyChoice,
   type Clash,
   type NewRuleSummary,
   type RuleEditSummary,
+  type TagChange,
 } from '../domain/rules';
 import { usageForEdit, usageForNewRule, type UsageCounts } from '../domain/usage';
 import { deleteRule, RuleChangeError, saveRule } from '../storage/rules';
 import type { MonarchyDb } from '../storage/schema';
+import { listTags } from '../storage/tags';
 import { listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { AmountField } from './AmountField';
 import { CategorySelect } from './CategorySelect';
 import { describeCriteria, FIELD_LABEL, MATCH_LABEL } from './ruleText';
 import { Sheet } from './Sheet';
+import { TagPicker, tagNames } from './TagPicker';
+import { useAsync } from './useAsync';
 
-/** A rule being made: criteria, and the sub-category if one is chosen yet. */
-export type RuleDraft = RuleCriteria & { subcategoryId: Id | null };
+/** A rule being made: criteria, and the sub-category and tags if chosen yet. */
+export type RuleDraft = RuleCriteria & { subcategoryId: Id | null; tagIds?: Id[] };
 
 export type RuleTask =
   /** `amount`: the transaction's amount (by size), filled in when you open Amount. */
@@ -62,8 +75,9 @@ interface Props {
 
 type Step =
   | { kind: 'form' }
-  | { kind: 'new-summary'; rule: Rule; summary: NewRuleSummary }
-  | { kind: 'edit-summary'; rule: Rule; summary: RuleEditSummary }
+  | { kind: 'tags' }
+  | { kind: 'new-summary'; rule: Rule; summary: NewRuleSummary; tagging: TagChange[] }
+  | { kind: 'edit-summary'; rule: Rule; summary: RuleEditSummary; tagging: TagChange[] }
   | { kind: 'confirm-delete' };
 
 const FAILED = 'Something went wrong. Nothing was changed.';
@@ -108,6 +122,11 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
   const [toDate, setToDate] = useState(initial.toDate ?? '');
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(initial.subcategoryId);
   const [rename, setRename] = useState(task.kind === 'edit' ? (task.rule.rename ?? '') : '');
+  const [tagIds, setTagIds] = useState<readonly Id[]>(initial.tagIds ?? []);
+  const loadedTags = useAsync(() => listTags(db, household.id), [db, household.id]);
+  const [madeTags, setMadeTags] = useState<Tag[] | null>(null);
+  const tags = madeTags ?? (loadedTags.status === 'ready' ? loadedTags.value : []);
+  const [addTags, setAddTags] = useState(true);
   const hasDates = initial.fromDate !== null || initial.toDate !== null;
 
   const [step, setStep] = useState<Step>({ kind: 'form' });
@@ -124,6 +143,12 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
     }
     return 'a deleted category';
   };
+  /** Where it files and what it tags: "Shopping · tags Kids". */
+  const target = (rule: Pick<Rule, 'subcategoryId' | 'tagIds'>) =>
+    [
+      ...(rule.subcategoryId === null ? [] : [subName(rule.subcategoryId)]),
+      ...(rule.tagIds?.length ? [`tags ${tagNames(tags, rule.tagIds)}`] : []),
+    ].join(' · ');
 
   const fail = (e: unknown) => {
     if (!(e instanceof RuleChangeError)) console.error(e);
@@ -176,8 +201,8 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
       setError(problem);
       return;
     }
-    if (subcategoryId === null) {
-      setError('Choose a category for them.');
+    if (subcategoryId === null && tagIds.length === 0) {
+      setError('Choose a category or a tag.');
       return;
     }
     setBusy(true);
@@ -188,17 +213,20 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
         id: task.kind === 'edit' ? task.rule.id : 'new-rule',
         householdId: household.id,
         subcategoryId,
+        ...(tagIds.length > 0 && { tagIds: [...tagIds] }),
         ...(rename.trim() && { rename: rename.trim() }),
         savedAt: new Date().toISOString(),
       };
+      const tagging = tagsToAdd(rule, transactions);
+      setAddTags(true);
       const others = rules.filter((r) => r.id !== rule.id);
       if (task.kind === 'edit') {
         const summary = summarizeEdit(task.rule, rule, transactions, others);
-        setStep({ kind: 'edit-summary', rule, summary });
+        setStep({ kind: 'edit-summary', rule, summary, tagging });
         setApplyChoice(defaultChoice(summary.newlyMatch));
       } else {
         const summary = summarizeNewRule(rule, transactions, others);
-        setStep({ kind: 'new-summary', rule, summary });
+        setStep({ kind: 'new-summary', rule, summary, tagging });
         setApplyChoice(defaultChoice(summary));
       }
       setBusy(false);
@@ -221,6 +249,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
         toDate: rule.toDate,
         ...(rule.direction && { direction: rule.direction }),
         subcategoryId: rule.subcategoryId,
+        ...(rule.tagIds && { tagIds: rule.tagIds }),
         ...(rule.rename !== undefined && { rename: rule.rename }),
       };
       await saveRule(
@@ -279,8 +308,40 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
     );
   }
 
+  if (step.kind === 'tags') {
+    return (
+      <TagPicker
+        db={db}
+        household={household}
+        tags={tags}
+        picked={tagIds}
+        onChange={(next, all) => {
+          setTagIds(next);
+          setMadeTags(all);
+        }}
+        onDone={() => {
+          setStep({ kind: 'form' });
+        }}
+      />
+    );
+  }
+
   if (step.kind === 'new-summary' || step.kind === 'edit-summary') {
-    const target = subName(step.rule.subcategoryId);
+    const subTarget = subName(step.rule.subcategoryId);
+    const filing = step.rule.subcategoryId !== null;
+    const tagging = step.tagging.length > 0 && (
+      <TagChoices
+        legend={
+          filing
+            ? 'Tags'
+            : `${String(step.tagging.length)} past ${step.tagging.length === 1 ? 'transaction matches' : 'transactions match'}`
+        }
+        count={step.tagging.length}
+        names={tagNames(tags, step.rule.tagIds ?? [])}
+        value={addTags}
+        onChange={setAddTags}
+      />
+    );
     const back = (
       <button
         type="button"
@@ -297,28 +358,34 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
     if (step.kind === 'new-summary') {
       const { summary } = step;
       const total = summary.toMove.length + summary.handFiled.length;
-      body =
-        total === 0 ? (
-          <p>No past transactions need to move. New imports will use this rule.</p>
-        ) : (
-          <ApplyChoices
-            legend={`${String(total)} past ${total === 1 ? 'transaction matches' : 'transactions match'}`}
-            group={summary}
-            target={target}
-            value={applyChoice}
-            onChange={setApplyChoice}
-          />
-        );
+      body = (
+        <>
+          {total === 0 && step.tagging.length === 0 && (
+            <p>No past transactions need to change. New imports will use this rule.</p>
+          )}
+          {total > 0 && (
+            <ApplyChoices
+              legend={`${String(total)} past ${total === 1 ? 'transaction matches' : 'transactions match'}`}
+              group={summary}
+              target={subTarget}
+              value={applyChoice}
+              onChange={setApplyChoice}
+            />
+          )}
+          {tagging}
+        </>
+      );
       onSave = () =>
         void save(
           step.rule,
-          newRuleChanges(step.rule, summary, applyChoice),
+          [...newRuleChanges(step.rule, summary, applyChoice), ...(addTags ? step.tagging : [])],
           usageForNewRule(summary, applyChoice),
         );
     } else {
       const { summary } = step;
       const newly = summary.newlyMatch.toMove.length + summary.newlyMatch.handFiled.length;
-      const nothing = summary.moving.length + summary.noLongerMatch.length + newly === 0;
+      const nothing =
+        summary.moving.length + summary.noLongerMatch.length + newly + step.tagging.length === 0;
       body = (
         <>
           {nothing && <p>No past transactions need to change.</p>}
@@ -330,7 +397,7 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
                 onChange={() => {
                   setMove(true);
                 }}
-                label={`Move to ${target}`}
+                label={`Move to ${subTarget}`}
               />
               <Radio
                 checked={!move}
@@ -367,25 +434,26 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
             <ApplyChoices
               legend={`${String(newly)} more ${newly === 1 ? 'transaction matches' : 'transactions match'} now`}
               group={summary.newlyMatch}
-              target={target}
+              target={subTarget}
               value={applyChoice}
               onChange={setApplyChoice}
             />
           )}
+          {tagging}
         </>
       );
       const choices = { move, refile, newlyMatch: applyChoice };
       onSave = () =>
         void save(
           step.rule,
-          editChanges(step.rule, summary, choices),
+          [...editChanges(step.rule, summary, choices), ...(addTags ? step.tagging : [])],
           usageForEdit(summary, choices),
         );
     }
     return (
       <Sheet title={title} onClose={close}>
         <p className="muted small">
-          {describeCriteria(step.rule, currency)} → {target}
+          {describeCriteria(step.rule, currency)} → {target(step.rule)}
         </p>
         {body}
         <Clashes clashes={step.summary.clashes} subName={subName} currency={currency} />
@@ -517,7 +585,24 @@ export function RuleSheet({ db, household, tree, rules, task, onClose }: Props) 
           tree={tree}
           value={subcategoryId}
           onChange={setSubcategoryId}
+          allowNone
+          noneLabel="Don’t categorize"
         />
+        <button
+          type="button"
+          className="field-button"
+          aria-label={`Tags: ${tagNames(tags, tagIds)}`}
+          disabled={loadedTags.status !== 'ready'}
+          onClick={() => {
+            setStep({ kind: 'tags' });
+          }}
+        >
+          <span className="muted small">Tags</span>
+          <span className="field-button-value">
+            {tagNames(tags, tagIds)}
+            <span aria-hidden="true"> ›</span>
+          </span>
+        </button>
         <label className="field">
           <span className="muted small">Rename to</span>
           <input
@@ -630,13 +715,48 @@ function ApplyChoices({
   );
 }
 
+/** Add the rule's tags to past matches that lack them, or leave their tags. */
+function TagChoices({
+  legend,
+  count: n,
+  names,
+  value,
+  onChange,
+}: {
+  legend: string;
+  count: number;
+  names: string;
+  value: boolean;
+  onChange: (add: boolean) => void;
+}) {
+  return (
+    <fieldset className="choices">
+      <legend>{legend}</legend>
+      <Radio
+        checked={value}
+        onChange={() => {
+          onChange(true);
+        }}
+        label={n === 1 ? `Add ${names} to it` : `Add ${names} to all ${String(n)}`}
+      />
+      <Radio
+        checked={!value}
+        onChange={() => {
+          onChange(false);
+        }}
+        label="Leave their tags"
+      />
+    </fieldset>
+  );
+}
+
 function Clashes({
   clashes,
   subName,
   currency,
 }: {
   clashes: readonly Clash[];
-  subName: (id: Id) => string;
+  subName: (id: Id | null) => string;
   currency: string;
 }) {
   if (clashes.length === 0) return null;

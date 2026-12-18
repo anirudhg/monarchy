@@ -53,7 +53,7 @@ async function setup() {
       bankCategory: null,
       subcategoryId: filed ? sub(filed.key) : null,
       categorySource: filed?.source ?? null,
-      oneOff: false,
+      tagIds: [],
       note: null,
       dedupKey: id,
       createdAt: '2026-12-01T00:00:00Z',

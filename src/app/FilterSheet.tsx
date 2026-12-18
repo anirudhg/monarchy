@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { CategoryTree } from '../domain/categories';
-import type { Id, IsoDate } from '../domain/model';
+import type { Id, IsoDate, Tag } from '../domain/model';
 import {
   applyFilter,
   datePreset,
@@ -24,6 +24,7 @@ const PRESETS: readonly (readonly [DatePreset, string])[] = [
 export function FilterSheet({
   tree,
   accounts,
+  tags,
   transactions,
   filter,
   today,
@@ -33,6 +34,7 @@ export function FilterSheet({
 }: {
   tree: readonly CategoryTree[];
   accounts: readonly { id: Id; name: string }[];
+  tags: readonly Tag[];
   transactions: readonly FilterTarget[];
   filter: TransactionFilter;
   today: IsoDate;
@@ -64,12 +66,21 @@ export function FilterSheet({
   const [from, setFrom] = useState(filter.from ?? '');
   const [to, setTo] = useState(filter.to ?? '');
   const [openCategories, setOpenCategories] = useState<ReadonlySet<Id>>(new Set());
+  const known = new Set(tags.map((t) => t.id));
+  const [onlyTags, setOnlyTags] = useState<readonly Id[]>(
+    filter.onlyTags.filter((id) => known.has(id)),
+  );
+  const [leaveOutTags, setLeaveOutTags] = useState<readonly Id[]>(
+    filter.leaveOutTags.filter((id) => known.has(id)),
+  );
 
   const draft: TransactionFilter = {
     subcategories: allCategories.every((id) => picked.has(id)) ? null : [...picked],
     accounts: allAccounts.every((id) => pickedAccounts.has(id)) ? null : [...pickedAccounts],
     from: from === '' ? null : from,
     to: to === '' ? null : to,
+    onlyTags,
+    leaveOutTags,
   };
   const reversed = draft.from !== null && draft.to !== null && draft.from > draft.to;
   const count = reversed ? 0 : applyFilter(transactions, draft).length;
@@ -240,6 +251,21 @@ export function FilterSheet({
         </label>
       </FilterSection>
 
+      <TagSection
+        title="Only with"
+        none="Any"
+        tags={tags}
+        picked={onlyTags}
+        onChange={setOnlyTags}
+      />
+      <TagSection
+        title="Leave out"
+        none="Nothing"
+        tags={tags}
+        picked={leaveOutTags}
+        onChange={setLeaveOutTags}
+      />
+
       <div className="sheet-actions">
         <button
           type="button"
@@ -258,12 +284,56 @@ export function FilterSheet({
             setPickedAccounts(new Set(allAccounts));
             setFrom('');
             setTo('');
+            setOnlyTags([]);
+            setLeaveOutTags([]);
           }}
         >
           Clear all
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/** Tags to keep only, or to leave out: any ticked tag counts. */
+function TagSection({
+  title,
+  none,
+  tags,
+  picked,
+  onChange,
+}: {
+  title: string;
+  /** The summary with nothing ticked. */
+  none: string;
+  tags: readonly Tag[];
+  picked: readonly Id[];
+  onChange: (picked: readonly Id[]) => void;
+}) {
+  const names = tags.filter((t) => picked.includes(t.id)).map((t) => t.name);
+  const summary =
+    names.length === 0
+      ? none
+      : names.length <= 2
+        ? names.join(', ')
+        : `${String(names.length)} tags`;
+  return (
+    <FilterSection title={title} summary={summary}>
+      {tags.map((t) => (
+        <label key={t.id} className="toggle">
+          <input
+            type="checkbox"
+            checked={picked.includes(t.id)}
+            onChange={(event) => {
+              onChange(
+                event.target.checked ? [...picked, t.id] : picked.filter((id) => id !== t.id),
+              );
+            }}
+          />
+          {t.name}
+        </label>
+      ))}
+    </FilterSection>
   );
 }
 

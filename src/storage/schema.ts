@@ -5,6 +5,7 @@ import { mergeAccountTransfer } from './accountTransfer';
 import { startCategoriesFresh } from './freshCategories';
 import { addNewDefaults } from './newDefaults';
 import { convertPaychecks, renameEquity } from './paycheckUpgrade';
+import { oneOffToTag } from './tagsUpgrade';
 import type {
   Account,
   Category,
@@ -15,6 +16,7 @@ import type {
   Rule,
   Settings,
   Subcategory,
+  Tag,
   Transaction,
 } from '../domain/model';
 
@@ -52,6 +54,7 @@ export interface MonarchySchema extends DBSchema {
   aiAnswers: { key: [Id, string]; value: AiAnswer };
   recurringAnswers: { key: [Id, string]; value: RecurringAnswer };
   paychecks: { key: Id; value: PaycheckTemplate; indexes: { householdId: Id } };
+  tags: { key: [Id, Id]; value: Tag };
 }
 
 /** Whether you said a merchant's charges are recurring (decision 0021). */
@@ -192,6 +195,12 @@ export const MIGRATIONS: readonly ((db: MonarchyDb, tx: UpgradeTx) => void | Pro
     await renameEquity(tx);
     await addNewDefaults(tx, ['health-savings']);
     await convertPaychecks(tx);
+  },
+
+  // v14: tags, with the one-off mark as the built-in One-off tag (decision 0031).
+  async (db, tx) => {
+    db.createObjectStore('tags', { keyPath: ['householdId', 'id'] });
+    await oneOffToTag(tx);
   },
 ];
 
