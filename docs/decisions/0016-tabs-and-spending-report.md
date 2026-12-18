@@ -55,6 +55,10 @@ The first report is spending by category. It has to decide what counts as spendi
   screen underneath, so going back shows them (Baymard: back returns to the list as it was
   left).
 
+**Update (2026-12-18, v0.73, the user's order):** the reports run Cash flow, Recurring,
+Spending, Trends, and Reports opens on Cash flow, for the year as before; Spending, now third,
+still starts on this month. A saved view still opens each report as saved.
+
 **Update (2026-12-18):** each report now has its own filter, with tags, saved with Save
 (decision 0031).
 

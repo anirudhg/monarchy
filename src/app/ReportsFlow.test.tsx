@@ -60,7 +60,8 @@ describe('category breakdown', () => {
 
     // This month to start; there's no next month yet. (AI is off, so the bank filed the Chase rows.)
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    expect(await screen.findByRole('heading', { name: 'December 2026' })).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'Spending' }));
+    expect(screen.getByRole('heading', { name: 'December 2026' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
     expect(screen.getByText('$310.70')).toBeVisible();
     expect(rows('Categories')).toEqual([
@@ -114,7 +115,7 @@ describe('category breakdown', () => {
     await loadedPage('Transactions');
     expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await screen.findByRole('heading', { name: 'December 2026' });
+    await user.click(await screen.findByRole('button', { name: 'Spending' }));
 
     // Only one account.
     await user.click(screen.getByRole('button', { name: 'Filter' }));
@@ -213,14 +214,13 @@ describe('cash flow', () => {
 
     // November: the paycheck, what was spent, and what was left.
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    // Spending starts on the month and cash flow on the year, each keeping its own choice.
-    expect(await screen.findByRole('button', { name: 'Month' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await user.click(screen.getByRole('button', { name: 'Cash flow' }));
-    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible();
+    // Reports opens on cash flow, which starts on the year; Spending starts on the month, each
+    // keeping its own choice.
+    expect(await screen.findByRole('heading', { name: '2026' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Spending' }));
+    expect(screen.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Cash flow' }));
     await user.click(screen.getByRole('button', { name: 'Month' }));
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
     const boxes = () =>

@@ -325,6 +325,8 @@ Spec: see `docs/requirements.md`.
       decision 0031).
 - [x] Recurring: Next 30 days totals what you pay after credits, like Per month (user feedback,
       Dec 2026; decision 0021).
+- [x] Reports run Cash flow, Recurring, Spending, Trends, and open on Cash flow (user feedback,
+      Dec 2026; decision 0016).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

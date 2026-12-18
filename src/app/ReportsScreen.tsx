@@ -76,7 +76,7 @@ export interface ReportView {
 }
 
 export const DEFAULT_REPORT: ReportView = {
-  report: 'spending',
+  report: 'cashFlow',
   // A month's spending is what's usually checked; cash flow evens out over a year.
   periods: { spending: 'month', cashFlow: 'year' },
   anchor: null,
@@ -120,11 +120,12 @@ export function openReports(saved: SavedReports): ReportView {
   return { ...view, periods };
 }
 
+// Cash flow first, and Reports opens on it (the user's order, decision 0016).
 const REPORTS: readonly (readonly [Report, string])[] = [
-  ['spending', 'Spending'],
   ['cashFlow', 'Cash flow'],
-  ['trends', 'Trends'],
   ['recurring', 'Recurring'],
+  ['spending', 'Spending'],
+  ['trends', 'Trends'],
 ];
 
 const PERIODS: readonly (readonly [Period, string])[] = [

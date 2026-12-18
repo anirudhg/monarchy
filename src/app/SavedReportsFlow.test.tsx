@@ -38,7 +38,7 @@ describe('saved report filters', () => {
     await user.click(await screen.findByRole('button', { name: 'Import 11 transactions' }));
     await screen.findByText('Added 11 transactions.');
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await screen.findByRole('heading', { name: 'December 2026' });
+    await user.click(await screen.findByRole('button', { name: 'Spending' }));
 
     // Nothing to save until something changes.
     expect(save()).toBeDisabled();
@@ -75,9 +75,29 @@ describe('saved report filters', () => {
     unmount();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Reports' }));
-    await screen.findByRole('heading', { name: 'December 2026' });
+    await user.click(await screen.findByRole('button', { name: 'Spending' }));
     expect(await screen.findByRole('button', { name: 'Filter · 1' })).toBeVisible();
     expect(save()).toBeDisabled();
+  });
+
+  it('opens on Cash flow, with Recurring next', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Import statements' }));
+    await userEvent.upload(screen.getByLabelText(/Choose CSV files/), [
+      new File([amexCsv], 'activity.csv', { type: 'text/csv' }),
+    ]);
+    await user.click(await screen.findByRole('button', { name: /^Import \d+ transactions?$/ }));
+    await screen.findByText(/^Added \d+ transactions?\.$/);
+    await user.click(screen.getByRole('button', { name: 'Reports' }));
+    await screen.findByRole('heading', { name: '2026' });
+    const group = screen.getByRole('group', { name: 'Report' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cash flow', 'Recurring', 'Spending', 'Trends']);
+    expect(report('Cash flow')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('puts a report back as it opens with Reset', async () => {
@@ -91,7 +111,7 @@ describe('saved report filters', () => {
     await user.click(await screen.findByRole('button', { name: 'Import 11 transactions' }));
     await screen.findByText('Added 11 transactions.');
     await user.click(screen.getByRole('button', { name: 'Reports' }));
-    await screen.findByRole('heading', { name: 'December 2026' });
+    await user.click(await screen.findByRole('button', { name: 'Spending' }));
     expect(reset()).toBeNull();
 
     // Another year, filtered: Reset goes back to this month, unfiltered.
