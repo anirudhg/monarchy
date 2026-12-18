@@ -39,3 +39,12 @@ and Monarch put a detail page's actions
   ignoring case. Columns chosen for another bank (decision 0023) find their account by name, so
   they follow the new one.
 - No swipe-to-delete on the Accounts list: it would fight swipe-back, and nothing shows it's there.
+
+## v3: Edit account under the account's name (2026-12-18)
+
+"Edit" at the top right read as editing the transactions listed below it (user feedback): on iOS
+an Edit button in the bar puts the list below into edit mode
+([Apple: EditButton](https://developer.apple.com/documentation/swiftui/editbutton),
+[Apple: Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)).
+It's now **Edit account**, a text button right under the page's title, which is the account's
+name (since v0.66), so it reads as acting on the account. The sheet it opens is unchanged.

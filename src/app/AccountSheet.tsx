@@ -14,9 +14,9 @@ const plural = (count: number, one: string) =>
   `${count.toLocaleString()} ${one}${count === 1 ? '' : 's'}`;
 
 /**
- * "Edit" at the top right of an account's page, as on iOS: a sheet to rename the account, with
- * "Remove account" set apart at its end. Removing says what goes with it before anything is
- * removed (decision 0025).
+ * "Edit account" under an account's name on its page: a sheet to rename the account, with
+ * "Remove account" set apart at its end. Not "Edit" in the bar at the top, which on iOS edits
+ * the list below. Removing says what goes with it before anything is removed (decision 0025).
  */
 export function EditAccount({
   db,
@@ -87,13 +87,13 @@ export function EditAccount({
     <>
       <button
         type="button"
-        className="link-button"
+        className="link-button title-action"
         onClick={() => {
           setName(found.name);
           setStep('edit');
         }}
       >
-        Edit
+        Edit account
       </button>
       {step === 'edit' && (
         <Sheet title={found.name} onClose={close}>

@@ -28,8 +28,12 @@ describe('editing an account', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Amex card/ }));
 
-    // Edit is at the top of the page: rename it there.
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    // Edit account sits under the account's name, apart from the bar with the back link, where
+    // an Edit reads as editing the list.
+    const edit = await screen.findByRole('button', { name: 'Edit account' });
+    const title = screen.getByRole('heading', { name: 'Amex card', level: 1 });
+    expect(title.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(edit);
     let sheet = screen.getByRole('dialog', { name: 'Amex card' });
     const name = within(sheet).getByLabelText('Name');
     await user.clear(name);
@@ -48,14 +52,14 @@ describe('editing an account', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Remove asks first and says what goes; Cancel keeps it.
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Edit account' }));
     await user.click(screen.getByRole('button', { name: 'Remove account' }));
     sheet = screen.getByRole('dialog', { name: 'Remove Gold card?' });
     expect(sheet).toHaveTextContent('Its 5 transactions and 1 import go too.');
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Edit account' }));
     await user.click(screen.getByRole('button', { name: 'Remove account' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove account' }),

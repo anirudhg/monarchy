@@ -564,26 +564,12 @@ export function App() {
                   )}
                   {page.kind === 'transactions' && (
                     <>
-                      <div className="page-bar">
-                        <BackButton
-                          label={backLabel(owner, index)}
-                          onBack={() => {
-                            back(owner);
-                          }}
-                        />
-                        {page.account && (
-                          <EditAccount
-                            db={storage.db}
-                            household={storage.household}
-                            accountId={page.account.id}
-                            onRenamed={reload}
-                            onRemoved={() => {
-                              back(owner);
-                              reload();
-                            }}
-                          />
-                        )}
-                      </div>
+                      <BackButton
+                        label={backLabel(owner, index)}
+                        onBack={() => {
+                          back(owner);
+                        }}
+                      />
                       <TransactionsScreen
                         db={storage.db}
                         household={storage.household}
@@ -602,6 +588,20 @@ export function App() {
                         onEdited={reload}
                         onSetUpPaycheck={setUpPaycheck}
                         account={page.account}
+                        titleAction={
+                          page.account && (
+                            <EditAccount
+                              db={storage.db}
+                              household={storage.household}
+                              accountId={page.account.id}
+                              onRenamed={reload}
+                              onRemoved={() => {
+                                back(owner);
+                                reload();
+                              }}
+                            />
+                          )
+                        }
                       />
                     </>
                   )}
