@@ -293,6 +293,13 @@ Spec: see `docs/requirements.md`.
       account's page is titled with its name (user feedback, Dec 2026; decision 0031).
 - [x] Cash flow: money out's share on its own line, under the amount, clear of the third column
       (user feedback, Dec 2026; decision 0017).
+- [x] Filter counts each tag, account and category (a whole category once), and dates once; the
+      tag sections are Only with (tags) and Leave out (tags) (user feedback, Dec 2026; decision
+      0031).
+- [x] Edit account under the account's name, not Edit in the top bar (user feedback, Dec 2026;
+      decision 0025).
+- [x] Settings in headed groups: Organize (Categories, Rules, Tags) and Income (Paychecks) (user
+      feedback, Dec 2026).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

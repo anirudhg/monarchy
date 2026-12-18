@@ -116,20 +116,33 @@ export function SettingsScreen({
       {data.status === 'error' && (
         <p role="alert">Couldn’t load settings. Try reopening the app.</p>
       )}
-      <div className="group">
-        <button type="button" className="nav-row" onClick={onCategories}>
-          Categories
-        </button>
-        <button type="button" className="nav-row" onClick={onRules}>
-          Rules
-        </button>
-        <button type="button" className="nav-row" onClick={onTags}>
-          Tags
-        </button>
-        <button type="button" className="nav-row" onClick={onPaychecks}>
-          Paychecks
-        </button>
-      </div>
+      {/* Headed groups, as iOS Settings has, so the rows don't run together. */}
+      <section aria-labelledby="organize-title">
+        <h2 id="organize-title" className="section-title">
+          Organize
+        </h2>
+        <div className="group">
+          <button type="button" className="nav-row" onClick={onCategories}>
+            Categories
+          </button>
+          <button type="button" className="nav-row" onClick={onRules}>
+            Rules
+          </button>
+          <button type="button" className="nav-row" onClick={onTags}>
+            Tags
+          </button>
+        </div>
+      </section>
+      <section aria-labelledby="income-title">
+        <h2 id="income-title" className="section-title">
+          Income
+        </h2>
+        <div className="group">
+          <button type="button" className="nav-row" onClick={onPaychecks}>
+            Paychecks
+          </button>
+        </div>
+      </section>
       {data.status === 'loading' && <Skeleton shape="rows" />}
       {data.status === 'ready' && (
         <>

@@ -122,9 +122,20 @@ describe('Settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
     await loadedPage('Settings');
     const page = within(screen.getByRole('region', { name: 'Settings' }));
-    // Categories and Rules each open their own list.
-    expect(page.getByRole('button', { name: 'Categories' })).toBeVisible();
-    expect(page.getByRole('button', { name: 'Rules' })).toBeVisible();
+    // Rows under headings, so they don't run together: Categories, Rules and Tags under
+    // Organize, Paychecks under Income, each opening its own page.
+    const section = (name: string) =>
+      within(page.getByRole('region', { name }))
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+    expect(section('Organize')).toEqual(['Categories', 'Rules', 'Tags']);
+    expect(section('Income')).toEqual(['Paychecks']);
+    expect(page.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Organize',
+      'Income',
+      'AI',
+      'About',
+    ]);
     expect(page.getByRole('heading', { name: 'AI' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Set up AI' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Usage' })).toBeVisible();
