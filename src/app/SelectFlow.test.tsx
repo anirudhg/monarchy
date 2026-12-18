@@ -107,7 +107,8 @@ describe('selecting transactions', () => {
     // Tapping the tab closes the import page still open on it.
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(await screen.findByRole('button', { name: /^Amex card/ }));
-    await loadedPage('Transactions');
+    // The account's page is titled with its name.
+    await loadedPage('Amex card');
     await user.click(screen.getByRole('button', { name: 'Select' }));
     await user.click(screen.getByRole('button', { name: 'Select all' }));
     expect(within(bar()).getByRole('status')).toHaveTextContent('5 selected');

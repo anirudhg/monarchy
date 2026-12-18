@@ -222,6 +222,50 @@ test.describe('iPhone traps', () => {
     );
   });
 
+  test('a report’s Filter, Clear and Save view share one row, and cash flow’s labels clear the next column', async ({
+    page,
+  }) => {
+    await importAll(page);
+    await tab(page, 'Reports');
+    await page.getByRole('button', { name: 'Cash flow' }).click();
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter' });
+    await sheet.getByRole('button', { name: /^Accounts/ }).click();
+    await sheet.getByRole('checkbox', { name: 'Amex card' }).click();
+    await sheet.getByRole('button', { name: /^Show \d+ transactions?$/ }).click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const row = page.locator('.report-actions');
+    for (const name of ['Filter · 1', 'Clear', 'Save view']) {
+      await expect(row.getByRole('button', { name })).toBeVisible();
+    }
+    const tops = await row
+      .getByRole('button')
+      .evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'one row on an iPhone SE').toBe(1);
+    expect(await measure(page)).toEqual({ small: [], sideways: 0 });
+
+    // The middle column's names, amounts and shares end before the third column's boxes.
+    for (const width of [320, 430]) {
+      await page.setViewportSize({ width, height: 900 });
+      const clash = await page.locator('svg.cash-flow').evaluate((svg) => {
+        const boxes = [...svg.querySelectorAll('rect.flow-box')].filter(
+          (r) => r.getAttribute('x') === '248',
+        );
+        const third = Math.min(...boxes.map((r) => r.getBoundingClientRect().left));
+        const labels = [...svg.querySelectorAll('text.flow-label')].filter(
+          (t) => t.getAttribute('x') === '170',
+        );
+        return {
+          third: boxes.length > 0,
+          over: labels
+            .filter((t) => t.getBoundingClientRect().right > third)
+            .map((t) => t.textContent),
+        };
+      });
+      expect(clash, `${String(width)} wide`).toEqual({ third: true, over: [] });
+    }
+  });
+
   test('Recurring fits the screen, with four reports to switch between', async ({ page }) => {
     await importAll(page);
     await tab(page, 'Reports');

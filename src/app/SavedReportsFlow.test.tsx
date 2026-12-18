@@ -19,7 +19,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const save = () => screen.getByRole('button', { name: 'Save' });
+const save = () => screen.getByRole('button', { name: 'Save view' });
 const report = (name: string) =>
   within(screen.getByRole('group', { name: 'Report' })).getByRole('button', { name });
 
@@ -44,17 +44,17 @@ describe('saved report filters', () => {
     await user.click(within(sheet).getByRole('button', { name: /^Accounts/ }));
     await user.click(within(sheet).getByRole('checkbox', { name: 'Amex card' }));
     await user.click(within(sheet).getByRole('button', { name: /^Show \d+ transactions?$/ }));
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('Chase card ••1234');
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
     expect(save()).toBeEnabled();
     await user.click(save());
-    expect(await screen.findByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Save view' })).toBeDisabled();
 
     // Cash flow has its own filter.
     await user.click(report('Cash flow'));
-    expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
     expect(save()).toBeDisabled();
     await user.click(report('Spending'));
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('Chase card ••1234');
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
 
     // The period counts too, and Clear differs from what's saved.
     await user.click(
@@ -73,9 +73,7 @@ describe('saved report filters', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Reports' }));
     await screen.findByRole('heading', { name: 'December 2026' });
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Chase card ••1234',
-    );
+    expect(await screen.findByRole('button', { name: 'Filter · 1' })).toBeVisible();
     expect(save()).toBeDisabled();
   });
 });

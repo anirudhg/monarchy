@@ -41,11 +41,9 @@ describe('editing an account', () => {
     await user.clear(name);
     await user.type(name, 'Gold card');
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
-    // The page's filter shows the new name.
+    // The page's title is the new name.
     await waitFor(() => {
-      expect(screen.getAllByText('Gold card').filter((e) => !e.closest('[hidden]'))).toHaveLength(
-        1,
-      );
+      expect(screen.getByRole('heading', { name: 'Gold card', level: 1 })).toBeVisible();
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

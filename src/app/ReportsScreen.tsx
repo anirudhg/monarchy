@@ -44,7 +44,7 @@ import { listPaychecks } from '../storage/paychecks';
 import { listTransactions } from '../storage/transactions';
 import { CashFlowChart } from './CashFlowChart';
 import { PaycheckOfferCard } from './Paychecks';
-import { describeFilter } from './filterText';
+import { filterButtonText } from './filterText';
 import { FilterSheet } from './FilterSheet';
 import { RecurringReport } from './RecurringReport';
 import { formatMonth, formatShortMonth, todayIso } from './format';
@@ -292,7 +292,6 @@ export function ReportsScreen({
       setSaving(false);
     }
   };
-  const tagName = new Map(tags.map((t) => [t.id, t.name]));
   const step = (steps: number) => {
     setMonth(null);
     change({ anchor: shiftPeriod(period, anchor, steps) });
@@ -447,6 +446,7 @@ export function ReportsScreen({
             </div>
           </dl>
         ) : null}
+        {/* Filter and Clear on the left, Save view on the right; the count says it's on. */}
         <div className="report-actions">
           <button
             type="button"
@@ -455,15 +455,26 @@ export function ReportsScreen({
               setFiltering(true);
             }}
           >
-            {filtered ? 'Filter (on)' : 'Filter'}
+            {filterButtonText(filter)}
           </button>
+          {filtered && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setFilter(NO_FILTER);
+              }}
+            >
+              Clear
+            </button>
+          )}
           <button
             type="button"
-            className="secondary"
+            className="secondary report-save"
             disabled={!unsaved || saving}
             onClick={() => void save()}
           >
-            Save
+            Save view
           </button>
         </div>
       </div>
@@ -471,20 +482,6 @@ export function ReportsScreen({
         <p className="form-error" role="alert">
           Couldn’t save. Try again.
         </p>
-      )}
-      {filtered && (
-        <div role="status" aria-label="Filter" className="filter-line">
-          <p className="small">{describeFilter(filter, subcategoryName, accountName, tagName)}</p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setFilter(NO_FILTER);
-            }}
-          >
-            Clear
-          </button>
-        </div>
       )}
 
       {recurring ? (

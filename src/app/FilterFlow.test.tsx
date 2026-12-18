@@ -79,18 +79,22 @@ describe('filtering and sorting transactions', () => {
     expect(section(/^Categories Groceries$/)).toBeVisible();
     expect(within(categories()).getByText('1 of 3')).toBeVisible();
     await user.click(show(2));
+    // The button counts what's filtered; the line under it says what's left, not what the
+    // filter is.
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
     const line = screen.getByRole('status', { name: 'Filter' });
-    expect(line).toHaveTextContent('Groceries');
-    expect(line).toHaveTextContent('2 transactions · -$168.20');
+    expect(within(line).getByText('2 transactions · -$168.20')).toBeVisible();
+    expect(line).not.toHaveTextContent('Groceries');
     expect(merchants()).toEqual(["Trader Joe's", "Trader Joe's"]);
 
     // Still on after visiting another tab.
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
-    expect(await screen.findByRole('status', { name: 'Filter' })).toHaveTextContent('Groceries');
+    expect(await screen.findByRole('button', { name: 'Filter · 1' })).toBeVisible();
+    expect(merchants()).toEqual(["Trader Joe's", "Trader Joe's"]);
 
     // A whole category, plus uncategorized, one account, and dates.
-    await user.click(screen.getByRole('button', { name: 'Filter (on)' }));
+    await user.click(screen.getByRole('button', { name: 'Filter · 1' }));
     expect(section(/^Categories Groceries$/)).toHaveAttribute('aria-expanded', 'false');
     await user.click(section(/^Categories/));
     expect(box('Food & Dining')).toHaveAttribute('aria-checked', 'mixed');
@@ -124,14 +128,14 @@ describe('filtering and sorting transactions', () => {
     fireEvent.change(to, { target: { value: '2026-12-31' } });
     expect(section(/^Dates Dec 1, 2026 – Dec 31, 2026$/)).toBeVisible();
     await user.click(show(3));
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Groceries, Restaurants & Bars and 2 more · Chase card ••1234 · Dec 1, 2026 – Dec 31, 2026',
-    );
+    expect(screen.getByRole('button', { name: 'Filter · 3' })).toBeVisible();
     expect(merchants()).toEqual(['Blue Bottle Coffee', "Trader Joe's", "Trader Joe's"]);
 
     // Clear shows everything again.
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
     expect(merchants()).toHaveLength(11);
 
     // Sorted by amount: one list, no months.

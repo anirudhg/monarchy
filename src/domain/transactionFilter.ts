@@ -48,6 +48,17 @@ export function isFiltered(filter: TransactionFilter): boolean {
   );
 }
 
+/** How many things the filter limits, for its button: categories, accounts, dates, each tag list. */
+export function filterCount(filter: TransactionFilter): number {
+  return [
+    filter.subcategories !== null,
+    filter.accounts !== null,
+    filter.from !== null || filter.to !== null,
+    filter.onlyTags.length > 0,
+    filter.leaveOutTags.length > 0,
+  ].filter(Boolean).length;
+}
+
 /** The filter without these tags (ones deleted, say), wherever they're ticked. */
 export function withoutTags(
   filter: TransactionFilter,

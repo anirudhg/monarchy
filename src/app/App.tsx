@@ -80,7 +80,7 @@ type Page =
   // `then` runs once a key is saved.
   | { kind: 'aiSetup'; then: (() => void) | null }
   // `account`: opened from Accounts, so it can be edited and removed.
-  | { kind: 'transactions'; view: TransactionView; account?: Id };
+  | { kind: 'transactions'; view: TransactionView; account?: { id: Id; name: string } };
 
 const PAGE_TITLE: Record<Page['kind'], string> = {
   import: 'Import',
@@ -575,7 +575,7 @@ export function App() {
                           <EditAccount
                             db={storage.db}
                             household={storage.household}
-                            accountId={page.account}
+                            accountId={page.account.id}
                             onRenamed={reload}
                             onRemoved={() => {
                               back(owner);
@@ -601,6 +601,7 @@ export function App() {
                         onAiNotNow={aiNotNow}
                         onEdited={reload}
                         onSetUpPaycheck={setUpPaycheck}
+                        account={page.account}
                       />
                     </>
                   )}
@@ -632,11 +633,11 @@ export function App() {
                     />
                   )
                 }
-                onOpenAccount={(accountId) => {
+                onOpenAccount={(accountId, name) => {
                   open({
                     kind: 'transactions',
                     view: { ...DEFAULT_VIEW, filter: { ...NO_FILTER, accounts: [accountId] } },
-                    account: accountId,
+                    account: { id: accountId, name },
                   });
                 }}
               />

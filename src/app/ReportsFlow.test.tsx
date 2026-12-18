@@ -112,7 +112,7 @@ describe('category breakdown', () => {
     // The Transactions tab keeps its own filter.
     await user.click(screen.getByRole('button', { name: 'Transactions' }));
     await loadedPage('Transactions');
-    expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await screen.findByRole('heading', { name: 'December 2026' });
 
@@ -123,9 +123,13 @@ describe('category breakdown', () => {
     await user.click(within(sheet).getByRole('button', { name: /^Accounts/ }));
     await user.click(within(sheet).getByRole('checkbox', { name: 'Amex card' }));
     await user.click(within(sheet).getByRole('button', { name: /^Show \d+ transactions?$/ }));
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent('Chase card ••1234');
+    // The button counts what's filtered; there's no line spelling it out.
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
+    expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
     expect(rows('Categories').map(([name]) => name)).toEqual(['Food & Dining']);
     await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
 
     // Last month, then the whole year.
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
@@ -234,12 +238,15 @@ describe('cash flow', () => {
       // A category is a share of expenses, not of all money out.
       'Travel & Lifestyle, $15, 100%',
     ]);
-    // Money out shows its share beside its amount, even next to the third column. No totals
-    // line above the chart.
-    const amount = (name: RegExp) =>
-      screen.getByRole('button', { name }).querySelector('.flow-amount')?.textContent;
-    expect(amount(/^Expenses, /)).toBe('$15 · <1%');
-    expect(amount(/^Left over, /)).toBe('$4,505 · 100%');
+    // Money out shows its share under its amount, clear of the third column; a category, beside
+    // it. No totals line above the chart.
+    const label = (name: RegExp) =>
+      [...(screen.getByRole('button', { name }).querySelector('.flow-label')?.children ?? [])].map(
+        (line) => line.textContent,
+      );
+    expect(label(/^Expenses, /)).toEqual(['Expenses', '$15', '<1%']);
+    expect(label(/^Left over, /)).toEqual(['Left over', '$4,505', '100%']);
+    expect(label(/^Travel & Lifestyle, /)).toEqual(['Travel & Life…', '$15 · 100%']);
     expect(document.querySelector('.flow-stats')).toBeNull();
 
     // December has no income yet: what was spent came from savings.
@@ -312,7 +319,7 @@ describe('cash flow', () => {
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(screen.getByRole('button', { name: 'Accounts' }));
     await user.click(await screen.findByRole('button', { name: /^Chase card/ }));
-    const page = await loadedPage('Transactions');
+    const page = await loadedPage('Chase card ••1234');
     expect(
       swipe(page, [
         [100, 300],

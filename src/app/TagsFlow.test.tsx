@@ -83,9 +83,8 @@ describe('tags', () => {
     const leaveOut = within(filter()).getByRole('group', { name: 'Leave out' });
     await user.click(within(leaveOut).getByRole('checkbox', { name: 'One-off' }));
     await user.click(within(filter()).getByRole('button', { name: 'Show 1 transaction' }));
-    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent(
-      'Only with Kids · Leaving out One-off',
-    );
+    expect(screen.getByRole('button', { name: 'Filter · 2' })).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Filter' })).toHaveTextContent(/^1 transaction · /);
     expect(screen.getByRole('button', { name: /^Target/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Uber/ })).toBeNull();
 

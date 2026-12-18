@@ -288,6 +288,11 @@ Spec: see `docs/requirements.md`.
 - [x] Cash flow: tapping Savings splits it; while a box is picked, any tap on the chart puts it
       down; no In / Taxes / Spent / Kept line above it; Taxes, Savings, Expenses and Left over
       always show their share (user feedback, Dec 2026; decision 0017).
+- [x] Save is Save view; no line spelling out the filter on reports or Transactions, the Filter
+      button counts it ("Filter · 2"); a report's Filter, Clear and Save view share one row; an
+      account's page is titled with its name (user feedback, Dec 2026; decision 0031).
+- [x] Cash flow: money out's share on its own line, under the amount, clear of the third column
+      (user feedback, Dec 2026; decision 0017).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

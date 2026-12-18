@@ -40,6 +40,15 @@ and each report with its own filter rather than one shared by all.
   and Month or Year, or Recurring's how often) as what it opens with, and is greyed out until
   that differs from what's saved (or from how the report starts, before any save). Dates are
   never saved: the period sets them.
+- **Since v0.66** Save is **Save view** (the user's name for it), and the line spelling out the
+  filter is gone from reports and Transactions (the user found it cluttered, worst with many
+  filters). Filter counts what it limits instead ("Filter · 2": categories, accounts, dates,
+  each tag list), as mobile filter buttons commonly do
+  ([Kodeco](https://www.kodeco.com/718-6-best-practices-for-mobile-app-search-filtering)); what's
+  ticked shows in the Filter sheet's sections. A report's Filter, Clear (a text button, shown
+  while filtered) and Save view share one row under its figures, Save view on the right; on
+  Transactions, Clear stays on the line counting what's shown. An account's page, which said
+  its account only in that line, is titled with the account's name.
 
 ## Consequences
 

@@ -1215,23 +1215,29 @@ section + .picker-list {
   font-size: 1.4rem;
 }
 
-.report-head {
-  display: flex;
-  flex-wrap: wrap; /* When the figures fill the row, Filter goes under them. */
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-/* Filter and Save, at the right of the figures. */
+/* The report's figures, then a row of Filter, Clear and Save view under them. */
 .report-actions {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Saving is apart from filtering, at the right. */
+.report-actions .report-save {
   margin-left: auto;
 }
 
+/* One line each, all three in one row on an iPhone SE. */
 .report-actions button {
+  flex-shrink: 0;
   margin: 0;
+  white-space: nowrap;
+}
+
+.report-actions .link-button {
+  min-width: 44px;
+  padding-inline: 0.5rem;
 }
 
 .report-total {

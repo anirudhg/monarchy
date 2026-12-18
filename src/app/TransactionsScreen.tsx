@@ -23,7 +23,7 @@ import { getSettingsSummary } from '../storage/settings';
 import { listTransactions } from '../storage/transactions';
 import { AiOfferCard } from './AiOffer';
 import { FilterSheet } from './FilterSheet';
-import { describeFilter } from './filterText';
+import { filterButtonText } from './filterText';
 import { formatMonth, todayIso } from './format';
 import { TransactionRow } from './TransactionRow';
 import { TransactionSheet } from './TransactionSheet';
@@ -68,6 +68,8 @@ interface Props {
   onEdited: () => void;
   /** Sets up a paycheck from a deposit, or updates one (templateId). */
   onSetUpPaycheck?: (templateId: Id | null, depositId: Id) => void;
+  /** An account's page: titled with its name (as it was when opened, until loaded). */
+  account?: { id: Id; name: string } | undefined;
 }
 
 export function TransactionsScreen({
@@ -81,6 +83,7 @@ export function TransactionsScreen({
   onAiNotNow,
   onEdited,
   onSetUpPaycheck,
+  account,
 }: Props) {
   const [monthsShown, setMonthsShown] = useState(MONTHS_PER_PAGE);
   const [rowsShown, setRowsShown] = useState(ROWS_PER_PAGE);
@@ -122,14 +125,16 @@ export function TransactionsScreen({
 
   // A failed load shows the page's failure (PageBoundary), not a blank page (audit F3).
   if (data.status === 'error') throw toError(data.error);
-  if (data.status !== 'ready') return <Loading title="Transactions" shape="transactions" />;
+  const loadingTitle = account?.name ?? 'Transactions';
+  if (data.status !== 'ready') return <Loading title={loadingTitle} shape="transactions" />;
   const { transactions, accountName, subcategoryName, tree, rules, askable, aiOn, tags, tagName } =
     data.value;
+  const title = account ? (accountName.get(account.id) ?? account.name) : 'Transactions';
 
   if (transactions.length === 0) {
     return (
       <section>
-        <h1>Transactions</h1>
+        <h1>{title}</h1>
         <p className="muted">Nothing here yet. Imported transactions will show up here.</p>
       </section>
     );
@@ -176,7 +181,7 @@ export function TransactionsScreen({
 
   return (
     <section>
-      <h1>Transactions</h1>
+      <h1>{title}</h1>
       {/* The app works best with AI on, so it's asked here too (decision 0022). */}
       {askable > 0 && !aiOn && onAiNotNow && (
         <AiOfferCard count={askable} onTurnOn={onTurnOnAi} onNotNow={onAiNotNow} />
@@ -211,7 +216,7 @@ export function TransactionsScreen({
             setFiltering(true);
           }}
         >
-          {filtered ? 'Filter (on)' : 'Filter'}
+          {filterButtonText(filter)}
         </button>
         <select
           aria-label="Sort"
@@ -231,22 +236,15 @@ export function TransactionsScreen({
       </div>
       {(filtered || searching) && (
         <div role="status" aria-label="Filter" className="filter-line">
-          <p className="small">
-            {filtered && (
-              <>
-                {describeFilter(filter, subcategoryName, accountName, tagName)}
-                <br />
-              </>
-            )}
-            <span className="muted">
-              {shown.length.toLocaleString()} {shown.length === 1 ? 'transaction' : 'transactions'}{' '}
-              · {formatMoney(totalOf(shown), household.currency, { signed: true })}
-            </span>
+          {/* What's left, not what the filter is: the Filter button counts that. */}
+          <p className="small muted">
+            {shown.length.toLocaleString()} {shown.length === 1 ? 'transaction' : 'transactions'} ·{' '}
+            {formatMoney(totalOf(shown), household.currency, { signed: true })}
           </p>
           {filtered && (
             <button
               type="button"
-              className="secondary"
+              className="link-button"
               onClick={() => {
                 change({ ...view, filter: NO_FILTER });
               }}

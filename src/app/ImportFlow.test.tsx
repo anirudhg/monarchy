@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import amexCsv from '../import/fixtures/amex.csv?raw';
@@ -54,9 +54,14 @@ describe('import flow', () => {
 
     // An account opens its transactions.
     await user.click(screen.getByRole('button', { name: /^Chase card ••1234/ }));
+    // Titled with the account, filtered to it: the button counts it, the line says what's there.
+    const title = await loadedPage('Chase card ••1234');
+    await waitFor(() => {
+      expect(title).toBeVisible();
+    });
     const line = await screen.findByRole('status', { name: 'Filter' });
-    expect(line).toHaveTextContent('Chase card ••1234');
-    expect(line).toHaveTextContent('6 transactions');
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
+    expect(line).toHaveTextContent(/^6 transactions · /);
     await user.click(screen.getByRole('button', { name: 'Back to Accounts' }));
 
     // Re-import the same files: they go into the existing accounts and add nothing.

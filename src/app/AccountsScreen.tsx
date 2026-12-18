@@ -19,7 +19,7 @@ interface Props {
   /** Putting Monarchy on the Home Screen, at the top until it's there. */
   install: ReactNode;
   /** Opens Transactions for one account. */
-  onOpenAccount: (accountId: Id) => void;
+  onOpenAccount: (accountId: Id, name: string) => void;
 }
 
 /** The Accounts tab: each account and how far its statements go, with Import one tap away. */
@@ -82,7 +82,7 @@ export function AccountsScreen({
                 type="button"
                 className="card account-card"
                 onClick={() => {
-                  onOpenAccount(account.id);
+                  onOpenAccount(account.id, account.name);
                 }}
               >
                 <BankLogo institution={account.institution} name={account.name} />

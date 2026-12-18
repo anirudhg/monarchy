@@ -5,6 +5,7 @@ import {
   datePreset,
   sameFilter,
   withoutTags,
+  filterCount,
   isFiltered,
   NO_FILTER,
   searchTransactions,
@@ -89,6 +90,28 @@ describe('applyFilter', () => {
   it('combines only with and leave out: kids, without the one-offs', () => {
     const filter = { ...NO_FILTER, onlyTags: ['kids'], leaveOutTags: ['one-off'] };
     expect(ids(applyFilter(list, filter))).toEqual(['t5']);
+  });
+});
+
+describe('filterCount', () => {
+  it('counts what the filter limits: categories, accounts, dates, and each tag list', () => {
+    expect(filterCount(NO_FILTER)).toBe(0);
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', null] })).toBe(1);
+    // Ticking nothing still limits, so it counts.
+    expect(filterCount({ ...NO_FILTER, accounts: [] })).toBe(1);
+    // A start and an end are one date range.
+    expect(filterCount({ ...NO_FILTER, from: '2026-01-01', to: '2026-01-31' })).toBe(1);
+    expect(filterCount({ ...NO_FILTER, to: '2026-01-31' })).toBe(1);
+    expect(
+      filterCount({
+        subcategories: ['s1'],
+        accounts: ['a1'],
+        from: '2026-01-01',
+        to: null,
+        onlyTags: ['t1', 't2'],
+        leaveOutTags: ['t3'],
+      }),
+    ).toBe(5);
   });
 });
 
