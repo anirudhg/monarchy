@@ -165,7 +165,7 @@ describe('paychecks', () => {
     const card = screen.getByRole('region', { name: 'Selected' });
     expect(card).toHaveTextContent(/^Savings\$450\.00/);
     await user.click(within(card).getByRole('button', { name: 'Combine' }));
-    expect(screen.getByRole('button', { name: /^Savings, \$450/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Savings, \$450/ })).toBeVisible();
 
     // A check-in: $2,000 of taxes so far, $1,000 of it paid in shares; $900 was recorded.
     await user.click(screen.getByRole('button', { name: 'Settings' }));

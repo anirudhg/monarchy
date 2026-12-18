@@ -344,7 +344,8 @@ describe('cash flow', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
     await user.click(screen.getByRole('button', { name: 'Combine' }));
-    expect(screen.getByRole('button', { name: /^Food & Dining, / })).toBeVisible();
+    // The chart redraws once the split is saved.
+    expect(await screen.findByRole('button', { name: /^Food & Dining, / })).toBeVisible();
   });
 });
 
