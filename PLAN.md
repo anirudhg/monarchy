@@ -46,7 +46,8 @@ Spec: see `docs/requirements.md`.
       rules; it never overwrites. For people without AI on (not the main user, but kept on
       purpose).
 - [x] Rules (merchant, amount range, date range). Every time you file a transaction by hand, ask
-      "Make a rule from this?" (merchant and category filled in; "Not now" closes it). On save, show a
+      "Make a rule from this?" (merchant and category filled in; since v0.65 a card in the
+      transaction's sheet, which stays open, and "Not now" hides it). On save, show a
       count of past matches and offer: apply to all, all but hand-filed, or none. Edits compare the
       rule's old and new versions (old matches still in the old category count as the rule's own);
       transactions store no rule id. Rules match the cleaned merchant with contains, starts with or ends
@@ -167,7 +168,7 @@ Spec: see `docs/requirements.md`.
 - [x] Tapping a report row or an account opens its transactions (user feedback, Dec 2026); the
       arrow on a category opens its sub-categories in place.
 - [x] Cash flow report (decision 0017): a Sankey sized for a phone, money in on the left and out
-      on the right through one trunk; In, Spent and Kept at the top; tap a box for its amount,
+      on the right through one trunk; In, Spent and Kept at the top (dropped in v0.65); tap a box for its amount,
       its transactions, or to split a category into sub-categories. Reports switch between
       Spending and Cash flow.
 - [x] Count uncategorized money and transfers in both reports (user feedback, Dec 2026): in
@@ -279,6 +280,14 @@ Spec: see `docs/requirements.md`.
       transactions (user, Dec 2026; decision 0033).
 - [x] Done moved into the bar at the bottom, so there's no scrolling back up after tagging
       (user feedback, Dec 2026; decision 0033).
+- [x] The bar always says how many are selected, after a category as after tags (user
+      feedback, Dec 2026; decision 0033).
+- [x] The transaction sheet stays open until closed: a category pick comes back to it as tags
+      do, with "Make a rule from this?" as a card under the category, and a saved rule comes
+      back to it too (user feedback, Dec 2026: picking a category closed the sheet).
+- [x] Cash flow: tapping Savings splits it; while a box is picked, any tap on the chart puts it
+      down; no In / Taxes / Spent / Kept line above it; Taxes, Savings, Expenses and Left over
+      always show their share (user feedback, Dec 2026; decision 0017).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)
