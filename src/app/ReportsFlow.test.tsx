@@ -127,9 +127,9 @@ describe('category breakdown', () => {
     expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeVisible();
     expect(screen.queryByRole('status', { name: 'Filter' })).toBeNull();
     expect(rows('Categories').map(([name]) => name)).toEqual(['Food & Dining']);
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
 
     // Last month, then the whole year.
     await user.click(screen.getByRole('button', { name: 'Previous month' }));

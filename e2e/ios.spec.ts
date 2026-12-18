@@ -222,7 +222,7 @@ test.describe('iPhone traps', () => {
     );
   });
 
-  test('a report’s Filter, Clear and Save view share one row, and cash flow’s labels clear the next column', async ({
+  test('a report’s Filter, Reset and Save view share one row, and cash flow’s labels clear the next column', async ({
     page,
   }) => {
     await importAll(page);
@@ -236,7 +236,7 @@ test.describe('iPhone traps', () => {
     await page.setViewportSize({ width: 320, height: 568 });
     const row = page.locator('.report-actions');
     // Amex is left out: one.
-    for (const name of ['Filter · 1', 'Clear', 'Save view']) {
+    for (const name of ['Filter · 1', 'Reset', 'Save view']) {
       await expect(row.getByRole('button', { name })).toBeVisible();
     }
     const tops = await row

@@ -1223,7 +1223,7 @@ section + .picker-list {
   font-size: 1.4rem;
 }
 
-/* The report's figures, then a row of Filter, Clear and Save view under them. */
+/* The report's figures, then a row of Filter, Reset and Save view under them. */
 .report-actions {
   display: flex;
   align-items: center;
@@ -1383,6 +1383,11 @@ section + .picker-list {
 
 .segmented + .segmented {
   margin-top: 0.5rem;
+}
+
+/* Recurring has no period stepper: its figures keep the stepper's space from the switch. */
+.segmented + .report-head {
+  margin-top: 0.75rem;
 }
 
 .flow-stats {

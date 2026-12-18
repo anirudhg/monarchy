@@ -319,6 +319,10 @@ Spec: see `docs/requirements.md`.
       Bills & Utilities are listed though they swing, and keep their schedule through an extra
       charge; a schedule starts again after a long break; paid in full by the two that decide is reimbursed (user feedback, Dec 2026: a power
       bill wasn't listed; decision 0021).
+- [x] Reports: Reset takes Clear's place, shown once a report differs from how it opens (as
+      saved, or as it starts), and puts back its filter, period, how often and what's picked in
+      Trends; Recurring's figures sit apart from the report switch (user feedback, Dec 2026;
+      decision 0031).
 - [ ] Month exclusion
 
 ## MVP to share with a friend (Dec 2026, in progress)

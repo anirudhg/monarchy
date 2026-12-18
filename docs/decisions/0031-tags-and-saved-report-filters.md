@@ -65,5 +65,12 @@ and each report with its own filter rather than one shared by all.
   what's left out where that's fewer, so leaving out one sub-category of 58 reads "Filter · 1",
   not 18 (every other category counted as picked), and the section reads "All but 1". This
   changes v0.67's count for those two sections; tags and dates count as before.
+- **Reset replaces Clear on reports (v0.71, user feedback):** there was no way back to how a
+  report opens short of reopening the app, and the user didn't want more buttons. Reset takes
+  Clear's place in the row, shown only once the report differs from how it opens (what's saved,
+  or how it starts): its filter, period, how often, another month or year, or what's followed or
+  tapped in Trends. One tap puts all of that back. A saved filter comes back, not everything:
+  Clear removed the filter whatever was saved. Transactions keeps Clear. A second tap on the
+  Reports tab to reset was offered and turned down.
 - **The tag sections are "Only with (tags)" and "Leave out (tags)"** (the user's names, v0.67),
   so they read as tags among Dates, Accounts and Categories.

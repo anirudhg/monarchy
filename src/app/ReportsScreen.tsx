@@ -27,7 +27,6 @@ import {
 import { spendingTrend, type TrendFocus } from '../domain/trend';
 import {
   applyFilter,
-  isFiltered,
   NO_FILTER,
   sameFilter,
   sortTransactions,
@@ -272,7 +271,6 @@ export function ReportsScreen({
       ? findRecurring(everything, { today, answers, bills: billSubcategories(tree) })
       : null;
   const going = recurring?.items.filter((i) => !i.stopped) ?? [];
-  const filtered = isFiltered(filter);
   const change = (next: Partial<ReportView>) => {
     setSaveFailed(false);
     onViewChange({ ...view, ...next });
@@ -281,7 +279,28 @@ export function ReportsScreen({
     change({ filters: { ...view.filters, [report]: next } });
   };
   const now = savedFrom({ ...view, filters: { ...view.filters, [report]: filter } }, report);
-  const unsaved = !sameSaved(now, saved[report] ?? savedFrom(DEFAULT_REPORT, report));
+  // How this report opens: as saved, or as it starts.
+  const opening = { ...savedFrom(DEFAULT_REPORT, report), ...saved[report] };
+  const unsaved = !sameSaved(now, opening);
+  // Reset shows once the report differs from how it opens, saved or not: another period, or
+  // what's followed or tapped in Trends.
+  const changed =
+    unsaved ||
+    (report !== 'recurring' && view.anchor !== null) ||
+    (report === 'trends' && (view.trendFocus !== null || month !== null));
+  const reset = () => {
+    setMonth(null);
+    setListed(null);
+    change({
+      filters: { ...view.filters, [report]: opening.filter },
+      ...(report === 'recurring' ? {} : { anchor: null }),
+      ...(timed && opening.period
+        ? { periods: { ...view.periods, [report]: opening.period } }
+        : {}),
+      ...(report === 'recurring' && opening.every ? { recurringEvery: opening.every } : {}),
+      ...(report === 'trends' ? { trendFocus: null } : {}),
+    });
+  };
   const save = async () => {
     setSaving(true);
     setSaveFailed(false);
@@ -448,7 +467,7 @@ export function ReportsScreen({
             </div>
           </dl>
         ) : null}
-        {/* Filter and Clear on the left, Save view on the right; the count says it's on. */}
+        {/* Filter and Reset on the left, Save view on the right; the count says it's on. */}
         <div className="report-actions">
           <button
             type="button"
@@ -459,15 +478,9 @@ export function ReportsScreen({
           >
             {filterButtonText(filter, tree, accounts.length)}
           </button>
-          {filtered && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFilter(NO_FILTER);
-              }}
-            >
-              Clear
+          {changed && (
+            <button type="button" className="link-button" onClick={reset}>
+              Reset
             </button>
           )}
           <button
