@@ -25,7 +25,10 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   minus box on the money-in side. Savings is money out under saving categories. Expenses is
   expense categories without taxes, plus transfers and uncategorized, netted in full as in the
   spending report (decision 0016) and shown like any other category. "Spent" is Expenses;
-  "Kept" is (income − taxes − spent) / income.
+  "Kept" is (income − taxes − spent) / income. Your year shows them (decision 0020); Cash flow
+  showed them above the chart until v0.65, when the user found the line cluttered.
+- **Money out shows its share** beside its amount: Taxes, Savings, Expenses and Left over,
+  even beside the third column (since v0.65; before, only without one).
 - **Negative money out goes on the money-in side,** shown as a minus amount, because a Sankey
   can't draw a negative flow: an uncategorized deposit, or a tax refund larger than what was
   paid.
@@ -48,7 +51,10 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   their actions, so it doesn't read as part of the list). After Split, the boxes it split into
   stay highlighted and the rest darkens, and the card keeps the category, with Combine and all
   its transactions, until one of its boxes is tapped (user feedback, Dec 2026: it was hard to
-  tell which boxes came from the split). The card is scrolled into view with a plain page
+  tell which boxes came from the split). While a box is picked, a tap anywhere on the chart,
+  another box included, puts it down (user feedback, Dec 2026); before, tapping another box
+  picked it. Savings splits as it's tapped, its parts picked together (user, Dec 2026), as
+  it has few parts and nothing else to show. The card is scrolled into view with a plain page
   scroll that stops above the tab bar, not scrollIntoView, after a report of the iOS
   home-screen tab bar drifting.
   Accounts and categories are chosen with the same Filter sheet as the other screens.

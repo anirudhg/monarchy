@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { sankeyLayout, type CashFlow, type FlowNode, type SankeyBox } from '../domain/cashFlow';
+import {
+  sankeyLayout,
+  SAVINGS,
+  type CashFlow,
+  type FlowNode,
+  type SankeyBox,
+} from '../domain/cashFlow';
 import type { Id } from '../domain/model';
 import { formatMoney, minor, negate, type CurrencyCode } from '../domain/money';
 
@@ -94,8 +100,15 @@ export function CashFlowChart({
       : '';
   const describe = (n: FlowNode) =>
     `${n.parent ? `${n.parent.name}: ` : ''}${n.label}, ${money(n)}, ${share(n)}`;
-  const toggle = (n: FlowNode) => {
-    setSelectedKey(n.key === selectedKey ? null : n.key);
+  // While a box is picked, any tap on the chart puts it down. Savings splits as it's picked,
+  // into what was saved, picked together.
+  const tap = (n: FlowNode) => {
+    if (selectedKey !== null) {
+      setSelectedKey(null);
+      return;
+    }
+    setSelectedKey(n.key);
+    if (n.key === SAVINGS && n.opens !== null) onSplit(n.opens, true);
   };
   // Tapping Expenses highlights its categories too.
   const picked = (n: FlowNode) =>
@@ -133,13 +146,14 @@ export function CashFlowChart({
       aria-label={describe(n)}
       aria-pressed={selectedKey === n.key}
       className={`flow-node${selected === null || picked(n) ? '' : ' dim'}`}
-      onClick={() => {
-        toggle(n);
+      onClick={(event) => {
+        event.stopPropagation();
+        tap(n);
       }}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          toggle(n);
+          tap(n);
         }
       }}
     >
@@ -168,6 +182,9 @@ export function CashFlowChart({
         viewBox={`0 0 ${String(WIDTH)} ${String(layout.height)}`}
         role="group"
         aria-label="Cash flow"
+        onClick={() => {
+          setSelectedKey(null);
+        }}
       >
         <rect
           className="flow-trunk"
@@ -237,8 +254,7 @@ export function CashFlowChart({
                   name={n.label}
                   halo={branched}
                 >
-                  {/* Beside a third column there's room for the amount only. */}
-                  {branched ? money(n) : `${money(n)} · ${share(n)}`}
+                  {`${money(n)} · ${share(n)}`}
                 </Label>,
               )}
             </g>

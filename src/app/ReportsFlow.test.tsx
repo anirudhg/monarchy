@@ -168,8 +168,10 @@ describe('category breakdown', () => {
     );
     const results = screen.getByRole('list', { name: 'Results' });
     await user.click(within(results).getAllByRole('button')[0] ?? results);
-    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    // The sheet stays open after a pick, with the rule offer in it.
+    const offer = await screen.findByRole('region', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     await vi.waitFor(() => {
       expect(rows('Categories').find(([name]) => name === 'Uncategorized')?.[1]).not.toBe(before);
     });
@@ -199,8 +201,10 @@ describe('cash flow', () => {
     );
     const results = screen.getByRole('list', { name: 'Results' });
     await user.click(within(results).getAllByRole('button')[0] ?? results);
-    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    // The sheet stays open after a pick, with the rule offer in it.
+    const offer = await screen.findByRole('region', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     await screen.findByRole('button', { name: /^Acme Corp Payroll.*Paychecks/ });
 
     // November: the paycheck, what was spent, and what was left.
@@ -230,7 +234,13 @@ describe('cash flow', () => {
       // A category is a share of expenses, not of all money out.
       'Travel & Lifestyle, $15, 100%',
     ]);
-    expect(document.querySelector('.flow-stats')).toHaveTextContent('In$4,500Spent-$5Kept100%');
+    // Money out shows its share beside its amount, even next to the third column. No totals
+    // line above the chart.
+    const amount = (name: RegExp) =>
+      screen.getByRole('button', { name }).querySelector('.flow-amount')?.textContent;
+    expect(amount(/^Expenses, /)).toBe('$15 · <1%');
+    expect(amount(/^Left over, /)).toBe('$4,505 · 100%');
+    expect(document.querySelector('.flow-stats')).toBeNull();
 
     // December has no income yet: what was spent came from savings.
     await user.click(screen.getByRole('button', { name: 'Next month' }));
@@ -263,6 +273,15 @@ describe('cash flow', () => {
     const splitCard = screen.getByRole('region', { name: 'Selected' });
     expect(splitCard).toHaveTextContent('Food & Dining$174.45 · 11% of expenses');
     expect(within(splitCard).getByRole('button', { name: 'Combine' })).toBeVisible();
+    // While something's picked, a tap anywhere on the chart puts it down: on another box...
+    await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
+    expect(screen.queryByRole('region', { name: 'Selected' })).toBeNull();
+    expect(document.querySelectorAll('.flow-band.picked, .flow-band.dim')).toHaveLength(0);
+    // ...or between the boxes.
+    await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
+    expect(document.querySelectorAll('.flow-band.picked')).toHaveLength(1);
+    await user.click(screen.getByRole('group', { name: 'Cash flow' }));
+    expect(screen.queryByRole('region', { name: 'Selected' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Food & Dining: Groceries, / }));
     expect(document.querySelectorAll('.flow-band.picked')).toHaveLength(1);
 

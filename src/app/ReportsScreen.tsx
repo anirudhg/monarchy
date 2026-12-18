@@ -446,30 +446,7 @@ export function ReportsScreen({
               </dd>
             </div>
           </dl>
-        ) : (
-          <dl className="flow-stats">
-            <div>
-              <dt>In</dt>
-              <dd>{formatMoney(flow.income, household.currency, { whole: true })}</dd>
-            </div>
-            {flow.taxes !== 0 && (
-              <div>
-                <dt>Taxes</dt>
-                <dd>{formatMoney(flow.taxes, household.currency, { whole: true })}</dd>
-              </div>
-            )}
-            <div>
-              <dt>Spent</dt>
-              <dd>{formatMoney(flow.spent, household.currency, { whole: true })}</dd>
-            </div>
-            <div>
-              <dt>Kept</dt>
-              <dd>
-                {flow.savingRate === null ? '–' : `${String(Math.round(flow.savingRate * 100))}%`}
-              </dd>
-            </div>
-          </dl>
-        )}
+        ) : null}
         <div className="report-actions">
           <button
             type="button"

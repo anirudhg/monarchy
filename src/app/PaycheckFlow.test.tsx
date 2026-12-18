@@ -154,6 +154,19 @@ describe('paychecks', () => {
     expect(boxes.some((b) => b?.startsWith('Savings, $450'))).toBe(true);
     expect(screen.queryByText('See your whole paycheck?')).toBeNull();
 
+    // Tapping Savings splits it into what was saved, picked together.
+    await user.click(screen.getByRole('button', { name: /^Savings, \$450/ }));
+    const parts = within(screen.getByRole('group', { name: 'Cash flow' }))
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'))
+      .filter((b) => b?.startsWith('Savings: '));
+    expect(parts.length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Savings, / })).toBeNull();
+    const card = screen.getByRole('region', { name: 'Selected' });
+    expect(card).toHaveTextContent(/^Savings\$450\.00/);
+    await user.click(within(card).getByRole('button', { name: 'Combine' }));
+    expect(screen.getByRole('button', { name: /^Savings, \$450/ })).toBeVisible();
+
     // A check-in: $2,000 of taxes so far, $1,000 of it paid in shares; $900 was recorded.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Paychecks' }));
