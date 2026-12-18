@@ -20,6 +20,8 @@ const MID_X = TRUNK_X + BOX + 34;
 const BRANCH_X = 248;
 const VALUE_HEIGHT = 220;
 const MIN_SLOT = 36;
+/** Money out's labels have a third line, its share, so its boxes get more room. */
+const MID_MIN_SLOT = 50;
 const GAP = 6;
 
 /**
@@ -49,6 +51,7 @@ export function CashFlowChart({
     {
       valueHeight: VALUE_HEIGHT,
       minSlot: MIN_SLOT,
+      rightMinSlot: MID_MIN_SLOT,
       gap: GAP,
       ...(expensesIndex >= 0 && {
         branch: { from: expensesIndex, values: flow.expenses.map((n) => n.amount) },
@@ -137,7 +140,7 @@ export function CashFlowChart({
     n: FlowNode,
     at: SankeyBox,
     x: number,
-    hit: { x: number; width: number },
+    hit: { x: number; width: number; least?: number },
     label: ReactNode,
   ) => (
     <g
@@ -162,7 +165,7 @@ export function CashFlowChart({
         x={hit.x}
         y={at.slot}
         width={hit.width}
-        height={Math.max(at.height, MIN_SLOT)}
+        height={Math.max(at.height, hit.least ?? MIN_SLOT)}
       />
       <rect
         className={`flow-box flow-${n.kind}`}
@@ -245,7 +248,7 @@ export function CashFlowChart({
                 n,
                 at,
                 MID_X,
-                { x: MID_X, width: (branched ? BRANCH_X : WIDTH) - MID_X },
+                { x: MID_X, width: (branched ? BRANCH_X : WIDTH) - MID_X, least: MID_MIN_SLOT },
                 <Label
                   x={MID_X + BOX + 6}
                   anchor="start"
@@ -253,8 +256,9 @@ export function CashFlowChart({
                   max={branched ? 11 : 20}
                   name={n.label}
                   halo={branched}
+                  share={share(n)}
                 >
-                  {`${money(n)} · ${share(n)}`}
+                  {money(n)}
                 </Label>,
               )}
             </g>
@@ -333,7 +337,10 @@ export function CashFlowChart({
   );
 }
 
-/** A box's name (cut to `max` letters), and under it its amount. */
+/**
+ * A box's name (cut to `max` letters), and under it its amount; with `share`, that under the
+ * amount, so the label stays narrow.
+ */
 function Label({
   x,
   y,
@@ -341,6 +348,7 @@ function Label({
   max,
   name,
   halo = false,
+  share,
   children,
 }: {
   x: number;
@@ -350,16 +358,23 @@ function Label({
   name: string;
   /** Outlined in the background color, to read over bands. */
   halo?: boolean;
+  share?: string | undefined;
   children: string;
 }) {
   return (
     <text x={x} y={y} textAnchor={anchor} className={halo ? 'flow-label halo' : 'flow-label'}>
-      <tspan x={x} dy="-0.2em">
+      {/* Centered on the box: two lines start a little above it, three a line higher. */}
+      <tspan x={x} dy={share === undefined ? '-0.2em' : '-0.75em'}>
         {name.length > max ? `${name.slice(0, max - 1)}…` : name}
       </tspan>
       <tspan x={x} dy="1.15em" className="flow-amount">
         {children}
       </tspan>
+      {share !== undefined && (
+        <tspan x={x} dy="1.15em" className="flow-amount">
+          {share}
+        </tspan>
+      )}
     </text>
   );
 }

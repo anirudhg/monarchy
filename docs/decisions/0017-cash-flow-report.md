@@ -27,8 +27,10 @@ instead. A Sankey also can't show a negative flow, such as spending more than ca
   spending report (decision 0016) and shown like any other category. "Spent" is Expenses;
   "Kept" is (income − taxes − spent) / income. Your year shows them (decision 0020); Cash flow
   showed them above the chart until v0.65, when the user found the line cluttered.
-- **Money out shows its share** beside its amount: Taxes, Savings, Expenses and Left over,
-  even beside the third column (since v0.65; before, only without one).
+- **Money out shows its share** on a third line under its amount: Taxes, Savings, Expenses and
+  Left over, even beside the third column (since v0.65; beside the amount until v0.66, when it
+  ran into the third column's boxes). Their boxes get room for three lines. A category in the
+  third column keeps its share beside its amount, with nothing to its right.
 - **Negative money out goes on the money-in side,** shown as a minus amount, because a Sankey
   can't draw a negative flow: an uncategorized deposit, or a tax refund larger than what was
   paid.

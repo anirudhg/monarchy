@@ -265,11 +265,14 @@ export function sankeyLayout(
   {
     valueHeight,
     minSlot,
+    rightMinSlot = minSlot,
     gap,
     branch,
   }: {
     valueHeight: number;
     minSlot: number;
+    /** The middle column's, when its labels are taller. */
+    rightMinSlot?: number;
     gap: number;
     branch?: { from: number; values: readonly number[] };
   },
@@ -279,12 +282,12 @@ export function sankeyLayout(
     left.reduce((a, b) => a + b, 0),
   );
   const scale = total > 0 ? valueHeight / total : 0;
-  const column = (values: readonly number[]) => {
+  const column = (values: readonly number[], least = minSlot) => {
     let top = 0;
     let trunkOffset = 0;
     const boxes = values.map((value) => {
       const height = value * scale;
-      const slotHeight = Math.max(height, minSlot);
+      const slotHeight = Math.max(height, least);
       const box = { slot: top, y: top + (slotHeight - height) / 2, height, trunkOffset };
       top += slotHeight + gap;
       trunkOffset += height;
@@ -293,7 +296,7 @@ export function sankeyLayout(
     return { boxes, height: Math.max(top - gap, 0) };
   };
   const l = column(left);
-  const r = column(right);
+  const r = column(right, rightMinSlot);
   const mainHeight = Math.max(l.height, r.height, valueHeight);
   const trunkY = (mainHeight - valueHeight) / 2;
   // Each side is centered on the trunk.

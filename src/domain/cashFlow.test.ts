@@ -227,6 +227,25 @@ describe('sankeyLayout', () => {
     );
   });
 
+  it('can give the middle column more room, for a label with a third line', () => {
+    const roomy = sankeyLayout([300, 10], [300, 10], {
+      valueHeight: 310,
+      minSlot: 40,
+      rightMinSlot: 56,
+      gap: 10,
+    });
+    const slots = (side: readonly { slot: number }[]) =>
+      side.slice(1).map((n, i) => n.slot - (side[i]?.slot ?? 0));
+    // After a 300 box comes a gap; the small box's own slot is what differs.
+    expect(slots(roomy.left)).toEqual([310]);
+    expect(slots(roomy.right)).toEqual([310]);
+    expect(roomy.height).toBe(Math.max(300 + 10 + 40, 300 + 10 + 56));
+    const [, small] = roomy.right;
+    expect(small && small.y - small.slot).toBe((56 - 10) / 2);
+    const [, left] = roomy.left;
+    expect(left && left.y - left.slot).toBe((40 - 10) / 2);
+  });
+
   it('joins each box to its own piece of the trunk, in order', () => {
     expect(layout.right.map((n) => n.trunkY - layout.trunk.y)).toEqual([0, 200, 350, 380]);
     expect(layout.left.map((n) => n.trunkY - layout.trunk.y)).toEqual([0, 300]);
