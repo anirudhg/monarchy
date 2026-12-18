@@ -1,9 +1,10 @@
 /**
  * Content Security Policy for the built app.
  *
- * The core guarantee: the app may only talk to its own origin, plus exactly one
- * outside address for optional AI categorizing, https://api.anthropic.com (decision
- * 0008). See docs/decisions/0003-content-security-policy.md.
+ * The core guarantee: the app may only talk to its own origin, plus exactly two
+ * outside addresses for optional AI categorizing with your own key:
+ * https://api.anthropic.com (decision 0008) and https://api.openai.com (decision 0034).
+ * See docs/decisions/0003-content-security-policy.md.
  *
  * Trusted Types (0008, safeguard 8) block DOM script injection: strings can't
  * reach script sinks such as innerHTML. The one policy, `default`, only lets the
@@ -21,7 +22,7 @@ export const CSP_DIRECTIVES = {
   'script-src': ["'self'"],
   'style-src': ["'self'"],
   'img-src': ["'self'"],
-  'connect-src': ["'self'", 'https://api.anthropic.com'],
+  'connect-src': ["'self'", 'https://api.anthropic.com', 'https://api.openai.com'],
   'manifest-src': ["'self'"],
   'worker-src': ["'self'"],
   'base-uri': ["'none'"],

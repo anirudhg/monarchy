@@ -83,8 +83,11 @@ test.describe('security: content security policy', () => {
   });
 });
 
-test.describe('security: the one allowed outside address and Trusted Types', () => {
-  test('lets requests reach the Anthropic API, and nothing else', async ({ page, context }) => {
+test.describe('security: the two allowed outside addresses and Trusted Types', () => {
+  test('lets requests reach the Anthropic and OpenAI APIs, and nothing else', async ({
+    page,
+    context,
+  }) => {
     // The route aborts everything, so the test never touches the real internet.
     const reached: string[] = [];
     await context.route(
@@ -104,12 +107,14 @@ test.describe('security: the one allowed outside address and Trusted Types', () 
         fetch('https://api.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
         fetch('https://evil.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
         fetch('http://api.anthropic.com/v1/messages', { method: 'POST', body: '{}' }),
+        fetch('https://api.openai.com/v1/responses', { method: 'POST', body: '{}' }),
+        fetch('https://evil.openai.com/v1/responses', { method: 'POST', body: '{}' }),
       ]);
       await new Promise((resolve) => setTimeout(resolve, 100));
       return seen;
     });
-    expect(reached).toEqual(['https://api.anthropic.com']);
-    expect(violations).toHaveLength(2);
+    expect([...reached].sort()).toEqual(['https://api.anthropic.com', 'https://api.openai.com']);
+    expect(violations).toHaveLength(3);
   });
 
   test('refuses HTML strings in script sinks', async ({ page }) => {

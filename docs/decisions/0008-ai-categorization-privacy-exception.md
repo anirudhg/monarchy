@@ -4,6 +4,8 @@
 `src/ai/categorize.ts`, `security/csp.ts` and `src/pwa/trustedTypes.ts`. Requests use plain
 `fetch`, not the SDK, to keep dependencies down.
 Amended by [0012](0012-ai-past-filings-as-examples.md): past filings may be sent as examples.
+Amended by [0034](0034-openai-as-a-second-ai-provider.md): an OpenAI key may be used instead,
+so `https://api.openai.com` is allowed too, with every safeguard here.
 
 ## ⚠️ What this changes
 

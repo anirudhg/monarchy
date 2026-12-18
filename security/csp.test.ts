@@ -8,8 +8,11 @@ import { CSP_DIRECTIVES, cspMetaTag, serializeCsp, type CspDirectives } from './
  */
 const directives: CspDirectives = CSP_DIRECTIVES;
 const ALL_SOURCES = Object.values(directives).flat();
-/** The one outside address allowed, for AI categorizing (decision 0008). Only in connect-src. */
-const AI_ORIGIN = 'https://api.anthropic.com';
+/**
+ * The only outside addresses allowed, for AI categorizing with your own key: Anthropic's API
+ * (decision 0008) and OpenAI's (decision 0034, signed off by the user). Only in connect-src.
+ */
+const AI_ORIGINS = ['https://api.anthropic.com', 'https://api.openai.com'];
 
 describe('Content Security Policy', () => {
   it('is exactly this policy: any change at all needs a decision record and sign-off', () => {
@@ -19,7 +22,7 @@ describe('Content Security Policy', () => {
       'script-src': ["'self'"],
       'style-src': ["'self'"],
       'img-src': ["'self'"],
-      'connect-src': ["'self'", 'https://api.anthropic.com'],
+      'connect-src': ["'self'", 'https://api.anthropic.com', 'https://api.openai.com'],
       'manifest-src': ["'self'"],
       'worker-src': ["'self'"],
       'base-uri': ["'none'"],
@@ -33,13 +36,15 @@ describe('Content Security Policy', () => {
     expect(directives['default-src']).toEqual(["'none'"]);
   });
 
-  it('only allows network connections to the app’s own origin and the Anthropic API', () => {
-    expect(directives['connect-src']).toEqual(["'self'", AI_ORIGIN]);
+  it('only allows network connections to the app’s own origin and the two AI APIs', () => {
+    expect(directives['connect-src']).toEqual(["'self'", ...AI_ORIGINS]);
   });
 
-  it('allows the Anthropic API nowhere but connect-src', () => {
+  it('allows the AI APIs nowhere but connect-src', () => {
     for (const [name, sources] of Object.entries(directives)) {
-      if (name !== 'connect-src') expect(sources).not.toContain(AI_ORIGIN);
+      for (const origin of AI_ORIGINS) {
+        if (name !== 'connect-src') expect(sources).not.toContain(origin);
+      }
     }
   });
 
@@ -57,8 +62,8 @@ describe('Content Security Policy', () => {
     expect(ALL_SOURCES).not.toContain("'unsafe-eval'");
   });
 
-  it('never allows wildcards or remote schemes, apart from the one AI address', () => {
-    for (const source of ALL_SOURCES.filter((s) => s !== AI_ORIGIN)) {
+  it('never allows wildcards or remote schemes, apart from the two AI addresses', () => {
+    for (const source of ALL_SOURCES.filter((s) => !AI_ORIGINS.includes(s))) {
       expect(source).not.toContain('*');
       expect(source).not.toMatch(/^(https?|wss?|blob|filesystem|data):/);
       expect(source).not.toMatch(/^[a-z0-9-]+\.[a-z]/i); // bare hostnames
@@ -71,7 +76,9 @@ describe('Content Security Policy', () => {
   });
 
   it('serializes into a single meta tag', () => {
-    expect(serializeCsp()).toContain("connect-src 'self' https://api.anthropic.com;");
+    expect(serializeCsp()).toContain(
+      "connect-src 'self' https://api.anthropic.com https://api.openai.com;",
+    );
     expect(cspMetaTag()).toMatch(
       /^<meta http-equiv="Content-Security-Policy" content="[^"]+" \/>$/,
     );

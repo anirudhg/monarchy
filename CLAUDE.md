@@ -44,7 +44,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 ## Security rules (non-negotiable)
 
 - **Never loosen the CSP** (`security/csp.ts`). `connect-src` is `'self'`, plus exactly
-  `https://api.anthropic.com` for AI categorizing (decision 0008). Trusted Types stay required. No third-party
+  `https://api.anthropic.com` and `https://api.openai.com` for AI categorizing (decisions 0008, 0034). Trusted Types stay required. No third-party
   scripts, fonts, analytics or CDNs. `security/csp.test.ts` and `e2e/app.spec.ts` enforce this;
   never edit those tests to make a change pass. A change needs a decision record and explicit user sign-off.
 - **Never auto-activate updates.** `registerType: 'prompt'`, `skipWaiting: false`.
@@ -52,7 +52,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
   (`*.csv`, `*.ofx`, `*.qfx`, any case) are gitignored outside `fixtures/` directories.
 - Add a runtime dependency only with a stated reason: every dependency runs with access to the user's data.
 - Pin GitHub Actions to commit SHAs.
-- **AI privacy exception (decisions 0008, 0012):** only what the README's "What AI sees" lists may ever
+- **AI privacy exception (decisions 0008, 0012, 0034):** only what the README's "What AI sees" lists may ever
   be sent, through one module, with every safeguard in 0008 and 0012. Nothing else goes off the device.
   Adding to that list needs a decision record and explicit user sign-off.
 - **Shared origin (decision 0009):** never publish another GitHub Pages site from this account.
@@ -74,7 +74,7 @@ Commits: small, one logical change each, Conventional Commits (`feat:`, `fix:`, 
 ## Layout
 
 - `src/app/`: app shell and styles
-- `src/ai/`: the one module that talks to the Anthropic API (decisions 0008, 0012). Nothing else may.
+- `src/ai/`: the one module that talks to the Anthropic or OpenAI API (decisions 0008, 0012, 0034). Nothing else may.
 - `src/pwa/`: service worker registration, the tap-to-update banner and the Trusted Types policy
 - `src/domain/`: pure finance logic and types (money, model, default categories). No DOM, no storage.
 - `src/import/`: pure CSV parsing, statement formats, merchant cleanup, dedup planning, coverage
