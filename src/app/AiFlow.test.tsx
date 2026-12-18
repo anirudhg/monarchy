@@ -182,8 +182,10 @@ describe('AI after an import', () => {
     await user.click(await screen.findByRole('button', { name: /^Whole Foods.*Groceries/ }));
     await user.click(dialog().getByRole('button', { name: 'Category: Groceries' }));
     await user.click(dialog().getByRole('button', { name: 'Restaurants & Bars' }));
-    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    // The sheet stays open after a pick, with the rule offer in it.
+    const offer = await screen.findByRole('region', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
 
     expect(await aiSwitch(user)).toBeChecked();
     // Logged by month on the Usage page: AI's picks, and how many you changed.

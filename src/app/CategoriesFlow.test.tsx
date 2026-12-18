@@ -87,8 +87,10 @@ describe('managing categories', () => {
     // The bank's category filed it (AI is off).
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Restaurants & Bars' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Coffee & Tea' }));
-    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+    // The sheet stays open after a pick, with the rule offer in it.
+    const offer = await screen.findByRole('region', { name: 'Make a rule from this?' });
     await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     expect(
       await screen.findByRole('button', { name: /Blue Bottle Coffee.*Coffee & Tea/ }),
     ).toBeInTheDocument();

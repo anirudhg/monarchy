@@ -34,10 +34,23 @@ async function open(user: UserEvent, merchant: string) {
   await user.click(await screen.findByRole('button', { name: new RegExp(`^${merchant}`) }));
 }
 
-/** After a pick: decline the rule and wait for the row to show the new category. */
+/** The rule offer, a card in the transaction's sheet after a pick. */
+const ruleOffer = async () => {
+  const card = await screen.findByRole('region', { name: 'Make a rule from this?' });
+  expect(card.closest('[role="dialog"]')).toBe(sheet());
+  return card;
+};
+
+/**
+ * After a pick: the sheet stays open with the new category. Decline the rule, close, and wait
+ * for the row to show it.
+ */
 async function noRule(user: UserEvent, merchant: string, category: string) {
-  const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
-  await user.click(within(offer).getByRole('button', { name: 'Not now' }));
+  await user.click(within(await ruleOffer()).getByRole('button', { name: 'Not now' }));
+  expect(within(sheet()).queryByRole('region', { name: 'Make a rule from this?' })).toBeNull();
+  expect(within(sheet()).getByRole('heading', { name: merchant })).toBeVisible();
+  expect(within(sheet()).getByRole('button', { name: `Category: ${category}` })).toBeVisible();
+  await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
   expect(
     await screen.findByRole('button', { name: new RegExp(`^${merchant}.*${category}`) }),
   ).toBeInTheDocument();
@@ -65,7 +78,7 @@ describe('picking a category', () => {
     await user.type(search, 'lyft');
     const results = within(sheet()).getByRole('list', { name: 'Results' });
     await user.click(within(results).getAllByRole('button')[0] ?? results);
-    expect(await screen.findByRole('dialog', { name: 'Make a rule from this?' })).toBeVisible();
+    expect(await ruleOffer()).toBeVisible();
     await noRule(user, 'Uber', 'Taxi & Ride Shares');
 
     // Guesses: a recent pick is one tap away, and saves straight away.
@@ -93,13 +106,16 @@ describe('picking a category', () => {
     expect(within(sheet()).getByRole('heading', { name: 'Whole Foods' })).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
 
-    // Back to uncategorized.
+    // Back to uncategorized: no rule to offer.
     await open(user, 'Target');
     await user.click(within(sheet()).getByRole('button', { name: 'Category: Taxi & Ride Shares' }));
     expect(within(sheet()).getByRole('button', { name: 'Uncategorized' })).not.toHaveAttribute(
       'aria-current',
     );
     await user.click(within(sheet()).getByRole('button', { name: 'Uncategorized' }));
+    expect(await screen.findByRole('button', { name: 'Category: Uncategorized' })).toBeVisible();
+    expect(within(sheet()).queryByRole('region', { name: 'Make a rule from this?' })).toBeNull();
+    await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
     expect(
       await screen.findByRole('button', { name: /^Target.*Uncategorized/ }),
     ).toBeInTheDocument();
@@ -154,8 +170,7 @@ describe('picking a category', () => {
     await user.click(within(again).getByRole('button', { name: 'Save' }));
 
     // Filed, then the usual rule offer.
-    const offer = await screen.findByRole('dialog', { name: 'Make a rule from this?' });
-    expect(within(offer).getByText(/Categorized as Pet sitting\./)).toBeVisible();
+    expect(within(await ruleOffer()).getByText(/→ Pet sitting$/)).toBeVisible();
     await noRule(user, 'Target', 'Pet sitting');
 
     // It's a sub-category like any other.
@@ -170,5 +185,44 @@ describe('picking a category', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
 
     expect(await usage(user, 'Made a sub-category from a search')).toBe('1');
+  });
+
+  it('stays open after a pick: tags and a rule from the same sheet', async () => {
+    const user = await importAmex();
+    await open(user, 'Uber');
+    await user.click(within(sheet()).getByRole('button', { name: 'Category: Uncategorized' }));
+    await user.type(within(sheet()).getByRole('searchbox'), 'lyft');
+    const results = within(sheet()).getByRole('list', { name: 'Results' });
+    await user.click(within(results).getAllByRole('button')[0] ?? results);
+
+    // Back on the transaction, with the new category and the rule offer under it.
+    const offer = await ruleOffer();
+    expect(within(sheet()).getByRole('heading', { name: 'Uber' })).toBeVisible();
+    expect(
+      within(sheet()).getByRole('button', { name: 'Category: Taxi & Ride Shares' }),
+    ).toBeVisible();
+    expect(within(offer).getByText('Merchant contains “Uber” → Taxi & Ride Shares')).toBeVisible();
+
+    // Tags, then back to the same sheet, the offer still there.
+    await user.click(within(sheet()).getByRole('button', { name: /^Tags: / }));
+    await user.click(within(sheet()).getByRole('checkbox', { name: 'One-off' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Done' }));
+    expect(within(sheet()).getByRole('button', { name: 'Tags: One-off' })).toBeVisible();
+    expect(await ruleOffer()).toBeVisible();
+
+    // The rule sheet comes back to the transaction once saved.
+    await user.click(within(await ruleOffer()).getByRole('button', { name: 'Make a rule' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await user.click(await within(sheet()).findByRole('button', { name: 'Save rule' }));
+    expect(await screen.findByRole('heading', { name: 'Uber' })).toBeVisible();
+    expect(within(sheet()).queryByRole('region', { name: 'Make a rule from this?' })).toBeNull();
+    expect(
+      within(sheet()).getByRole('button', { name: 'Category: Taxi & Ride Shares' }),
+    ).toBeVisible();
+
+    await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    expect(
+      await screen.findByRole('button', { name: /^Uber.*Taxi & Ride Shares/ }),
+    ).toBeInTheDocument();
   });
 });

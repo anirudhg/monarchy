@@ -46,6 +46,16 @@ export async function listTransactions(db: MonarchyDb, householdId: Id): Promise
   return rows.reverse();
 }
 
+/** One of a household's transactions, as saved now; undefined if it's gone or not theirs. */
+export async function getTransaction(
+  db: MonarchyDb,
+  householdId: Id,
+  id: Id,
+): Promise<Transaction | undefined> {
+  const row = await db.get('transactions', id);
+  return row?.householdId === householdId ? row : undefined;
+}
+
 export async function listImports(db: MonarchyDb, householdId: Id): Promise<Import[]> {
   return db.getAllFromIndex('imports', 'householdId', householdId);
 }

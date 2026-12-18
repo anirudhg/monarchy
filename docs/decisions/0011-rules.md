@@ -63,3 +63,15 @@ the rule is saved, and after merchant names are cleaned up again. Editing the na
 deleting the rule puts back the cleaned-up name (or another renaming rule's). When two rules
 rename the same transaction, the newest wins; a rule that only files doesn't stop another from
 renaming. A renaming rule keeps matching what it renamed. Rules list shows "· named …".
+
+## Addendum (2026-12-18): the rule offer is a card in the transaction's sheet
+
+"Make a rule from this?" is still asked every time you categorize a transaction by hand, but as a
+card under its category in the transaction's sheet, which stays open, rather than a sheet of its
+own that closed it (user feedback: after picking a category there was no way back to its tags).
+Make a rule opens the rule sheet and comes back to the transaction once saved or closed, showing
+anything the rule changed on it (a new name, tags); Not now hides the card. It follows the iOS
+pattern of editing in place without leaving for a separate screen
+([Apple, Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers)), and
+Monarch's, where edits save as you go and the rule offer comes alongside
+([Monarch help](https://help.monarch.com/hc/en-us/articles/360048393532)).

@@ -19,7 +19,7 @@ import { listPaychecks } from '../storage/paychecks';
 import { listTags, setTransactionTags, TagChangeError } from '../storage/tags';
 import { loadGuesses, pickCategory } from '../storage/picker';
 import type { MonarchyDb } from '../storage/schema';
-import { listTransactions } from '../storage/transactions';
+import { getTransaction, listTransactions } from '../storage/transactions';
 import { addUsage } from '../storage/usage';
 import { CategoryPicker } from './CategoryPicker';
 import { formatDate } from './format';
@@ -46,15 +46,20 @@ interface Props {
 
 /**
  * The transaction, its category and up to 3 one-tap guesses; "pick" is the full picker.
- * A pick saves straight away. After filing by hand, every time: "Make a rule from this?"
+ * A pick saves straight away and comes back here, as tags do; the sheet stays open until
+ * closed. After categorizing by hand, every time, a card under it: "Make a rule from this?"
  */
 type Step =
   | { kind: 'file' }
   | { kind: 'pick' }
   | { kind: 'tags' }
   | { kind: 'new'; offer: NewSubcategoryOffer }
-  | { kind: 'offer'; subcategoryId: Id; suggestion: RuleCriteria }
-  | { kind: 'rule'; subcategoryId: Id; suggestion: RuleCriteria };
+  | { kind: 'rule'; offer: RuleOffer };
+
+interface RuleOffer {
+  subcategoryId: Id;
+  suggestion: RuleCriteria;
+}
 
 export function TransactionSheet({
   db,
@@ -71,14 +76,19 @@ export function TransactionSheet({
   const [step, setStep] = useState<Step>({ kind: 'file' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Tags save as they're ticked, so the list under the sheet needs a reload on close.
+  // Its category and tags as saved while the sheet is open. Both save at once, so the list
+  // under the sheet needs a reload on close.
+  const [merchant, setMerchant] = useState(t.merchant);
+  const [subcategoryId, setSubcategoryId] = useState<Id | null>(t.subcategoryId);
+  const [picked, setPicked] = useState(false);
+  const [ruleOffer, setRuleOffer] = useState<RuleOffer | null>(null);
   const [tagIds, setTagIds] = useState<readonly Id[]>(t.tagIds);
-  const [tagsChanged, setTagsChanged] = useState(false);
+  const [changed, setChanged] = useState(false);
   const loadedTags = useAsync(() => listTags(db, household.id), [db, household.id]);
   const [madeTags, setMadeTags] = useState<Tag[] | null>(null);
   const tags = madeTags ?? (loadedTags.status === 'ready' ? loadedTags.value : []);
-  const closeSheet = (changed: boolean) => {
-    onClose(changed || tagsChanged);
+  const closeSheet = () => {
+    onClose(changed);
   };
 
   const retag = async (next: Id[], all: Tag[]) => {
@@ -88,7 +98,7 @@ export function TransactionSheet({
     setError(null);
     try {
       await setTransactionTags(db, household.id, t.id, next);
-      setTagsChanged(true);
+      setChanged(true);
     } catch (e) {
       setTagIds(before);
       if (!(e instanceof TagChangeError)) console.error(e);
@@ -139,7 +149,7 @@ export function TransactionSheet({
   const guessCategory = (offer: NewSubcategoryOffer): NewSubcategoryOffer => {
     if (offer.categoryId !== null) return offer;
     const first = guesses.status === 'ready' ? guesses.value[0] : undefined;
-    const sub = t.subcategoryId ?? first?.id;
+    const sub = subcategoryId ?? first?.id;
     const entry = tree.find((e) => e.subcategories.some((s) => s.id === sub));
     return { ...offer, categoryId: entry?.category.id ?? null };
   };
@@ -151,25 +161,39 @@ export function TransactionSheet({
     try {
       await pickCategory(db, household.id, t.id, choice);
       record(usageForPick(source));
+      setSubcategoryId(choice);
+      setPicked(true);
+      setChanged(true);
       const entry = current.find((e) => e.subcategories.some((s) => s.id === choice));
       if (choice === null || !entry) {
-        closeSheet(true);
-        return;
+        setRuleOffer(null);
+      } else {
+        setRuleOffer({ subcategoryId: choice, suggestion: suggestRule(t, entry.category.kind) });
+        record({ 'rulePrompt.shown': 1 });
       }
-      setStep({
-        kind: 'offer',
-        subcategoryId: choice,
-        suggestion: suggestRule(t, entry.category.kind),
-      });
-      record({ 'rulePrompt.shown': 1 });
-      setBusy(false);
     } catch (e) {
-      setStep({ kind: 'file' });
       if (!(e instanceof CategoryChangeError)) console.error(e);
       setError(
         e instanceof CategoryChangeError ? e.message : 'Something went wrong. Nothing was changed.',
       );
+    } finally {
+      setStep({ kind: 'file' });
       setBusy(false);
+    }
+  };
+
+  // Back from a saved rule, which may have renamed or tagged this one, and others.
+  const ruleSaved = async () => {
+    setRuleOffer(null);
+    setChanged(true);
+    try {
+      const now = await getTransaction(db, household.id, t.id);
+      if (!now) return;
+      setMerchant(now.merchant);
+      setSubcategoryId(now.subcategoryId);
+      setTagIds(now.tagIds);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -182,50 +206,14 @@ export function TransactionSheet({
         rules={rules}
         task={{
           kind: 'new',
-          draft: { ...step.suggestion, subcategoryId: step.subcategoryId },
+          draft: { ...step.offer.suggestion, subcategoryId: step.offer.subcategoryId },
           amount: minor(Math.abs(t.amount)),
         }}
-        onClose={() => {
-          // The transaction itself was already saved.
-          closeSheet(true);
+        onClose={(saved) => {
+          setStep({ kind: 'file' });
+          if (saved) void ruleSaved();
         }}
       />
-    );
-  }
-
-  if (step.kind === 'offer') {
-    const subName =
-      tree.flatMap((e) => e.subcategories).find((s) => s.id === step.subcategoryId)?.name ?? '';
-    return (
-      <Sheet
-        title="Make a rule from this?"
-        onClose={() => {
-          closeSheet(true);
-        }}
-      >
-        <p>Categorized as {subName}.</p>
-        <p className="muted small">
-          {describeCriteria(step.suggestion, household.currency)} → {subName}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            record({ 'rulePrompt.accepted': 1 });
-            setStep({ ...step, kind: 'rule' });
-          }}
-        >
-          Make a rule
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            closeSheet(true);
-          }}
-        >
-          Not now
-        </button>
-      </Sheet>
     );
   }
 
@@ -271,7 +259,7 @@ export function TransactionSheet({
     return (
       <CategoryPicker
         tree={tree}
-        current={t.subcategoryId}
+        current={subcategoryId}
         onPick={(choice, source) => void pick(choice, source)}
         onNew={(offer) => {
           setStep({ kind: 'new', offer: guessCategory(offer) });
@@ -284,18 +272,14 @@ export function TransactionSheet({
     );
   }
 
-  const currentName =
-    tree.flatMap((e) => e.subcategories).find((s) => s.id === t.subcategoryId)?.name ??
-    'Uncategorized';
-  const suggested = guesses.status === 'ready' ? guesses.value : [];
+  const nameOf = (id: Id | null) =>
+    tree.flatMap((e) => e.subcategories).find((s) => s.id === id)?.name ?? 'Uncategorized';
+  const currentName = nameOf(subcategoryId);
+  // Guesses help with the first pick; after one, the rule offer takes their place.
+  const suggested = guesses.status === 'ready' && !picked ? guesses.value : [];
 
   return (
-    <Sheet
-      title={t.merchant}
-      onClose={() => {
-        closeSheet(false);
-      }}
-    >
+    <Sheet title={merchant} onClose={closeSheet}>
       <p className="tx-sheet-amount">
         {formatMoney(t.amount, t.currency, { signed: t.amount > 0 })}
       </p>
@@ -339,6 +323,35 @@ export function TransactionSheet({
           </div>
         </div>
       )}
+      {ruleOffer && (
+        <section className="card" aria-label="Make a rule from this?">
+          <p>
+            <strong>Make a rule from this?</strong>
+          </p>
+          <p className="muted small">
+            {describeCriteria(ruleOffer.suggestion, household.currency)} →{' '}
+            {nameOf(ruleOffer.subcategoryId)}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              record({ 'rulePrompt.accepted': 1 });
+              setStep({ kind: 'rule', offer: ruleOffer });
+            }}
+          >
+            Make a rule
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setRuleOffer(null);
+            }}
+          >
+            Not now
+          </button>
+        </section>
+      )}
       <button
         type="button"
         className="field-button"
@@ -374,7 +387,7 @@ export function TransactionSheet({
                   type="button"
                   onClick={() => {
                     const id = paycheck.value?.template?.id;
-                    closeSheet(false);
+                    closeSheet();
                     if (id) onSetUpPaycheck(id, t.id);
                   }}
                 >
@@ -391,7 +404,7 @@ export function TransactionSheet({
           <button
             type="button"
             onClick={() => {
-              closeSheet(false);
+              closeSheet();
               onSetUpPaycheck(null, t.id);
             }}
           >
@@ -404,13 +417,7 @@ export function TransactionSheet({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => {
-          closeSheet(false);
-        }}
-      >
+      <button type="button" className="secondary" onClick={closeSheet}>
         Close
       </button>
     </Sheet>

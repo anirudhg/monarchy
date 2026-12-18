@@ -28,7 +28,14 @@ async function fileFirst(user: UserEvent, row: RegExp, category: string) {
   await user.click(first);
   await user.click(within(sheet()).getByRole('button', { name: /^Category: / }));
   await user.click(within(sheet()).getByRole('button', { name: category }));
-  await screen.findByRole('dialog', { name: 'Make a rule from this?' });
+  // The sheet stays open, with the rule offer in it.
+  await screen.findByRole('region', { name: 'Make a rule from this?' });
+}
+
+/** Back on the transaction's sheet from a saved rule: close it. */
+async function closeTransaction(user: UserEvent, merchant: string) {
+  expect(await screen.findByRole('heading', { name: merchant })).toBeVisible();
+  await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
 }
 
 describe('rules', () => {
@@ -63,6 +70,7 @@ describe('rules', () => {
     expect(await within(sheet()).findByText('1 past transaction matches')).toBeVisible();
     expect(within(sheet()).getByLabelText('Categorize it as Restaurants & Bars')).toBeChecked();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
+    await closeTransaction(user, "Trader Joe's");
     await waitFor(() => {
       expect(
         screen.getAllByRole('button', { name: /Trader Joe's.*Restaurants & Bars/ }),
@@ -77,6 +85,7 @@ describe('rules', () => {
       ),
     ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Not now' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Close' }));
 
     // Usage counts, in Settings.
     await user.click(screen.getByRole('button', { name: 'Settings' }));
@@ -161,6 +170,7 @@ describe('rules', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     expect(await within(sheet()).findByText(/amount more than \$10\.00/)).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
+    await closeTransaction(user, 'Netflix');
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('button', { name: 'Rules' }));
     await user.click(await screen.findByRole('button', { name: /amount more than \$10\.00/ }));
@@ -192,6 +202,8 @@ describe('rules', () => {
     await user.type(within(sheet()).getByLabelText('Rename to'), 'Movie night');
     await user.click(within(sheet()).getByRole('button', { name: 'Next' }));
     await user.click(await within(sheet()).findByRole('button', { name: 'Save rule' }));
+    // The sheet shows the new name at once.
+    await closeTransaction(user, 'Movie night');
     expect(await screen.findByRole('button', { name: /^Movie night/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Netflix/ })).toBeNull();
 
@@ -233,6 +245,7 @@ describe('rules', () => {
       await within(sheet()).findByText(/“Netflix”, money out → Entertainment & Recreation/),
     ).toBeVisible();
     await user.click(within(sheet()).getByRole('button', { name: 'Save rule' }));
+    await closeTransaction(user, 'Netflix');
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('button', { name: 'Rules' }));
