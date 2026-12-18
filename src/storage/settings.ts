@@ -13,7 +13,7 @@ import {
   type SavedReport,
   type SavedReports,
 } from '../domain/savedReports';
-import { checkApiKey, keyHint } from '../domain/settings';
+import { checkApiKey, keyHint, type AiProvider } from '../domain/settings';
 import { abortQuietly } from './abort';
 import type { MonarchyDb } from './schema';
 
@@ -26,6 +26,8 @@ export class SettingsError extends Error {
 export interface SettingsSummary {
   aiEnabled: boolean;
   keyHint: string | null;
+  /** Whose key it is; null with no key. */
+  provider: AiProvider | null;
   /** AI's picks and how many you changed, newest month first. */
   aiLog: AiLogRow[];
   /** Rules the merchant name cleanup updated, and those to check, until dismissed. */
@@ -62,6 +64,7 @@ export async function getSettingsSummary(
   return {
     aiEnabled: settings.aiEnabled,
     keyHint: settings.apiKey === null ? null : keyHint(settings.apiKey),
+    provider: settings.apiKey === null ? null : (settings.aiProvider ?? 'anthropic'),
     aiLog: aiLogRows(settings.aiLog ?? {}),
     cleanupRules: {
       updated: await rulesById(db, householdId, settings.cleanupRules?.updated ?? []),
@@ -81,15 +84,25 @@ export async function dismissCleanupRules(db: MonarchyDb, householdId: Id): Prom
   await update(db, householdId, (s) => ({ ...s, cleanupRules: { updated: [], check: [] } }));
 }
 
-export async function saveApiKey(db: MonarchyDb, householdId: Id, input: string): Promise<void> {
-  const checked = checkApiKey(input);
+/** Keeps one key at a time: a new one replaces the last, whoever's it was (decision 0034). */
+export async function saveApiKey(
+  db: MonarchyDb,
+  householdId: Id,
+  input: string,
+  provider: AiProvider = 'anthropic',
+): Promise<void> {
+  const checked = checkApiKey(input, provider);
   if (!checked.ok) throw new SettingsError(checked.message);
-  await update(db, householdId, (s) => ({ ...s, apiKey: checked.key }));
+  await update(db, householdId, (s) => ({ ...s, apiKey: checked.key, aiProvider: provider }));
 }
 
 /** Deletes the key, and turns AI off with it. */
 export async function removeApiKey(db: MonarchyDb, householdId: Id): Promise<void> {
-  await update(db, householdId, (s) => ({ ...s, apiKey: null, aiEnabled: false }));
+  await update(db, householdId, (s) => {
+    const next = { ...s, apiKey: null, aiEnabled: false };
+    delete next.aiProvider;
+    return next;
+  });
 }
 
 export async function setAiEnabled(db: MonarchyDb, householdId: Id, on: boolean): Promise<void> {
@@ -109,9 +122,14 @@ export async function logAi(
   await update(db, householdId, (s) => ({ ...s, aiLog: addToAiLog(s.aiLog ?? {}, month, add) }));
 }
 
-/** The key itself, for the AI request only (storage/ai.ts). Never pass it to the screen. */
-export async function readApiKey(db: MonarchyDb, householdId: Id): Promise<string | null> {
-  return (await db.get('settings', householdId))?.apiKey ?? null;
+/** The key itself and whose it is, for the AI request only (storage/ai.ts). Never pass it to the screen. */
+export async function readAiKey(
+  db: MonarchyDb,
+  householdId: Id,
+): Promise<{ apiKey: string; provider: AiProvider } | null> {
+  const settings = await db.get('settings', householdId);
+  if (!settings?.apiKey) return null;
+  return { apiKey: settings.apiKey, provider: settings.aiProvider ?? 'anthropic' };
 }
 
 /** Columns chosen for other banks' CSV files. */

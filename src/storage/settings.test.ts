@@ -7,6 +7,7 @@ import {
   getSavedReports,
   getSettingsSummary,
   listCsvLayouts,
+  readAiKey,
   saveReport,
   removeApiKey,
   saveApiKey,
@@ -36,6 +37,7 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
+      provider: null,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -48,10 +50,34 @@ describe('settings', () => {
     expect(summary).toEqual({
       aiEnabled: false,
       keyHint: '••••WXYZ',
+      provider: 'anthropic',
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
     expect(JSON.stringify(summary)).not.toContain('sk-ant');
+  });
+
+  it('saves an OpenAI key with its provider, and the next key replaces it, provider and all', async () => {
+    const db = await freshDb();
+    const openai = 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd';
+    await saveApiKey(db, 'h1', openai, 'openai');
+    expect(await getSettingsSummary(db, 'h1')).toMatchObject({
+      keyHint: '••••abcd',
+      provider: 'openai',
+    });
+    expect(await readAiKey(db, 'h1')).toEqual({ apiKey: openai, provider: 'openai' });
+    await saveApiKey(db, 'h1', KEY, 'anthropic');
+    expect(await readAiKey(db, 'h1')).toEqual({ apiKey: KEY, provider: 'anthropic' });
+    await removeApiKey(db, 'h1');
+    expect(await readAiKey(db, 'h1')).toBeNull();
+    expect(await getSettingsSummary(db, 'h1')).toMatchObject({ keyHint: null, provider: null });
+  });
+
+  it('reads a key saved before there was a choice as Anthropic’s', async () => {
+    const db = await freshDb();
+    await db.put('settings', { householdId: 'h1', aiEnabled: true, apiKey: KEY });
+    expect(await readAiKey(db, 'h1')).toEqual({ apiKey: KEY, provider: 'anthropic' });
+    expect(await getSettingsSummary(db, 'h1')).toMatchObject({ provider: 'anthropic' });
   });
 
   it('refuses a malformed key with a message that does not repeat it', async () => {
@@ -62,6 +88,7 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
+      provider: null,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -77,6 +104,7 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h1')).toEqual({
       aiEnabled: false,
       keyHint: null,
+      provider: null,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });
@@ -89,6 +117,7 @@ describe('settings', () => {
     expect(await getSettingsSummary(db, 'h2')).toEqual({
       aiEnabled: false,
       keyHint: null,
+      provider: null,
       aiLog: [],
       cleanupRules: { updated: [], check: [] },
     });

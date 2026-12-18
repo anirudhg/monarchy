@@ -8,11 +8,13 @@ import {
   countAnswers,
   MAX_EXAMPLES,
   merchantKey,
+  OPENAI_MODEL,
   readAnswers,
   sendCategorizeRequest,
   type SubcategoryOption,
 } from './categorize';
 import { sseBody, streamedAnswers } from '../test/fakeClaude';
+import { openAiSseBody, openAiStreamedAnswers } from '../test/fakeOpenAi';
 
 const OPTIONS: SubcategoryOption[] = [
   { id: 'sub-groceries', key: 'groceries', name: 'Groceries', categoryName: 'Food & Dining' },
@@ -361,5 +363,222 @@ describe('countAnswers', () => {
 describe('merchantKey', () => {
   it('ignores case and extra spaces, so a merchant is asked about once', () => {
     expect(merchantKey('  Trader   JOE’S ')).toBe(merchantKey('trader joe’s'));
+  });
+});
+
+describe('with an OpenAI key (decision 0034)', () => {
+  const KEY = 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd';
+  const noWait = () => Promise.resolve();
+  const noProgress = () => undefined;
+  const openAi = (body: string) =>
+    JSON.parse(body) as {
+      model: string;
+      instructions: string;
+      input: { role: string; content: string }[];
+      text: { format: { type: string; name: string; strict: boolean; schema: unknown } };
+      reasoning: { effort: string };
+      store: boolean;
+      stream: boolean;
+      tools?: unknown;
+      tool_choice?: unknown;
+      prompt_cache_retention: string;
+      max_output_tokens: number;
+    };
+
+  it('sends the same allowlist, and nothing else, as for Claude', () => {
+    const full = [txn('Costco', 1), txn('Zelle Payment to Jane Doe', 2)];
+    const input = {
+      merchants: full,
+      examples: full.map((t) => ({ merchant: t.merchant, subcategoryId: 'sub-groceries' })),
+      options: OPTIONS,
+    };
+    const claude = parsed(buildCategorizeRequest(input).body);
+    const request = buildCategorizeRequest(input, 'openai');
+    const sent = openAi(request.body);
+    expect(sent.input).toEqual(claude.messages);
+    expect(sent.instructions).toBe(claude.system);
+    for (const secret of ['TXNID', 'ACCOUNTID', '1999', '987654', 'SECRETDESCRIPTION', 'Jane']) {
+      expect(request.body).not.toContain(secret);
+    }
+    expect([...request.asked]).toEqual([0, 1]);
+  });
+
+  it('uses OpenAI’s most efficient model, no reasoning, no tools, nothing stored, answers limited', () => {
+    const { body } = buildCategorizeRequest(
+      { merchants: [{ merchant: 'Costco', bankCategory: null }], examples: [], options: OPTIONS },
+      'openai',
+    );
+    const request = openAi(body);
+    expect(OPENAI_MODEL).toBe('gpt-6-luna');
+    expect(request).toMatchObject({
+      model: OPENAI_MODEL,
+      reasoning: { effort: 'none' },
+      store: false,
+      prompt_cache_retention: 'in_memory',
+      stream: true,
+      max_output_tokens: 8000,
+    });
+    expect(request.tools).toBeUndefined();
+    expect(request.tool_choice).toBeUndefined();
+    expect(request.text.format).toMatchObject({
+      type: 'json_schema',
+      name: 'answers',
+      strict: true,
+    });
+    expect(JSON.stringify(request.text.format.schema)).toContain(
+      '"enum":["groceries","shopping","custom-1","unsure"]',
+    );
+  });
+
+  it('sends to the OpenAI API only, with the key as a bearer token, without cookies or a referrer', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(openAiStreamedAnswers([])));
+    await sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait }, 'openai');
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(init).toMatchObject({
+      method: 'POST',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+    });
+    expect(JSON.stringify(init?.headers)).not.toContain('anthropic');
+  });
+
+  it('streams the reply, reporting the text so far, and returns it as a finished message', async () => {
+    const answers = [
+      { i: 0, pick: 'groceries' },
+      { i: 1, pick: 'unsure' },
+    ];
+    const text = JSON.stringify({ answers });
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(openAiSseBody(text))));
+    const seen: string[] = [];
+    const reply = await sendCategorizeRequest(
+      KEY,
+      '{}',
+      (t) => seen.push(t),
+      { fetchFn, wait: noWait },
+      'openai',
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.at(-1)).toBe(text);
+    expect(
+      readAnswers(reply, new Map([['groceries', 'sub-groceries']]), new Set([0, 1]), 'openai'),
+    ).toEqual(
+      new Map([
+        [0, 'sub-groceries'],
+        [1, null],
+      ]),
+    );
+  });
+
+  it('can’t read a reply that was cut off, or one with no completion', async () => {
+    const text = JSON.stringify({ answers: [{ i: 0, pick: 'groceries' }] });
+    for (const body of [
+      openAiSseBody(text, 'incomplete'),
+      openAiSseBody(text).replace(/event: response\.completed[^\n]*\n[^\n]*\n\n/, ''),
+    ]) {
+      const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(body)));
+      const reply = await sendCategorizeRequest(
+        KEY,
+        '{}',
+        noProgress,
+        { fetchFn, wait: noWait },
+        'openai',
+      );
+      expect(() => readAnswers(reply, new Map(), new Set([0]), 'openai')).toThrow(
+        'Couldn’t read OpenAI’s answer. Try again.',
+      );
+    }
+  });
+
+  it('explains a failure mid-reply', async () => {
+    for (const event of [
+      'event: error\ndata: {"type":"error","code":"server_error","message":"x"}\n\n',
+      'event: response.failed\ndata: {"type":"response.failed","response":{"status":"failed"}}\n\n',
+    ]) {
+      const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(event)));
+      await expect(
+        sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn, wait: noWait }, 'openai'),
+      ).rejects.toThrow('OpenAI is busy. Try again in a minute.');
+    }
+  });
+
+  it('retries once when OpenAI is busy, but not when the credit or a limit has run out', async () => {
+    const busy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(openAiStreamedAnswers([]));
+    await sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn: busy, wait: noWait }, 'openai');
+    expect(busy).toHaveBeenCalledTimes(2);
+
+    const broke = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response('{"error":{"type":"insufficient_quota","code":"credit_balance_exhausted"}}', {
+          status: 429,
+        }),
+      ),
+    );
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn: broke, wait: noWait }, 'openai'),
+    ).rejects.toThrow('Your OpenAI credit has run out. Add more in OpenAI’s Billing.');
+    expect(broke).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [401, '{}', 'OpenAI didn’t accept your key. Remove it in Settings and set up again.'],
+    [403, '{}', 'This key isn’t allowed to do that. Check it in OpenAI’s API keys.'],
+    [
+      429,
+      '{"error":{"code":"api_key_spend_limit_exceeded"}}',
+      'This key’s monthly limit is used up. Raise it in OpenAI’s API keys.',
+    ],
+    [
+      429,
+      '{"error":{"code":"project_spend_limit_exceeded"}}',
+      'Your OpenAI spend limit is used up. Raise it in OpenAI’s Limits.',
+    ],
+    [
+      429,
+      '{"error":{"code":"rate_limit_exceeded"}}',
+      'Too many requests at once. Try again in a minute.',
+    ],
+    [500, '{}', 'OpenAI is busy. Try again in a minute.'],
+    [400, '{"error":{"message":"sk-proj-leak"}}', 'OpenAI couldn’t handle the request. Try again.'],
+  ])('explains a %i without ever repeating the key or the reply', async (status, body, message) => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(body, { status })));
+    const error = await sendCategorizeRequest(
+      KEY,
+      '{}',
+      noProgress,
+      { fetchFn, wait: noWait },
+      'openai',
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AiError);
+    expect((error as AiError).message).toBe(message);
+    expect((error as AiError).message).not.toContain('sk-');
+  });
+
+  it('explains being offline, and a request that never answers', async () => {
+    const offline = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Load failed')));
+    await expect(
+      sendCategorizeRequest(KEY, '{}', noProgress, { fetchFn: offline, wait: noWait }, 'openai'),
+    ).rejects.toThrow('Couldn’t reach OpenAI. Check your connection and try again.');
+    const never = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    await expect(
+      sendCategorizeRequest(
+        KEY,
+        '{}',
+        noProgress,
+        { fetchFn: never, wait: noWait, totalMs: 30, idleMs: 1000 },
+        'openai',
+      ),
+    ).rejects.toThrow('OpenAI took too long. Try again.');
   });
 });

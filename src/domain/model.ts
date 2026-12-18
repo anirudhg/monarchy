@@ -157,12 +157,14 @@ export interface Rule extends RuleCriteria {
 
 /**
  * One household's app settings. The API key stays on the phone and is only ever sent to
- * the Anthropic API, with every safeguard in decision 0008.
+ * its provider's API, with every safeguard in decisions 0008 and 0034.
  */
 export interface Settings {
   householdId: Id;
   aiEnabled: boolean;
   apiKey: string | null;
+  /** Whose key it is. Absent: Anthropic's, as every key was before OpenAI (decision 0034). */
+  aiProvider?: 'anthropic' | 'openai';
   /** No longer read: AI is offered after every import until it’s on (2026-12-16). Kept in old records. */
   aiOffered?: boolean;
   /** Sub-categories you picked by hand, newest first, for picker guesses. Absent: none yet. */

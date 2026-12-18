@@ -17,17 +17,24 @@ import type { Id, Transaction } from '../domain/model';
 import { abortQuietly } from './abort';
 import { defaultDeps, listCategoryTree, type Clock } from './households';
 import type { AiAnswer, MonarchyDb } from './schema';
-import { logAi, readApiKey, SettingsError } from './settings';
+import type { AiProvider } from '../domain/settings';
+import { logAi, readAiKey, SettingsError } from './settings';
 import { listTransactions } from './transactions';
 
 export interface AiDeps {
   clock: Clock;
-  send: (apiKey: string, body: string, onText: (textSoFar: string) => void) => Promise<unknown>;
+  send: (
+    apiKey: string,
+    body: string,
+    onText: (textSoFar: string) => void,
+    provider: AiProvider,
+  ) => Promise<unknown>;
 }
 
 const defaultAiDeps: AiDeps = {
   clock: defaultDeps.clock,
-  send: (apiKey, body, onText) => sendCategorizeRequest(apiKey, body, onText),
+  send: (apiKey, body, onText, provider) =>
+    sendCategorizeRequest(apiKey, body, onText, undefined, provider),
 };
 
 /** Merchants answered so far, of those being asked about. */
@@ -97,8 +104,9 @@ export async function categorizeWithAi(
   onProgress: (progress: AiProgress) => void = () => undefined,
   deps: AiDeps = defaultAiDeps,
 ): Promise<AiResult> {
-  const apiKey = await readApiKey(db, householdId);
-  if (apiKey === null) throw new SettingsError('Add an API key first.');
+  const key = await readAiKey(db, householdId);
+  if (key === null) throw new SettingsError('Add an API key first.');
+  const { apiKey, provider } = key;
 
   const [transactions, tree, saved] = await Promise.all([
     listTransactions(db, householdId),
@@ -127,11 +135,16 @@ export async function categorizeWithAi(
     for (let start = 0; start < keys.length; start += MAX_MERCHANTS_PER_REQUEST) {
       const batch = keys.slice(start, start + MAX_MERCHANTS_PER_REQUEST);
       const merchants = batch.map((key) => toAsk.get(key)).filter((m) => m !== undefined);
-      const request = buildCategorizeRequest({ merchants, examples, options });
-      const reply = await deps.send(apiKey, request.body, (text) => {
-        onProgress({ done: Math.min(start + countAnswers(text), total), total });
-      });
-      const answers = readAnswers(reply, request.codes, request.asked);
+      const request = buildCategorizeRequest({ merchants, examples, options }, provider);
+      const reply = await deps.send(
+        apiKey,
+        request.body,
+        (text) => {
+          onProgress({ done: Math.min(start + countAnswers(text), total), total });
+        },
+        provider,
+      );
+      const answers = readAnswers(reply, request.codes, request.asked, provider);
       const answeredAt = deps.clock.now().toISOString();
       await saveAnswers(
         db,

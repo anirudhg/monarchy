@@ -1,19 +1,27 @@
 /**
- * The one place anything leaves the phone (decisions 0008 and 0012). A request is built
+ * The one place anything leaves the phone (decisions 0008, 0012 and 0034). A request is built
  * only from a typed allowlist: merchant names, the bank's categories, past picks as
  * examples, and the sub-category list. Every field is copied by name, so passing whole
  * transactions in can't leak an amount, date or account. What's sent is listed in the
- * README's "What AI sees"; adding to it needs a decision record and sign-off.
+ * README's "What AI sees"; adding to it needs a decision record and sign-off. It goes to
+ * Anthropic's API or OpenAI's, whichever key you added: the same allowlist for both.
  *
  * Plain fetch, not the SDK: no extra dependencies next to the data and the key.
  */
 import type { CategoryKind, Id } from '../domain/model';
+import type { AiProvider } from '../domain/settings';
 import { SUBCATEGORY_DEFINITIONS } from '../domain/subcategoryDefinitions';
 import { forAi } from './redact';
 
 export const AI_MODEL = 'claude-haiku-5-5';
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2026-10-21';
+/** OpenAI's "most efficient model for focused, high-volume tasks" (decision 0034). */
+export const OPENAI_MODEL = 'gpt-6-luna';
+const OPENAI_URL = 'https://api.openai.com/v1/responses';
+
+/** How each provider is named in messages. */
+const NAME: Readonly<Record<AiProvider, string>> = { anthropic: 'Claude', openai: 'OpenAI' };
 export const MAX_EXAMPLES = 50;
 /** Merchants per request; more are sent in further requests. */
 export const MAX_MERCHANTS_PER_REQUEST = 100;
@@ -86,11 +94,14 @@ export interface CategorizeRequest {
   asked: ReadonlySet<number>;
 }
 
-export function buildCategorizeRequest(input: {
-  merchants: readonly MerchantToCategorize[];
-  examples: readonly PastPick[];
-  options: readonly SubcategoryOption[];
-}): CategorizeRequest {
+export function buildCategorizeRequest(
+  input: {
+    merchants: readonly MerchantToCategorize[];
+    examples: readonly PastPick[];
+    options: readonly SubcategoryOption[];
+  },
+  provider: AiProvider = 'anthropic',
+): CategorizeRequest {
   const byCode = codesFor(input.options.filter((o) => o.kind !== 'transfer'));
   const codeById = new Map([...byCode].map(([code, option]) => [option.id, code]));
   const system = [INSTRUCTIONS, ...[...byCode].map(([code, o]) => describe(code, o))].join('\n');
@@ -132,17 +143,34 @@ export function buildCategorizeRequest(input: {
     additionalProperties: false,
   };
 
-  const body = JSON.stringify({
-    model: AI_MODEL,
-    max_tokens: 8000,
-    // A lookup, not a puzzle: no thinking, low effort, cheapest.
-    thinking: { type: 'disabled' },
-    output_config: { effort: 'low', format: { type: 'json_schema', schema } },
-    system,
-    messages: [{ role: 'user', content: JSON.stringify({ examples, merchants }) }],
-    // Streamed, so answers can be counted as they arrive (progress).
-    stream: true,
-  });
+  const messages = [{ role: 'user', content: JSON.stringify({ examples, merchants }) }];
+  const body = JSON.stringify(
+    provider === 'openai'
+      ? {
+          model: OPENAI_MODEL,
+          instructions: system,
+          input: messages,
+          text: { format: { type: 'json_schema', name: 'answers', strict: true, schema } },
+          // A lookup, not a puzzle: no reasoning.
+          reasoning: { effort: 'none' },
+          max_output_tokens: 8000,
+          // Kept by OpenAI as little as it allows: no stored response, no day-long prompt cache.
+          store: false,
+          prompt_cache_retention: 'in_memory',
+          stream: true,
+        }
+      : {
+          model: AI_MODEL,
+          max_tokens: 8000,
+          // A lookup, not a puzzle: no thinking, low effort, cheapest.
+          thinking: { type: 'disabled' },
+          output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+          system,
+          messages,
+          // Streamed, so answers can be counted as they arrive (progress).
+          stream: true,
+        },
+  );
   return {
     body,
     codes: new Map([...byCode].map(([code, option]) => [code, option.id])),
@@ -159,8 +187,9 @@ export function readAnswers(
   reply: unknown,
   codes: ReadonlyMap<string, Id>,
   asked: ReadonlySet<number>,
+  provider: AiProvider = 'anthropic',
 ): Map<number, Id | null> {
-  const unreadable = new AiError('Couldn’t read Claude’s answer. Try again.');
+  const unreadable = new AiError(`Couldn’t read ${NAME[provider]}’s answer. Try again.`);
   const text = replyText(reply);
   if (text === null) throw unreadable;
   let answers: unknown;
@@ -232,7 +261,9 @@ export async function sendCategorizeRequest(
   body: string,
   onText: (textSoFar: string) => void,
   deps: SendDeps = defaultSendDeps,
+  provider: AiProvider = 'anthropic',
 ): Promise<unknown> {
+  const name = NAME[provider];
   // A stalled connection would leave AI "running" for good: give up after a while (audit F6).
   const controller = new AbortController();
   const idleMs = deps.idleMs ?? IDLE_MS;
@@ -249,9 +280,10 @@ export async function sendCategorizeRequest(
     }, idleMs);
   };
   try {
-    return await send(apiKey, body, onText, deps, controller.signal, stillArriving);
+    const reach = { provider, signal: controller.signal, stillArriving };
+    return await send(apiKey, body, onText, deps, reach);
   } catch (error) {
-    if (controller.signal.aborted) throw new AiError('Claude took too long. Try again.');
+    if (controller.signal.aborted) throw new AiError(`${name} took too long. Try again.`);
     throw error;
   } finally {
     clearTimeout(total);
@@ -259,77 +291,119 @@ export async function sendCategorizeRequest(
   }
 }
 
-async function send(
-  apiKey: string,
-  body: string,
-  onText: (textSoFar: string) => void,
-  deps: SendDeps,
-  signal: AbortSignal,
-  stillArriving: () => void,
-): Promise<unknown> {
-  for (let attempt = 1; ; attempt++) {
-    let response: Response;
-    try {
-      response = await deps.fetchFn(API_URL, {
-        signal,
-        method: 'POST',
-        mode: 'cors',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        cache: 'no-store',
+interface Reach {
+  provider: AiProvider;
+  signal: AbortSignal;
+  stillArriving: () => void;
+}
+
+/** Each provider's address and headers. The key goes only in its header, never in the URL. */
+function endpoint(provider: AiProvider, apiKey: string) {
+  return provider === 'openai'
+    ? {
+        url: OPENAI_URL,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      }
+    : {
+        url: API_URL,
         headers: {
           'content-type': 'application/json',
           'x-api-key': apiKey,
           'anthropic-version': API_VERSION,
           'anthropic-dangerous-direct-browser-access': 'true',
         },
+      };
+}
+
+async function send(
+  apiKey: string,
+  body: string,
+  onText: (textSoFar: string) => void,
+  deps: SendDeps,
+  reach: Reach,
+): Promise<unknown> {
+  const { provider, signal } = reach;
+  const name = NAME[provider];
+  const { url, headers } = endpoint(provider, apiKey);
+  for (let attempt = 1; ; attempt++) {
+    let response: Response;
+    try {
+      response = await deps.fetchFn(url, {
+        signal,
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        headers,
         body,
       });
     } catch {
-      throw new AiError('Couldn’t reach Claude. Check your connection and try again.');
+      throw new AiError(`Couldn’t reach ${name}. Check your connection and try again.`);
     }
-    if (response.ok) return readStream(response, onText, signal, stillArriving);
+    if (response.ok) {
+      return provider === 'openai'
+        ? readOpenAiStream(response, onText, reach)
+        : readStream(response, onText, reach);
+    }
+    // Only the error's code is read; its text is never shown.
+    const text = await response.text().catch(() => '');
+    const spent = provider === 'openai' ? openAiSpent(text) : null;
+    if (spent) throw spent;
     const busy = response.status === 429 || response.status >= 500;
     if (busy && attempt === 1) {
       await deps.wait(2000);
       continue;
     }
-    throw await errorFor(response);
+    throw errorFor(response.status, text, provider);
   }
 }
 
-/** Reads a streamed reply (server-sent events) into `{ stop_reason, content }`. */
-async function readStream(
+/** OpenAI's credit or a spend limit ran out: trying again won't help. */
+function openAiSpent(text: string): AiError | null {
+  const code = /"code"\s*:\s*"([a-z_]+)"/.exec(text)?.[1] ?? '';
+  if (code === 'credit_balance_exhausted' || /"insufficient_quota"/.test(text)) {
+    return new AiError('Your OpenAI credit has run out. Add more in OpenAI’s Billing.');
+  }
+  if (code === 'api_key_spend_limit_exceeded') {
+    return new AiError('This key’s monthly limit is used up. Raise it in OpenAI’s API keys.');
+  }
+  if (code.endsWith('_spend_limit_exceeded') || code.endsWith('_usage_limit_exceeded')) {
+    return new AiError('Your OpenAI spend limit is used up. Raise it in OpenAI’s Limits.');
+  }
+  return null;
+}
+
+/** The events of a streamed reply, as each arrives. */
+async function* serverEvents(
   response: Response,
-  onText: (textSoFar: string) => void,
+  name: string,
   signal: AbortSignal,
   stillArriving: () => void,
-): Promise<unknown> {
-  const unreadable = () => new AiError('Couldn’t read Claude’s answer. Try again.');
-  if (!response.body) throw unreadable();
+): AsyncGenerator<string> {
+  if (!response.body) throw new AiError(`Couldn’t read ${name}’s answer. Try again.`);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const tooLong = () => new AiError(`${name} took too long. Try again.`);
   const aborted = new Promise<never>((_resolve, reject) => {
     signal.addEventListener('abort', () => {
-      reject(new AiError('Claude took too long. Try again.'));
+      reject(tooLong());
       void reader.cancel();
     });
   });
   // Ends quietly if nothing ever waits on it.
   aborted.catch(() => undefined);
   let buffer = '';
-  let text = '';
-  let stopReason: unknown = null;
   for (;;) {
     let chunk: ReadableStreamReadResult<string>;
     try {
       chunk = await Promise.race([reader.read(), aborted]);
       stillArriving();
     } catch {
-      if (signal.aborted) throw new AiError('Claude took too long. Try again.');
-      throw new AiError('The connection to Claude dropped. Try again.');
+      if (signal.aborted) throw tooLong();
+      throw new AiError(`The connection to ${name} dropped. Try again.`);
     }
-    if (signal.aborted) throw new AiError('Claude took too long. Try again.');
-    if (chunk.done) break;
+    if (signal.aborted) throw tooLong();
+    if (chunk.done) return;
     buffer += chunk.value;
     const events = buffer.split('\n\n');
     buffer = events.pop() ?? '';
@@ -339,43 +413,87 @@ async function readStream(
         .filter((line) => line.startsWith('data:'))
         .map((line) => line.slice(5).trim())
         .join('');
-      if (!data) continue;
-      let parsed: {
-        type?: unknown;
-        delta?: { type?: unknown; text?: unknown; stop_reason?: unknown };
-      };
-      try {
-        parsed = JSON.parse(data) as typeof parsed;
-      } catch {
-        throw unreadable();
-      }
-      if (parsed.type === 'error') throw new AiError('Claude is busy. Try again in a minute.');
-      if (parsed.type === 'content_block_delta' && typeof parsed.delta?.text === 'string') {
-        text += parsed.delta.text;
-        onText(text);
-      }
-      if (parsed.type === 'message_delta' && parsed.delta?.stop_reason !== undefined) {
-        stopReason = parsed.delta.stop_reason;
-      }
+      if (data) yield data;
+    }
+  }
+}
+
+/**
+ * Reads a streamed OpenAI reply into the same `{ stop_reason, content }` as Claude's, so one
+ * reader checks both: "end_turn" only once the response says it's completed.
+ */
+async function readOpenAiStream(
+  response: Response,
+  onText: (textSoFar: string) => void,
+  { signal, stillArriving }: Reach,
+): Promise<unknown> {
+  let text = '';
+  let stopReason: string | null = null;
+  for await (const data of serverEvents(response, 'OpenAI', signal, stillArriving)) {
+    let parsed: { type?: unknown; delta?: unknown };
+    try {
+      parsed = JSON.parse(data) as typeof parsed;
+    } catch {
+      throw new AiError('Couldn’t read OpenAI’s answer. Try again.');
+    }
+    if (parsed.type === 'error' || parsed.type === 'response.failed') {
+      throw new AiError('OpenAI is busy. Try again in a minute.');
+    }
+    if (parsed.type === 'response.output_text.delta' && typeof parsed.delta === 'string') {
+      text += parsed.delta;
+      onText(text);
+    }
+    if (parsed.type === 'response.completed') stopReason = 'end_turn';
+    if (parsed.type === 'response.incomplete') stopReason = 'incomplete';
+  }
+  return { stop_reason: stopReason, content: [{ type: 'text', text }] };
+}
+
+/** Reads a streamed Claude reply (server-sent events) into `{ stop_reason, content }`. */
+async function readStream(
+  response: Response,
+  onText: (textSoFar: string) => void,
+  { signal, stillArriving }: Reach,
+): Promise<unknown> {
+  let text = '';
+  let stopReason: unknown = null;
+  for await (const data of serverEvents(response, 'Claude', signal, stillArriving)) {
+    let parsed: {
+      type?: unknown;
+      delta?: { type?: unknown; text?: unknown; stop_reason?: unknown };
+    };
+    try {
+      parsed = JSON.parse(data) as typeof parsed;
+    } catch {
+      throw new AiError('Couldn’t read Claude’s answer. Try again.');
+    }
+    if (parsed.type === 'error') throw new AiError('Claude is busy. Try again in a minute.');
+    if (parsed.type === 'content_block_delta' && typeof parsed.delta?.text === 'string') {
+      text += parsed.delta.text;
+      onText(text);
+    }
+    if (parsed.type === 'message_delta' && parsed.delta?.stop_reason !== undefined) {
+      stopReason = parsed.delta.stop_reason;
     }
   }
   return { stop_reason: stopReason, content: [{ type: 'text', text }] };
 }
 
-async function errorFor(response: Response): Promise<AiError> {
-  switch (response.status) {
+function errorFor(status: number, text: string, provider: AiProvider): AiError {
+  const name = NAME[provider];
+  const where = provider === 'openai' ? 'OpenAI’s API keys' : 'the Claude Console';
+  switch (status) {
     case 401:
-      return new AiError('Claude didn’t accept your key. Remove it in Settings and set up again.');
+      return new AiError(`${name} didn’t accept your key. Remove it in Settings and set up again.`);
     case 403:
-      return new AiError('This key isn’t allowed to do that. Check it in the Claude Console.');
+      return new AiError(`This key isn’t allowed to do that. Check it in ${where}.`);
     case 429:
       return new AiError('Too many requests at once. Try again in a minute.');
   }
-  if (response.status >= 500) return new AiError('Claude is busy. Try again in a minute.');
+  if (status >= 500) return new AiError(`${name} is busy. Try again in a minute.`);
   // Only look for "credit" in the error; never show the reply's text.
-  const text = await response.text().catch(() => '');
-  if (/credit/i.test(text)) {
+  if (provider === 'anthropic' && /credit/i.test(text)) {
     return new AiError('Your Claude credit has run out. Add more in the Claude Console.');
   }
-  return new AiError('Claude couldn’t handle the request. Try again.');
+  return new AiError(`${name} couldn’t handle the request. Try again.`);
 }

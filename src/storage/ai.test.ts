@@ -91,6 +91,27 @@ function fakeClaude(table: Record<string, string>) {
 }
 
 describe('categorizeWithAi', () => {
+  it('asks OpenAI, with its request, when the key is OpenAI’s (decision 0034)', async () => {
+    const { db, household, add } = await setup({ key: false });
+    const openai = 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd';
+    await saveApiKey(db, household.id, openai, 'openai');
+    await add('t1', 'Costco');
+    const send = vi.fn((_key: string, body: string, onText: (text: string) => void) => {
+      const request = JSON.parse(body) as { input: { content: string }[] };
+      const { merchants } = JSON.parse(request.input[0]?.content ?? '{}') as {
+        merchants: { i: number }[];
+      };
+      const text = JSON.stringify({
+        answers: merchants.map(({ i }) => ({ i, pick: 'groceries' })),
+      });
+      onText(text);
+      return Promise.resolve({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+    });
+    const result = await categorizeWithAi(db, household.id, noProgress, { ...deps, send });
+    expect(result).toMatchObject({ categorized: 1 });
+    expect(send).toHaveBeenCalledWith(openai, expect.any(String), expect.any(Function), 'openai');
+  });
+
   it('asks once per merchant and marks its picks as AI’s', async () => {
     const { db, household, sub, add } = await setup();
     await add('t1', 'Costco');
