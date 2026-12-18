@@ -145,3 +145,37 @@ export async function setTransactionTags(
     throw error;
   }
 }
+
+/** Adds a tag to each of these transactions that lacks it, or takes it off them all; all or none. */
+export async function setTagOnAll(
+  db: MonarchyDb,
+  householdId: Id,
+  transactionIds: readonly Id[],
+  tagId: Id,
+  on: boolean,
+): Promise<void> {
+  const tx = db.transaction(['tags', 'transactions'], 'readwrite');
+  try {
+    await checkTags(tx.objectStore('tags'), householdId, [tagId]);
+    const store = tx.objectStore('transactions');
+    for (const id of new Set(transactionIds)) {
+      const transaction = await store.get(id);
+      if (transaction?.householdId !== householdId) {
+        throw new TagChangeError(
+          'Some of these transactions no longer exist. Nothing was changed.',
+        );
+      }
+      const others = transaction.tagIds.filter((t) => t !== tagId);
+      const tagIds = on
+        ? transaction.tagIds.includes(tagId)
+          ? transaction.tagIds
+          : [...others, tagId]
+        : others;
+      await store.put({ ...transaction, tagIds });
+    }
+    await tx.done;
+  } catch (error) {
+    abortQuietly(tx);
+    throw error;
+  }
+}

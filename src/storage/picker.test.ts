@@ -4,7 +4,7 @@ import type { CategorySource, Transaction } from '../domain/model';
 import { minor } from '../domain/money';
 import { openMonarchyDb } from './db';
 import { ensureHousehold, listCategoryTree, type Deps } from './households';
-import { loadGuesses, pickCategory } from './picker';
+import { loadGuesses, pickCategory, pickCategoryForAll } from './picker';
 import type { MonarchyDb } from './schema';
 import { getSettingsSummary } from './settings';
 
@@ -133,5 +133,47 @@ describe('the AI log', () => {
     expect((await getSettingsSummary(db, household.id)).aiLog).toEqual([
       { month: '2027-01', categorized: 0, changed: 1, percent: null },
     ]);
+  });
+});
+
+describe('pickCategoryForAll', () => {
+  it('files them all by hand, as one pick, and counts the AI picks it moved', async () => {
+    const { db, household, sub, add, names } = await setup();
+    const ai = await add('t1', 'Costco', { key: 'groceries', source: 'llm' });
+    const rule = await add('t2', 'Target', { key: 'shopping', source: 'rule' });
+    const none = await add('t3', 'Lyft');
+    const jan = () => new Date(2027, 0, 15);
+    await pickCategoryForAll(db, household.id, [ai.id, rule.id, none.id], sub('home'), jan);
+    for (const id of [ai.id, rule.id, none.id]) {
+      expect(await db.get('transactions', id)).toMatchObject({
+        subcategoryId: sub('home'),
+        categorySource: 'user',
+      });
+    }
+    expect(await names(await add('t4', 'Other'))).toEqual(['Home']);
+    expect((await getSettingsSummary(db, household.id)).aiLog).toEqual([
+      { month: '2027-01', categorized: 0, changed: 1, percent: null },
+    ]);
+
+    // Uncategorized takes them back, and isn't a pick.
+    await pickCategoryForAll(db, household.id, [ai.id, rule.id], null, jan);
+    expect(await db.get('transactions', ai.id)).toMatchObject({
+      subcategoryId: null,
+      categorySource: null,
+    });
+    expect(await names(await add('t5', 'Other'))).toEqual(['Home']);
+  });
+
+  it('changes nothing if one of them is gone or another household’s', async () => {
+    const { db, household, sub, add } = await setup();
+    const t = await add('t1', 'Target');
+    await expect(pickCategoryForAll(db, household.id, [t.id, 'gone'], sub('home'))).rejects.toThrow(
+      'Some of these transactions no longer exist. Nothing was changed.',
+    );
+    // Another household sees none of this one's categories.
+    await expect(pickCategoryForAll(db, 'other', [t.id], sub('home'))).rejects.toThrow(
+      'That sub-category no longer exists.',
+    );
+    expect(await db.get('transactions', t.id)).toMatchObject({ subcategoryId: null });
   });
 });

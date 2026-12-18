@@ -34,3 +34,13 @@ export function sortTags<T extends Tag>(tags: readonly T[]): T[] {
 export function oneOffTag(householdId: Id): Tag {
   return { id: ONE_OFF_TAG, householdId, name: 'One-off', key: 'one-off' };
 }
+
+/** Whether all, some or none of these transactions have the tag (none when there are none). */
+export function tagCoverage(
+  transactions: readonly { tagIds: readonly Id[] }[],
+  tagId: Id,
+): 'all' | 'some' | 'none' {
+  const tagged = transactions.filter((t) => t.tagIds.includes(tagId)).length;
+  if (tagged === 0) return 'none';
+  return tagged === transactions.length ? 'all' : 'some';
+}

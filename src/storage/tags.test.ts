@@ -14,6 +14,7 @@ import {
   deleteTag,
   listTags,
   renameTag,
+  setTagOnAll,
   setTransactionTags,
   TagChangeError,
 } from './tags';
@@ -244,5 +245,41 @@ describe('rules that tag', () => {
       saveRule(db, household.id, input('lego', null, { tagIds: ['gone'] }), [], deps),
     ).rejects.toThrow('That tag no longer exists.');
     expect(await listRules(db, household.id)).toEqual([]);
+  });
+});
+
+describe('setTagOnAll', () => {
+  it('adds a tag to every one that lacks it, or takes it off all of them', async () => {
+    const { db, household } = await setup();
+    const kids = await createTag(db, household.id, 'Kids');
+    await db.add('transactions', {
+      ...transaction('t1', household.id, 'Target'),
+      tagIds: [kids.id],
+    });
+    await db.add('transactions', transaction('t2', household.id, 'Lyft'));
+    await db.add('transactions', transaction('t3', household.id, 'Chewy'));
+
+    await setTagOnAll(db, household.id, ['t1', 't2'], ONE_OFF_TAG, true);
+    await setTagOnAll(db, household.id, ['t1', 't2'], kids.id, true);
+    expect((await db.get('transactions', 't1'))?.tagIds).toEqual([kids.id, ONE_OFF_TAG]);
+    expect((await db.get('transactions', 't2'))?.tagIds).toEqual([ONE_OFF_TAG, kids.id]);
+
+    await setTagOnAll(db, household.id, ['t1', 't2'], kids.id, false);
+    expect((await db.get('transactions', 't1'))?.tagIds).toEqual([ONE_OFF_TAG]);
+    expect((await db.get('transactions', 't2'))?.tagIds).toEqual([ONE_OFF_TAG]);
+    // Only those picked.
+    expect((await db.get('transactions', 't3'))?.tagIds).toEqual([]);
+  });
+
+  it('changes nothing for a tag or transaction that’s gone', async () => {
+    const { db, household } = await setup();
+    await db.add('transactions', transaction('t1', household.id, 'Target'));
+    await expect(setTagOnAll(db, household.id, ['t1'], 'gone', true)).rejects.toThrow(
+      'That tag no longer exists.',
+    );
+    await expect(setTagOnAll(db, household.id, ['t1', 'gone'], ONE_OFF_TAG, true)).rejects.toThrow(
+      'Some of these transactions no longer exist. Nothing was changed.',
+    );
+    expect((await db.get('transactions', 't1'))?.tagIds).toEqual([]);
   });
 });
