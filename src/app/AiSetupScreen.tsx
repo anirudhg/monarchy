@@ -2,9 +2,10 @@ import { useState, type SyntheticEvent } from 'react';
 import type { Household } from '../domain/model';
 import { checkApiKey, type AiProvider } from '../domain/settings';
 import type { MonarchyDb } from '../storage/schema';
-import { saveApiKey, SettingsError } from '../storage/settings';
+import { getSettingsSummary, saveApiKey, SettingsError } from '../storage/settings';
 import { BackButton } from './BackButton';
 import { isAppleMobile, type DeviceInfo } from './device';
+import { Sheet } from './Sheet';
 import { SiteLink } from './SiteLink';
 
 export type KeyClipboard = Pick<Clipboard, 'readText' | 'writeText'>;
@@ -13,6 +14,15 @@ const PROVIDERS: readonly (readonly [AiProvider, string])[] = [
   ['anthropic', 'Claude'],
   ['openai', 'OpenAI'],
 ];
+
+const NAME: Record<AiProvider, string> = { anthropic: 'Claude', openai: 'OpenAI' };
+
+/** A checked key waiting for "Replace key", and the saved key it would replace. */
+interface Replacing {
+  key: string;
+  provider: AiProvider;
+  saved: string;
+}
 
 /**
  * "Set up AI": getting a Claude or OpenAI API key (decision 0034), with every step on one
@@ -45,14 +55,44 @@ export function AiSetupScreen({
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [replacing, setReplacing] = useState<Replacing | null>(null);
 
   async function save(getKey: () => Promise<string>) {
     setBusy(true);
     setError(null);
     try {
-      await saveApiKey(db, household.id, await getKey(), provider);
+      const key = await getKey();
+      const checked = checkApiKey(key, provider);
+      if (!checked.ok) throw new SettingsError(checked.message);
+      // One key at a time (decision 0034): one already saved, e.g. in another tab, is replaced
+      // only once you say so.
+      const saved = await getSettingsSummary(db, household.id);
+      if (saved.keyHint !== null) {
+        setReplacing({
+          key: checked.key,
+          provider,
+          saved: `${NAME[saved.provider ?? 'anthropic']} key ${saved.keyHint}`,
+        });
+        setBusy(false);
+        return;
+      }
+      await saveApiKey(db, household.id, checked.key, provider);
       onSaved();
     } catch (e) {
+      setError(e instanceof SettingsError ? e.message : 'Couldn’t save. Try again.');
+      setBusy(false);
+    }
+  }
+
+  async function replace(chosen: Replacing) {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveApiKey(db, household.id, chosen.key, chosen.provider);
+      setReplacing(null);
+      onSaved();
+    } catch (e) {
+      setReplacing(null);
       setError(e instanceof SettingsError ? e.message : 'Couldn’t save. Try again.');
       setBusy(false);
     }
@@ -226,6 +266,27 @@ export function AiSetupScreen({
         <p className="form-error" role="alert">
           {error}
         </p>
+      )}
+      {replacing && (
+        <Sheet
+          title={`Replace your ${replacing.saved} with this ${NAME[replacing.provider]} key?`}
+          onClose={() => {
+            setReplacing(null);
+          }}
+        >
+          <button type="button" disabled={busy} onClick={() => void replace(replacing)}>
+            Replace key
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setReplacing(null);
+            }}
+          >
+            Keep it
+          </button>
+        </Sheet>
       )}
     </section>
   );

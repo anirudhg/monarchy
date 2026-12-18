@@ -5,12 +5,16 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { loadedPage } from '../test/loaded';
+import { openMonarchyDb } from '../storage/db';
+import { ensureHousehold } from '../storage/households';
+import { readAiKey, saveApiKey } from '../storage/settings';
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: vi.fn() }),
 }));
 
 const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
+const OPENAI_KEY = 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcd';
 
 beforeEach(() => {
   // Each test starts with an empty phone.
@@ -80,7 +84,74 @@ describe('Set up AI', () => {
     expect(document.body.textContent).not.toContain('sk-ant-api');
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }));
     expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
+  });
+
+  it('asks before removing the key, and Keep it keeps it', async () => {
+    const user = await openSetup();
+    await navigator.clipboard.writeText(KEY);
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    await screen.findByText('Claude key ••••WXYZ');
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Remove your Claude key?' }));
+    expect(
+      sheet.getByText('AI stops categorizing new imports. Categories already set stay.'),
+    ).toBeVisible();
+    await user.click(sheet.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Claude key ••••WXYZ')).toBeVisible();
+
+    const db = await openMonarchyDb();
+    const household = await ensureHousehold(db);
+    expect(await readAiKey(db, household.id)).toEqual({ apiKey: KEY, provider: 'anthropic' });
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }));
+    expect(await screen.findByRole('button', { name: 'Set up AI' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await readAiKey(db, household.id)).toBeNull();
+    db.close();
+  });
+
+  it('asks before a new key replaces the saved one, and Keep it keeps the old one', async () => {
+    const user = await openSetup();
+    // Saved meanwhile, e.g. on Set up AI in another tab.
+    const db = await openMonarchyDb();
+    const household = await ensureHousehold(db);
+    await saveApiKey(db, household.id, KEY);
+
+    await user.click(
+      within(screen.getByRole('group', { name: 'AI' })).getByRole('button', { name: 'OpenAI' }),
+    );
+    await navigator.clipboard.writeText(OPENAI_KEY);
+    await user.click(screen.getByRole('button', { name: 'Paste key' }));
+    const sheet = within(
+      await screen.findByRole('dialog', {
+        name: 'Replace your Claude key ••••WXYZ with this OpenAI key?',
+      }),
+    );
+    expect(document.body.textContent).not.toContain('sk-proj');
+    await user.click(sheet.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Set up AI' })).toBeVisible();
+    expect(await readAiKey(db, household.id)).toEqual({ apiKey: KEY, provider: 'anthropic' });
+
+    // Typed works the same way, and a bad key is refused before asking.
+    await user.click(screen.getByText('Or type it'));
+    await user.type(screen.getByLabelText('Key'), 'hello there');
+    await user.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/doesn’t look like an OpenAI/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.clear(screen.getByLabelText('Key'));
+    await user.type(screen.getByLabelText('Key'), OPENAI_KEY);
+    await user.click(screen.getByRole('button', { name: 'Save key' }));
+    await user.click(await screen.findByRole('button', { name: 'Replace key' }));
+    expect(await screen.findByText('OpenAI key ••••abcd')).toBeVisible();
+    expect(await readAiKey(db, household.id)).toEqual({ apiKey: OPENAI_KEY, provider: 'openai' });
+    db.close();
   });
 
   it('says so when nothing is copied yet', async () => {

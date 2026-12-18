@@ -62,3 +62,18 @@ OpenAI's docs (checked 2026-12-18):
   and CLAUDE.md's security rules name both.
 - Settings shows "Claude key" or "OpenAI key" with its last 4 characters.
 - The stateless proxy in 0008's "Possible future fix" would now close both routes.
+
+## Addendum (v0.75.0): asking before a key goes
+
+The user asked to be warned before one key replaces another, and for an "are you sure" before
+Remove. Neither provider shows a key again after it's created, so a removed or replaced key
+can't be got back here; only a new one can be made.
+
+- **Remove** in Settings opens a sheet, "Remove your Claude key?" (or OpenAI), with Remove key
+  and Keep it, like "Delete this rule?". Nothing changes until Remove key.
+- **Set up AI** checks the key first, then, if a key is already saved (Set up AI open in another
+  tab), asks "Replace your Claude key ••••1234 with this OpenAI key?" with Replace key and Keep
+  it. Keep it leaves the saved key as it was.
+- GPT-6 Luna stays: the user asked for an OpenAI model like Haiku, and it is one: the same
+  price per token as Claude Haiku 5.5 ($0.10 in, $0.50 out per million) and OpenAI's model for
+  high-volume tasks, where GPT-6.1 Terra costs ten times as much.

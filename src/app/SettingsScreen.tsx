@@ -11,6 +11,7 @@ import {
 } from '../storage/settings';
 import { describeCriteria } from './ruleText';
 import { useAsync } from './useAsync';
+import { Sheet } from './Sheet';
 import { Skeleton } from './Loading';
 
 /**
@@ -61,6 +62,8 @@ export function SettingsScreen({
   const [error, setError] = useState<string | null>(null);
   // Each control waits only for its own save, so tapping one never dims the other.
   const [removing, setRemoving] = useState(false);
+  // "Remove your … key?" is open: a removed key can't be got back (the Console shows it once).
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [switching, setSwitching] = useState(false);
   // After turning AI on: how many uncategorized transactions AI could try now.
   const [askNow, setAskNow] = useState(0);
@@ -86,6 +89,7 @@ export function SettingsScreen({
     } catch {
       setError('Couldn’t remove the key. Try again.');
     } finally {
+      setConfirmRemove(false);
       setRemoving(false);
     }
   }
@@ -207,12 +211,35 @@ export function SettingsScreen({
                     <button
                       type="button"
                       className="link-button"
-                      disabled={removing}
-                      onClick={() => void removeKey()}
+                      onClick={() => {
+                        setConfirmRemove(true);
+                      }}
                     >
                       Remove
                     </button>
                   </div>
+                  {confirmRemove && (
+                    <Sheet
+                      title={`Remove your ${data.value.settings.provider === 'openai' ? 'OpenAI' : 'Claude'} key?`}
+                      onClose={() => {
+                        setConfirmRemove(false);
+                      }}
+                    >
+                      <p>AI stops categorizing new imports. Categories already set stay.</p>
+                      <button type="button" disabled={removing} onClick={() => void removeKey()}>
+                        Remove key
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => {
+                          setConfirmRemove(false);
+                        }}
+                      >
+                        Keep it
+                      </button>
+                    </Sheet>
+                  )}
                   <label className="switch-row">
                     Categorize new imports with AI
                     <input
