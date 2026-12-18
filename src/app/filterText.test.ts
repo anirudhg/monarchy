@@ -7,6 +7,7 @@ describe('summarizePicks', () => {
     expect(summarizePicks([], 5)).toBe('None');
     expect(summarizePicks(['Groceries'], 5)).toBe('Groceries');
     expect(summarizePicks(['Groceries', 'Gas'], 5)).toBe('2 of 5');
+    expect(summarizePicks(['Groceries', 'Gas', 'Rent'], 4)).toBe('All but 1');
   });
 });
 

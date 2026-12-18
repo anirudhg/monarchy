@@ -61,5 +61,9 @@ and each report with its own filter rather than one shared by all.
   ticked sub-categories counts; Uncategorized is one. A section with nothing ticked counts once,
   since it still filters. Until v0.67 each section counted once, so two tags left out read
   "Filter · 1".
+- **Accounts and categories count the smaller side (v0.69, user feedback):** what's ticked, or
+  what's left out where that's fewer, so leaving out one sub-category of 58 reads "Filter · 1",
+  not 18 (every other category counted as picked), and the section reads "All but 1". This
+  changes v0.67's count for those two sections; tags and dates count as before.
 - **The tag sections are "Only with (tags)" and "Leave out (tags)"** (the user's names, v0.67),
   so they read as tags among Dates, Accounts and Categories.

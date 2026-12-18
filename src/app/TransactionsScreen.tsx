@@ -221,7 +221,7 @@ export function TransactionsScreen({
             setFiltering(true);
           }}
         >
-          {filterButtonText(filter, tree)}
+          {filterButtonText(filter, tree, accountName.size)}
         </button>
         <select
           aria-label="Sort"

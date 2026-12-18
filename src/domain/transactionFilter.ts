@@ -49,32 +49,38 @@ export function isFiltered(filter: TransactionFilter): boolean {
 }
 
 /**
- * How many things the filter picks, for its button: each tag, account and category, and the
- * dates once. A category ticked whole counts once; one ticked in part, each sub-category ticked.
- * `categories` holds each category's sub-category ids. A section with nothing ticked still
- * filters, so it counts once.
+ * How many things the filter picks, for its button: each tag, and the dates once. Accounts and
+ * categories count what's ticked, or what's left out where that's fewer, so leaving one out
+ * counts one. A whole category counts once; one ticked in part, each of its sub-categories.
+ * Uncategorized is one more. `categories` holds each category's sub-category ids. A section with
+ * nothing ticked still filters, so it counts once.
  */
 export function filterCount(
   filter: TransactionFilter,
-  categories: readonly (readonly Id[])[],
+  options: { categories: readonly (readonly Id[])[]; accounts: number },
 ): number {
   const atLeastOne = (n: number) => Math.max(n, 1);
   let count = filter.onlyTags.length + filter.leaveOutTags.length;
   if (filter.from !== null || filter.to !== null) count += 1;
-  if (filter.accounts !== null) count += atLeastOne(filter.accounts.length);
+  if (filter.accounts !== null) {
+    const ticked = new Set(filter.accounts).size;
+    count += atLeastOne(Math.min(ticked, Math.max(0, options.accounts - ticked)));
+  }
   if (filter.subcategories !== null) {
     const picked = new Set(filter.subcategories);
-    let categoriesPicked = picked.has(null) ? 1 : 0;
+    let ticked = picked.has(null) ? 1 : 0;
+    let leftOut = picked.has(null) ? 0 : 1;
     const counted = new Set<Id | null>([null]);
-    for (const ids of categories) {
-      const ticked = ids.filter((id) => picked.has(id));
-      for (const id of ticked) counted.add(id);
-      if (ticked.length === 0) continue;
-      categoriesPicked += ticked.length === ids.length ? 1 : ticked.length;
+    for (const ids of options.categories) {
+      const on = ids.filter((id) => picked.has(id));
+      for (const id of on) counted.add(id);
+      const off = ids.length - on.length;
+      ticked += on.length === 0 ? 0 : off === 0 ? 1 : on.length;
+      leftOut += off === 0 ? 0 : on.length === 0 ? 1 : off;
     }
-    // Any not in a category given (archived, say) count on their own.
-    categoriesPicked += filter.subcategories.filter((id) => !counted.has(id)).length;
-    count += atLeastOne(categoriesPicked);
+    // Any not in a category given (archived, say) count as ticked on their own.
+    ticked += filter.subcategories.filter((id) => !counted.has(id)).length;
+    count += atLeastOne(Math.min(ticked, leftOut));
   }
   return count;
 }

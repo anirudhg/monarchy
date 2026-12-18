@@ -94,33 +94,40 @@ describe('applyFilter', () => {
 });
 
 describe('filterCount', () => {
-  // Two categories: s1 and s2 in one, s3 in the other.
-  const categories = [['s1', 's2'], ['s3']];
+  // Two categories: s1 and s2 in one, s3 in the other; and three accounts.
+  const options = { categories: [['s1', 's2'], ['s3']], accounts: 3 };
 
-  it('counts each tag, category and account, and dates once', () => {
-    expect(filterCount(NO_FILTER, categories)).toBe(0);
-    expect(filterCount({ ...NO_FILTER, leaveOutTags: ['t1', 't2'] }, categories)).toBe(2);
-    expect(filterCount({ ...NO_FILTER, onlyTags: ['t1'], leaveOutTags: ['t2'] }, categories)).toBe(
-      2,
-    );
-    expect(filterCount({ ...NO_FILTER, accounts: ['a1', 'a2'] }, categories)).toBe(2);
+  it('counts each tag, and dates once', () => {
+    expect(filterCount(NO_FILTER, options)).toBe(0);
+    expect(filterCount({ ...NO_FILTER, leaveOutTags: ['t1', 't2'] }, options)).toBe(2);
+    expect(filterCount({ ...NO_FILTER, onlyTags: ['t1'], leaveOutTags: ['t2'] }, options)).toBe(2);
     // A start and an end are one date range.
-    expect(filterCount({ ...NO_FILTER, from: '2026-01-01', to: '2026-01-31' }, categories)).toBe(1);
-    expect(filterCount({ ...NO_FILTER, to: '2026-01-31' }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, from: '2026-01-01', to: '2026-01-31' }, options)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, to: '2026-01-31' }, options)).toBe(1);
   });
 
-  it('counts a whole category once, and each sub-category ticked on its own', () => {
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2'] }, categories)).toBe(1);
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', 's3'] }, categories)).toBe(2);
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1'] }, categories)).toBe(1);
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's3'] }, categories)).toBe(2);
-    // Uncategorized is one too.
-    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', null] }, categories)).toBe(2);
+  it('counts accounts ticked, or left out where that’s fewer', () => {
+    expect(filterCount({ ...NO_FILTER, accounts: ['a1'] }, options)).toBe(1);
+    // Two of three ticked: one left out.
+    expect(filterCount({ ...NO_FILTER, accounts: ['a1', 'a2'] }, options)).toBe(1);
+  });
+
+  it('counts categories ticked, or left out where that’s fewer: a whole one once', () => {
+    // Food (s1, s2) only.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2'] }, options)).toBe(1);
+    // Just s1: one sub-category ticked.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1'] }, options)).toBe(1);
+    // All but Uncategorized: one left out.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's2', 's3'] }, options)).toBe(1);
+    // All but s2: one left out, not every other ticked.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's3', null] }, options)).toBe(1);
+    // s1 and s3 ticked, s2 and Uncategorized left out: two either way.
+    expect(filterCount({ ...NO_FILTER, subcategories: ['s1', 's3'] }, options)).toBe(2);
   });
 
   it('counts a section with nothing ticked once, since it still filters', () => {
-    expect(filterCount({ ...NO_FILTER, subcategories: [] }, categories)).toBe(1);
-    expect(filterCount({ ...NO_FILTER, accounts: [] }, categories)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, subcategories: [] }, options)).toBe(1);
+    expect(filterCount({ ...NO_FILTER, accounts: [] }, options)).toBe(1);
   });
 
   it('adds them all up', () => {
@@ -134,9 +141,9 @@ describe('filterCount', () => {
           onlyTags: ['t1', 't2'],
           leaveOutTags: ['t3'],
         },
-        categories,
+        options,
       ),
-    ).toBe(2 + 1 + 1 + 2 + 1);
+    ).toBe(1 + 1 + 1 + 2 + 1);
   });
 });
 
